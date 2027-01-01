@@ -2781,7 +2781,8 @@ it as it does a constraint the action asserts, the subject's features read as th
 object holds them (`standing: holds (proved over schedules: checking satisfy bounded)`), and a
 property named with `-check-property` beside it; a feature the object's type redefines is the
 one feature an action of the general type writes. A requirement reading a feature of a part or
-of a plain action of the subject (`c.tank.level`, `c.run.x`), a feature of the subject that
+of a plain action of the subject (`c.tank.level`, `c.run.x`), a feature of an object other than
+the subject (`peer.n`, also where an attribute of the subject or of the requirement is valued over it), a feature of the subject that
 subsets or is subset by another the object holds, read by name or through an attribute valued
 over it, or a feature of its own valued with `default` or `:=`
 (`attribute limit : Integer default 3`) is *not covered*, naming the feature, and so is a satisfaction stated by another object, such

@@ -53,6 +53,9 @@ type Encoding struct {
 	flagged   map[string]bool
 	domains   map[string]*solve.Term
 	exprs     map[*lower.ExprEntry]*solve.Expression
+	// chained is, by expression, the first read it makes through another feature
+	// (`peer.n`), which a satisfaction of the performing object may not take for its own.
+	chained map[*solve.Expression]*solve.Var
 	// derived is, by variable name, each feature valued by an expression over
 	// other features: never framed, defined per state and substituted at every read.
 	derived map[string]derivedFeature
@@ -147,6 +150,7 @@ func EncodeAsserting(ctx *runtime.Context, action *symbols.Symbol, graph *lower.
 		flagged:    make(map[string]bool),
 		domains:    make(map[string]*solve.Term),
 		exprs:      make(map[*lower.ExprEntry]*solve.Expression),
+		chained:    make(map[*solve.Expression]*solve.Var),
 		derived:    make(map[string]derivedFeature),
 		pins:       make(map[Node][]pin),
 		pending:    make(map[string]*solve.Var),
@@ -845,6 +849,9 @@ func (e *Encoding) boolean(node *lower.ExprEntry, scope *symbols.Scope, within, 
 // to the variable the feature's own name declares.
 func (e *Encoding) register(expr *solve.Expression) {
 	visit := func(v *solve.Var) *solve.Term {
+		if _, seen := e.chained[expr]; len(v.Steps) > 1 && !seen {
+			e.chained[expr] = v
+		}
 		held := e.resolve(v)
 		if _, ok := e.features[held.Name]; !ok {
 			e.features[held.Name] = held

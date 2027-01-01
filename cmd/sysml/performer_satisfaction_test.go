@@ -440,6 +440,42 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 		}
 	})
 
+	t.Run("SMTLeavesAFeatureOfAnotherObjectNotCovered", func(t *testing.T) {
+		needsSolver(t)
+		const run5 = "action run { first start; then action bump { assign n := 5; } then done; }"
+		const base = "part def Base { attribute n : Integer := 0; " + run5 + " }\n"
+		const redefines = "part def Sub :> Base { attribute :>> n : Integer; satisfy requirement sat : Same; }\n"
+		model := func(members string) string {
+			return "package P {\n\tprivate import ScalarValues::*;\n" + members + "part peer : Base; part obj : Sub;\n}\n"
+		}
+		for _, tc := range []struct{ name, model, action, reads string }{
+			{"APeerOfARedefiningObject", model("requirement def Same { subject c : Base; require constraint { peer.n == c.n } }\n" +
+				base + redefines), "P::Base::run P::obj", "sat: it reads P::peer.n"},
+			{"APeerOfTheSameType", "package P {\n\tprivate import ScalarValues::*;\n" +
+				"requirement def Same { subject c : Counter; require constraint { peer.n == c.n } }\n" +
+				"part def Counter { attribute n : Integer := 0; satisfy requirement sat : Same; " + run5 + " }\n" +
+				"part peer : Counter; part obj : Counter;\n}\n", "P::Counter::run P::obj", "sat: it reads P::peer.n"},
+			{"APartOfTheRequirement", model("requirement def Same { subject c : Base; part p : Base; require constraint { p.n == c.n } }\n" +
+				base + redefines), "P::Base::run P::obj", "sat: it reads P::Same::p.n"},
+			{"ARequirementAttributeBoundToAPeer", model("requirement def Same { subject c : Base; attribute refN : Integer = peer.n; " +
+				"require constraint { c.n == refN } }\n" + base + redefines), "P::Base::run P::obj", "sat: it reads P::peer.n"},
+			{"Inline", model(base + "part def Sub :> Base { attribute :>> n : Integer; " +
+				"satisfy requirement { require constraint { peer.n == n } } }\n"), "P::Base::run P::obj", ": it reads P::peer.n"},
+			{"ThroughAnAttributeOfTheObject", model("requirement def Same { subject c : Sub; require constraint { c.d == c.n } }\n" +
+				base + "part def Sub :> Base { attribute d : Integer = peer.n; satisfy requirement sat : Same; }\n"),
+				"P::Base::run P::obj", "sat: it reads P::peer.n"},
+			{"InlineThroughAnAttributeOfTheObject", model(base + "part def Sub :> Base { attribute d : Integer = peer.n; " +
+				"satisfy requirement { require constraint { d == n } } }\n"), "P::Base::run P::obj", ": it reads P::peer.n"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				path := write(t, tc.model)
+				run(t, 1, "standing: violated", "-engine", "check", "-action", tc.action, path)
+				run(t, 2, "satisfaction "+tc.reads+", a feature the action does not carry",
+					"-engine", "smt", "-action", tc.action, path)
+			})
+		}
+	})
+
 	t.Run("SMTLeavesASubsettingHoweverTheSatisfactionReachesItNotCovered", func(t *testing.T) {
 		needsSolver(t)
 		const related = " of the performing object are related by subsetting, which the encoding does not carry"
