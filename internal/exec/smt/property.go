@@ -20,6 +20,8 @@ const (
 	PropertyRequirement
 	// PropertyConstraint asks that a constraint's conditions hold at every move boundary.
 	PropertyConstraint
+	// PropertySatisfaction asks that a satisfaction the performing object's type states holds at every move boundary.
+	PropertySatisfaction
 	// PropertyConditions asks that requirements and constraints together hold at every move boundary.
 	PropertyConditions
 )
@@ -32,6 +34,8 @@ func (k PropertyKind) String() string {
 		return "requirement"
 	case PropertyConstraint:
 		return "constraint"
+	case PropertySatisfaction:
+		return "satisfaction"
 	case PropertyConditions:
 		return "conditions"
 	}
@@ -153,40 +157,89 @@ func (e *Encoding) condition(ctx *runtime.Context, sym *symbols.Symbol, scope *s
 	if sym == nil {
 		return 0, nil, fmt.Errorf("%w: no constraint or requirement named", runtime.ErrNotAConstraint)
 	}
+	translator, conds, kind, err := e.conditionsOf(ctx, sym, scope)
+	if err != nil {
+		return 0, nil, err
+	}
+	expr, err := translator.Conditions(conds)
+	if err != nil {
+		return 0, nil, err
+	}
+	if err := e.adopt(translator, expr, kind.String()+" "+sym.Name, boundParameters(ctx, sym), adopting{performer: kind == PropertySatisfaction}); err != nil {
+		return 0, nil, err
+	}
+	if kind == PropertySatisfaction {
+		if err := e.subsetting(expr, kind.String()+" "+sym.Name, make(map[string]bool)); err != nil {
+			return 0, nil, err
+		}
+	}
+	return kind, expr, nil
+}
+
+// subsetting refuses a satisfaction that reads, directly or through the features an expression
+// values, a feature of the performing object related to another by subsetting, or a feature
+// of another object, which is not the performing object's own.
+func (e *Encoding) subsetting(expr *solve.Expression, within string, seen map[string]bool) error {
+	for _, read := range expressionReads(expr) {
+		if seen[read.Name] {
+			continue
+		}
+		seen[read.Name] = true
+		if read.Symbol != nil && !e.heldObjects(read) {
+			name := e.held.PerformerFeature(read.Symbol).Name
+			if other := e.held.PerformerSubsetting(name); other != "" && e.held.PerformerMember(name) != nil {
+				return &UnsupportedError{Node: nodeLabel(initialOf(e.Flow.Graph)), Construct: within,
+					Reason: "`" + name + "` and `" + other + "` of the performing object are related by subsetting, which the encoding does not carry"}
+			}
+		}
+		if d, derived := e.derived[read.Name]; derived {
+			if chained := e.chained[d.expr]; chained != nil {
+				return &UnsupportedError{Node: nodeLabel(initialOf(e.Flow.Graph)), Construct: within,
+					Reason: "it reads " + chained.Name + ", a feature the action does not carry; objects and their features are encoded by a later stage"}
+			}
+			if err := e.subsetting(d.expr, within, seen); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// conditionsOf starts the translation of what sym states: a constraint's or requirement's
+// conditions, or those of the requirement a satisfaction asserts of the performing object.
+func (e *Encoding) conditionsOf(ctx *runtime.Context, sym *symbols.Symbol, scope *symbols.Scope) (*solve.Translator, []runtime.Condition, PropertyKind, error) {
+	if assertion, err := ctx.SatisfyAssertionOf(sym); err == nil && assertion.StatingType() != nil {
+		if !e.held.PerformerStates(sym) {
+			return nil, nil, 0, &UnsupportedError{Construct: "satisfaction " + sym.Name + " of another object",
+				Reason: "an object of " + ctx.QualifiedName(assertion.StatingType()) + " states it, not the performing object; the encoding carries the performing object's features only"}
+		}
+		translator, conds, err := solve.PerformerSatisfaction(ctx, assertion, e.held)
+		return translator, conds, PropertySatisfaction, err
+	}
 	kind := PropertyConstraint
 	if err := runtime.RequireConstraint(sym); err != nil {
 		if runtime.RequireRequirement(sym) != nil {
-			return 0, nil, err
+			return nil, nil, 0, err
 		}
 		kind = PropertyRequirement
 	}
 	subject := solve.Subject{Kind: kind.String(), Name: sym.Name, Symbol: sym, Negated: runtime.NegatedDecl(sym)}
 	translator, err := solve.NewTranslator(ctx, subject)
-	if err != nil {
-		return 0, nil, err
-	}
-	expr, err := translator.Conditions(ctx.ConditionsOf(sym, scope))
-	if err != nil {
-		return 0, nil, err
-	}
-	if err := e.adopt(translator, expr, kind.String()+" "+sym.Name, boundParameters(ctx, sym), false); err != nil {
-		return 0, nil, err
-	}
-	return kind, expr, nil
+	return translator, ctx.ConditionsOf(sym, scope), kind, err
 }
 
 // carryAsserted makes features of the attributes of the performing object that an asserted
 // constraint reads; what it cannot translate is refused where the property is built.
 func (e *Encoding) carryAsserted(a runtime.Asserted) {
-	translator, err := solve.NewTranslator(e.ctx, solve.Subject{Kind: PropertyConstraint.String(), Name: a.Symbol.Name, Symbol: a.Symbol, Negated: runtime.NegatedDecl(a.Symbol)})
+	translator, conds, kind, err := e.conditionsOf(e.ctx, a.Symbol, a.Scope)
 	if err != nil {
 		return
 	}
-	expr, err := translator.Conditions(e.ctx.ConditionsOf(a.Symbol, a.Scope))
+	expr, err := translator.Conditions(conds)
 	if err != nil {
 		return
 	}
-	_ = e.adopt(translator, expr, a.Symbol.Name, boundParameters(e.ctx, a.Symbol), true)
+	_ = e.adopt(translator, expr, a.Symbol.Name, boundParameters(e.ctx, a.Symbol), adopting{carry: true, performer: kind == PropertySatisfaction})
 }
 
 // Consistency is satisfiable exactly when some initial state meets the
@@ -211,9 +264,10 @@ func boundParameters(ctx *runtime.Context, sym *symbols.Symbol) map[*symbols.Sym
 // sorts it ranges over: a bound parameter reads its binding, and a read of a
 // feature no state carries is refused, or with carry made a feature when it is an
 // attribute of the performing object, which is all a carrying adoption does.
-func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, within string, bound map[*symbols.Symbol]runtime.EffectiveFeature, carry bool) error {
+func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, within string, bound map[*symbols.Symbol]runtime.EffectiveFeature, how adopting) error {
+	carry := how.carry
 	a := &adoption{
-		e: e, translator: translator, expr: expr, within: within, bound: bound, carry: carry,
+		e: e, translator: translator, expr: expr, within: within, bound: bound, carry: carry, performer: how.performer,
 		label:   nodeLabel(initialOf(e.Flow.Graph)),
 		reading: make(map[*symbols.Symbol]bool),
 		reach:   reaches{always: make(map[string]bool), tracing: make(map[*solve.Var]bool)},
@@ -231,6 +285,13 @@ func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, w
 	return nil
 }
 
+// adopting is how adopt reads an expression: carry makes features of the performing
+// object's attributes, and performer marks a satisfaction that object states, whose
+// reads are the object's own only where their path starts at it.
+type adopting struct {
+	carry, performer bool
+}
+
 // adoption is one expression being adopted into an encoding, and what reading it has found.
 type adoption struct {
 	e          *Encoding
@@ -239,6 +300,7 @@ type adoption struct {
 	within     string
 	bound      map[*symbols.Symbol]runtime.EffectiveFeature
 	carry      bool
+	performer  bool
 	label      string
 	// refused is the first refusal met; reading holds the parameters whose bindings are being read.
 	refused error
@@ -257,6 +319,10 @@ func (a *adoption) refuse(v *solve.Var) {
 // visit gives the term standing for v in the encoding, or nil where v stands for itself.
 func (a *adoption) visit(v *solve.Var) *solve.Term {
 	e := a.e
+	if a.performer && len(v.Steps) > 1 {
+		a.refuse(v)
+		return nil
+	}
 	held := e.resolve(v)
 	outer, traced := a.reach.enter(v, a.visit)
 	if traced {
@@ -279,8 +345,8 @@ func (a *adoption) visit(v *solve.Var) *solve.Term {
 func (a *adoption) unheld(v, held *solve.Var) *solve.Term {
 	e := a.e
 	f, binds := a.bound[v.Symbol]
-	if _, _, owned := e.held.PerformerValue(v.Symbol); a.carry && !binds && owned {
-		e.features[held.Name], e.canonical[v.Symbol] = held, held
+	if _, _, owned := e.held.PerformerValue(v.Symbol); a.carry && !binds && owned && !e.heldObjects(v) {
+		e.features[held.Name], e.canonical[e.held.PerformerFeature(v.Symbol)] = held, held
 		return nil
 	}
 	if !binds || a.reading[v.Symbol] {
