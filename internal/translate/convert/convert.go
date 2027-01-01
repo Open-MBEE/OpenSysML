@@ -261,6 +261,9 @@ type Options struct {
 	// KeepLineBreaks keeps the input's line breaks on notation → notation (a
 	// save or echo); otherwise each statement of a body gets its own line.
 	KeepLineBreaks bool
+	// Layout is the indentation, line ending and final newline notation → notation writes; zero is the defaults.
+	// KeepLineBreaks sets its BreakStatements, KeptLines is unused, and token spacing has no option.
+	Layout format.Options
 	// Profile is the convention Turtle output states metamodel properties in; the zero value is Flexo's.
 	Profile RDFProfile
 	// Grammar is the grammar notation input is read in when its name's extension does not say,
@@ -613,10 +616,8 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 		if syntax != nil && !tolerateSyntaxErrors {
 			return nil, syntax
 		}
-		layout := format.ConvertOptions
-		if opts.KeepLineBreaks {
-			layout = format.DefaultOptions
-		}
+		layout := opts.Layout
+		layout.BreakStatements, layout.KeptLines = !opts.KeepLineBreaks, nil
 		if _, err := written(format.Source(name, data, layout)); err != nil {
 			return nil, err
 		}

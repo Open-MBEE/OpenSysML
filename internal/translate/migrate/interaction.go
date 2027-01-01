@@ -365,6 +365,8 @@ func (s *scenario) use(f *sysmlv1.Element, body *[]*scenarioStep) (*scenarioStep
 	base := lowerFirst(s.m.nameFor(ref))
 	if n := s.m.nameOf(f); n != "" {
 		base = n
+	} else {
+		s.m.synthesized[f], s.m.givesWay[f] = true, true
 	}
 	step.base = freshIn(s.used, base)
 	s.m.names[f] = step.base
@@ -1879,6 +1881,7 @@ func (m *migration) interactionOccurrences(c *sysmlv1.Element) {
 				m.w.line("ref " + bd.kw + " :>> " + writeName(bd.name) + " = " + bd.path + ";")
 			}
 		})
+		m.declaresBeside(b, c, writeName(name), "usage")
 		m.add(b, Mapped, "", "its lifelines are bound to the features of "+qualifiedName(c)+" they stand for in the occurrence usage "+name)
 	}
 }

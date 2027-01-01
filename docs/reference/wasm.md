@@ -255,12 +255,16 @@ it even smaller than the engine. Like the engine, the `js` build installs a host
 - `Parse` takes `{content, language}` and answers `{"diagnostics":[…]}`: the parser's syntax
   errors, then its warnings, each as the Diagnostic message a `ParseFile` answer carries;
   a clean document answers `{}`.
-- `Format` takes `{content, language, tolerateSyntaxErrors, keepLineBreaks}` and answers
+- `Format` takes `{content, language, tolerateSyntaxErrors, keepLineBreaks, indentWidth, useTabs,
+  lineEnding, noFinalNewline}` and answers
   `{content, diagnostics, error}` as a `sysml`→`sysml` `Convert` does: the source laid out
   one statement per line and re-indented (re-indented only, the author's line breaks kept,
   when `keepLineBreaks` is true), or — when the input has syntax errors and the request did not tolerate them —
   `error` with the converter's message and `diagnostics` listing them. It refuses invalid
   input unless `tolerateSyntaxErrors` is set.
+  The service reads no `.editorconfig`, having no file system: a caller that has one resolves
+  it and passes `indentWidth` (default 4, at most 64), `useTabs`, `lineEnding` (`lf`, `crlf` or
+  `cr`; default the input's own) and `noFinalNewline`. Token spacing is canonical and has no field.
 - `Tokens` takes `{content, language}` and answers `{"legend":{…},"data":[…]}`: the full
   LSP semantic-tokens legend and the relative-encoded token data for the document's
   lexical classes only — keywords, comments, strings and numbers. With no symbol table it

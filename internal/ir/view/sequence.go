@@ -269,7 +269,7 @@ func isPortUsage(sym *symbols.Symbol) bool {
 func (r *Renderer) lifelinesOf(elem *symbols.Symbol) []*symbols.Symbol {
 	if occurrenceContainer(elem) {
 		var participants []*symbols.Symbol
-		for _, member := range r.containedMembers(elem) {
+		for _, member := range r.interactionMembers(elem) {
 			if lifelineLike(member) && !behaviorLike(member) {
 				participants = append(participants, member)
 			}
@@ -279,6 +279,41 @@ func (r *Renderer) lifelinesOf(elem *symbols.Symbol) []*symbols.Symbol {
 		}
 	}
 	return []*symbols.Symbol{elem}
+}
+
+// interactionMembers are the members an exposed element's interaction is read from: those it declares, or for
+// one declaring no lifeline and no message the ones it inherits, which are its features too (KerML 7.3.2.3).
+func (r *Renderer) interactionMembers(elem *symbols.Symbol) []*symbols.Symbol {
+	if len(r.inheritedInteractions(elem)) == 0 {
+		return r.containedMembers(elem)
+	}
+	return r.effectiveMembers(elem)
+}
+
+// inheritedInteractions are the types declaring a message that an elem declaring no message and no lifeline
+// specializes or is typed by.
+func (r *Renderer) inheritedInteractions(elem *symbols.Symbol) []*symbols.Symbol {
+	declares := func(sym *symbols.Symbol, lifelines bool) bool {
+		return slices.ContainsFunc(r.containedMembers(sym), func(member *symbols.Symbol) bool {
+			return isFlowUsage(member) || lifelines && lifelineLike(member) && !behaviorLike(member) && !isEventUsage(member)
+		})
+	}
+	if declares(elem, true) {
+		return nil
+	}
+	var out []*symbols.Symbol
+	for _, general := range r.model.MemberSources(elem) {
+		if general != elem && !r.libraryDeclared(general) && declares(general, false) {
+			out = append(out, general)
+		}
+	}
+	return out
+}
+
+// isEventUsage reports an event occurrence usage.
+func isEventUsage(sym *symbols.Symbol) bool {
+	usage, ok := sym.Decl.(*ast.Usage)
+	return ok && usage.IsEvent
 }
 
 // message is one message before its order is settled: the edge to draw, the flow
@@ -360,8 +395,15 @@ func (r *Renderer) collectInteractions(sym *symbols.Symbol, into *interactions, 
 		return
 	}
 	visited[sym] = true
+	members := r.containedMembers(sym)
+	if depth == 0 {
+		members = r.interactionMembers(sym)
+		for _, general := range r.inheritedInteractions(sym) {
+			r.addSuccessionEdges(general, into)
+		}
+	}
 	r.addSuccessionEdges(sym, into)
-	for _, member := range r.containedMembers(sym) {
+	for _, member := range members {
 		switch {
 		case isFlowUsage(member):
 			into.addFlow(member)

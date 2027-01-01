@@ -76,6 +76,10 @@ stays on one line, while indentation, spacing and blank lines are still fixed â€
 start and again whenever it changes, with no restart. Another editor sets the same setting, or
 starts the server with `sysml-lsp -keep-line-breaks`.
 
+A project's [`.editorconfig`](07-saving-and-rdf.md#editorconfig) outranks these editor settings:
+its indentation, line ending and `sysml_keep_line_breaks` apply to every file it covers, in every
+editor, so a project is laid out one way whoever formats it.
+
 ### Member summaries in hovers
 
 Hovering a definition or usage â€” or a reference to one, such as the type of a usage being
@@ -580,8 +584,9 @@ same way, so its imports of sibling files resolve rather than being reported unr
   unresolved name, importing the namespace that declares it, inserting a missing
   semicolon the parser located exactly; and the `refactor.rewrite` actions on a
   declaration's header that annotate it with a minted element id (an
-  `IdentityMetadata::ElementId`, UUID v4, inline in its body or standalone at
-  the end of the file) and bind an unbound root namespace to a project
+  `IdentityMetadata::ElementId`, UUID v4, inline in its body, or standalone at
+  the end of the file or, for a `private` or `protected` member, at the head of its
+  owner's body) and bind an unbound root namespace to a project
   (`IdentityMetadata::ProjectRef` with a placeholder `projectId` to fill in), see
   [element identity](../project/element-identity-annotations.md). A named
   standard-library element already carries the normative id the specification

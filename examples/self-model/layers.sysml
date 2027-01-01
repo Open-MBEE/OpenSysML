@@ -109,6 +109,7 @@ package OpenSysMLLayers {
             part 'internal/translate/interop/modelsync' : GoPackage;
             part 'internal/translate/interop/reposync' : GoPackage;
             part 'internal/translate/interop/sysmlapi' : GoPackage;
+            part 'internal/translate/interop/writethrough' : GoPackage;
             part 'internal/translate/migrate' : GoPackage;
             part 'internal/translate/mtip' : GoPackage;
             part 'internal/translate/rdf' : GoPackage;
@@ -141,6 +142,7 @@ package OpenSysMLLayers {
             part 'internal/workspace/modeldoc' : GoPackage;
             part 'internal/workspace/modelrt' : GoPackage;
             part 'internal/workspace/notebook' : GoPackage;
+            part 'internal/workspace/editorconfig' : GoPackage;
             part 'internal/workspace/project' : GoPackage;
             part 'internal/workspace/reference' : GoPackage;
             part 'internal/workspace/selfcheck' : GoPackage;

@@ -114,6 +114,9 @@ type Workspace struct {
 	// own, so any change drops them all, with what each analysis read of the
 	// index for the record written from it — nil where the batch recorded none.
 	batched map[string]*resolve.Reads
+	// alone names the documents an edit to another took a batch's diagnostics
+	// from: analyzed over the resolver since, which keeps what no edit moved.
+	alone map[string]bool
 	// records is the cache the workspace reads closed documents' interface
 	// records from and writes the ones it analyzes to; nil holds every document
 	// loaded.
@@ -212,6 +215,7 @@ func NewWorkspaceWithIndex(idx *symbols.Index, opts ...Option) *Workspace {
 		displaced:    map[string]symbols.LibraryDocument{},
 		workers:      DefaultWorkers(),
 		batched:      map[string]*resolve.Reads{},
+		alone:        map[string]bool{},
 		analysis:     passes.Options{ModelHygiene: true},
 	}
 	for _, name := range idx.Documents() {
@@ -656,6 +660,7 @@ func (w *Workspace) installLocked(doc *Document) {
 func (w *Workspace) removeLocked(name string) {
 	delete(w.docs, name)
 	delete(w.stamps, name)
+	delete(w.alone, name)
 	if w.batches > 0 {
 		w.changes[name]++
 		w.removed[name] = struct{}{}
@@ -673,11 +678,11 @@ func (w *Workspace) removeLocked(name string) {
 // diagnostics and reverse references, and every batch-computed diagnostic.
 // Caller holds the write lock.
 func (w *Workspace) invalidateLocked(names ...string) {
+	w.dropBatchedLocked(names)
 	if w.resolver == nil {
 		w.invalidateAllLocked()
 		return
 	}
-	w.dropBatchedLocked()
 	w.generation++
 	ch := w.index.TakeChanges()
 	if ch.Docs == nil {
@@ -748,10 +753,17 @@ func (w *Workspace) settleGathersLocked() {
 	}
 }
 
-// dropBatchedLocked forgets the diagnostics batches computed. Caller holds the write lock.
-func (w *Workspace) dropBatchedLocked() {
+// dropBatchedLocked forgets the diagnostics batches computed: all but changed are analyzed alone
+// from here on, changed by a batch again. Caller holds the write lock.
+func (w *Workspace) dropBatchedLocked(changed []string) {
+	for _, name := range changed {
+		delete(w.alone, name)
+	}
 	for name := range w.batched {
 		delete(w.diagCache, name)
+		if !slices.Contains(changed, name) {
+			w.alone[name] = true
+		}
 	}
 	w.batched = map[string]*resolve.Reads{}
 }
@@ -1451,6 +1463,17 @@ func (w *Workspace) LibraryDocument(name string) *Document {
 // the workspace's symbol index. Used by the LSP layer for go-to-definition.
 func (w *Workspace) ResolveQualifiedInDoc(name string, scope *symbols.Scope, qn *ast.QualifiedName) (*symbols.Symbol, bool) {
 	return w.ResolveReferenceInDoc(name, resolve.Reference{Scope: scope, QN: qn})
+}
+
+// ReadQualifiedInDoc resolves qn as if it were written in scope. The answer is
+// kept by scope and node, so a caller asking again passes the same node.
+func (w *Workspace) ReadQualifiedInDoc(name string, scope *symbols.Scope, qn *ast.QualifiedName) (sym *symbols.Symbol, ok bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.queryLocked(name, func(resolver *resolve.Resolver, _ *semantics.Model) {
+		sym, ok = resolver.ReadQualified(scope, qn).Symbol()
+	})
+	return sym, ok
 }
 
 // ResolveReferenceInDoc resolves one name occurrence, which may be the target of

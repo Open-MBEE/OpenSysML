@@ -892,3 +892,28 @@ func TestActionStepMultiplicityPassAcceptsExecutedRepetition(t *testing.T) {
 		})
 	}
 }
+
+// A binding the check refuses is reported where the binding was written.
+func TestActionStepMultiplicityPassReportsARefusedBindingWhereItIsWritten(t *testing.T) {
+	const model = `package test {
+		private import ScalarValues::*;
+		action def A {
+			attribute k : Integer[2] = (1, 2);
+			first start then a;
+			action a[2] { in x : Integer; }
+			bind a.x = k;
+			succession first [*] a then [1] done;
+		}
+	}`
+	for _, diagnostic := range actionStepMultiplicityDiags(t, model) {
+		if !strings.Contains(diagnostic.Message, "a binding distributes a multi-valued end") {
+			continue
+		}
+		span := diagnostic.Span
+		if span.End() > len(model) || !strings.HasPrefix(model[span.Offset:span.End()], "bind a.x = k") {
+			t.Fatalf("diagnostic span = %+v, want the binding", span)
+		}
+		return
+	}
+	t.Fatal("diagnostics do not report the binding of a multi-valued end")
+}

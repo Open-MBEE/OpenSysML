@@ -1,0 +1,10 @@
+{
+  "type": "instance",
+  "instantiate": "test::rig",
+  "libraries": true,
+  "slots": {
+    "selected": {"type": "Integer", "value": 2},
+    "selectedPart": {"type": "Integer", "value": 3},
+    "unselected": {"type": "Integer", "value": 2}
+  }
+}

@@ -117,6 +117,13 @@ func analyzeModel(documents []ModelDocument, snapshot *Library) (*resolve.Resolv
 	return res, model
 }
 
+// AnalyzeDocument resolves one parsed document over the standard library and builds the identity
+// of each element it declares, as a conversion of it to RDF does.
+func AnalyzeDocument(file *source.SourceFile, root *ast.RootNamespace) (*resolve.Resolver, *semantics.Model, *identity.Table) {
+	res, model := analyzeDocument(file, root, "", nil)
+	return res, model, identity.Build(model, res, res.Index().DocumentRoot(file.Name()))
+}
+
 // analyzeDocument indexes one parsed document over the standard library and resolves every
 // name it writes; a library file, or a copy in its language rooted at its packages, takes the bundled one's place.
 func analyzeDocument(file *source.SourceFile, root *ast.RootNamespace, library string, snapshot *Library) (*resolve.Resolver, *semantics.Model) {

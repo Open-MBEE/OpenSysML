@@ -366,6 +366,13 @@ func (v *validator) limit(t reflect.Type) (int, string, bool) {
 	return 0, "", false
 }
 
+// The table and the field names a reference check reports more than once.
+const (
+	expressionTable = "expression table"
+	elementField    = ".element"
+	indexField      = ".index"
+)
+
 func check(path, table string, value uint32, size int) error {
 	if int64(value) > int64(size) {
 		return &RefError{Path: path, Table: table, Value: value, Size: size}
@@ -412,7 +419,7 @@ func (v *validator) walk(val reflect.Value, path string) error {
 func (v *validator) walkStruct(val reflect.Value, path string) error {
 	switch rec := val.Addr().Interface().(type) {
 	case *ExprRef:
-		if err := required(path+".table", "expression table", rec.Table, len(v.expressions)); err != nil {
+		if err := required(path+".table", expressionTable, rec.Table, len(v.expressions)); err != nil {
 			return err
 		}
 		return required(path+".id", "expression", rec.ID, len(v.expressions[rec.Table-1]))
@@ -422,17 +429,11 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 		}
 		return required(path+".node", "node", uint32(rec.Node), len(v.flows[rec.Flow-1].Nodes))
 	case *EdgeRef:
-		if v.flow == nil {
-			return &RefError{Path: path + ".node", Table: "node", Value: uint32(rec.Node)}
-		}
-		if err := required(path+".node", "node", uint32(rec.Node), len(v.flow.Nodes)); err != nil {
-			return err
-		}
-		return required(path+".edge", "succession", rec.Edge, len(v.flow.Nodes[rec.Node-1].Edges))
+		return v.edgeRef(rec, path)
 	case *VertexRef:
 		return v.vertex(rec, path)
 	case *Flow:
-		if err := check(path+".expressions", "expression table", rec.Expressions, len(v.expressions)); err != nil {
+		if err := check(path+".expressions", expressionTable, rec.Expressions, len(v.expressions)); err != nil {
 			return err
 		}
 		if err := v.enclosing(rec, path); err != nil {
@@ -441,81 +442,36 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 		outer := v.flow
 		v.flow = rec
 		defer func() { v.flow = outer }()
-	case *Node:
-		for i, edge := range rec.Edges {
-			at := path + ".edges[" + strconv.Itoa(i+1) + "].flow"
-			if err := check(at, "object flow", edge.Flow, len(rec.Flows)); err != nil {
-				return err
-			}
-		}
-	case *Machine:
-		if err := check(path+".expressions", "expression table", rec.Expressions, len(v.expressions)); err != nil {
-			return err
-		}
 	case *Unit:
-		if rec.Invalid == "" {
-			if err := checkKind("behavior", rec.Kind, rec.Root, rec.Machine); err != nil {
-				return fmt.Errorf("%w at %s", err, path)
-			}
-		} else if rec.Root != 0 || rec.Machine != nil || rec.Kind != KindAction && rec.Kind != KindStateMachine {
-			return fmt.Errorf("%w: %s is invalid and has a kind alone", ErrMalformed, path)
-		}
-		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
+		if err := v.checkUnit(rec, path); err != nil {
 			return err
 		}
 		outer := v.machine
 		v.machine = rec.Machine
 		defer func() { v.machine = outer }()
+	default:
+		if err := v.checkRecord(rec, path); err != nil {
+			return err
+		}
+	}
+	return v.walkFields(val, path)
+}
+
+// checkRecord checks what a record states of itself, apart from the records and references it holds.
+func (v *validator) checkRecord(rec any, path string) error {
+	switch rec := rec.(type) {
+	case *Node:
+		return checkNodeEdges(rec, path)
+	case *Machine:
+		return check(path+".expressions", expressionTable, rec.Expressions, len(v.expressions))
 	case *Shape:
-		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
-			return err
-		}
+		return required(path+elementField, "element", uint32(rec.Element), len(v.elements))
 	case *Relations:
-		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
-			return err
-		}
-		if v.related[rec.Element] {
-			return fmt.Errorf("%w: %s relates an element a record before it relates", ErrMalformed, path)
-		}
-		if v.related == nil {
-			v.related = map[ElementRef]bool{}
-		}
-		v.related[rec.Element] = true
-		named := make(map[string]bool, len(rec.Members))
-		for i, m := range rec.Members {
-			if m.Name == "" || named[m.Name] {
-				return fmt.Errorf("%w: %s.members[%d] names no member or one named before it", ErrMalformed, path, i+1)
-			}
-			named[m.Name] = true
-		}
+		return v.checkRelations(rec, path)
 	case *Connector:
-		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
-			return err
-		}
-		if v.connected[rec.Element] {
-			return fmt.Errorf("%w: %s states the ends of an element a record before it states", ErrMalformed, path)
-		}
-		if v.connected == nil {
-			v.connected = map[ElementRef]bool{}
-		}
-		v.connected[rec.Element] = true
-		if len(rec.Ends) == 0 {
-			return fmt.Errorf("%w: %s states no end", ErrMalformed, path)
-		}
+		return v.checkConnector(rec, path)
 	case *Metadata:
-		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
-			return err
-		}
-		if v.annotated[rec.Element] {
-			return fmt.Errorf("%w: %s states the metadata of an element a record before it states", ErrMalformed, path)
-		}
-		if v.annotated == nil {
-			v.annotated = map[ElementRef]bool{}
-		}
-		v.annotated[rec.Element] = true
-		if len(rec.Annotations) == 0 {
-			return fmt.Errorf("%w: %s states no annotation", ErrMalformed, path)
-		}
+		return v.checkMetadata(rec, path)
 	case *Annotation:
 		if rec.Type == 0 {
 			return &RefError{Path: path + ".type", Table: "element", Size: len(v.elements)}
@@ -535,45 +491,157 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 			return fmt.Errorf("%w: %s has the name %q and is not named", ErrMalformed, path, rec.Name)
 		}
 	case *Traits:
-		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
-			return err
-		}
-		if v.classified[rec.Element] {
-			return fmt.Errorf("%w: %s classifies an element a record before it classifies", ErrMalformed, path)
-		}
-		if v.classified == nil {
-			v.classified = map[ElementRef]bool{}
-		}
-		v.classified[rec.Element] = true
-		if rec.Empty() {
-			return fmt.Errorf("%w: %s states nothing of its element", ErrMalformed, path)
-		}
-		if rec.LiteralValue != nil && rec.LiteralOf == 0 || (rec.LiteralValue == nil) != (rec.LiteralScope == 0) {
-			return fmt.Errorf("%w: %s states a literal's value of no literal, or without its scope", ErrMalformed, path)
-		}
-		// An entry of a list names an element; none is no entry.
-		for _, list := range []struct {
-			member string
-			refs   []ElementRef
-		}{{"literals", rec.Literals}, {"variants", rec.Variants}, {"connectors", rec.Connectors}, {"types", rec.Types}, {"unions", rec.Unions}} {
-			for i, ref := range list.refs {
-				if ref == 0 {
-					return &RefError{Path: fmt.Sprintf("%s.%s[%d]", path, list.member, i+1), Table: "element", Size: len(v.elements)}
-				}
-			}
-		}
+		return v.checkTraits(rec, path)
 	case *ShapeFeature:
 		if rec.Value == nil && (rec.ValueIsDefault || rec.ValueIsInitial || rec.ValueElement != 0 || rec.ValueScope != 0) {
 			return fmt.Errorf("%w: %s says how a value is written and has none", ErrMalformed, path)
 		}
 	case *Behavior:
-		for i, count := range rec.NodeCounts {
-			at := path + ".nodeMultiplicities[" + strconv.Itoa(i+1) + "].node"
-			if err := required(at, "behavior node", count.Node, len(rec.Nodes)); err != nil {
-				return err
+		return checkNodeCounts(rec, path)
+	}
+	return nil
+}
+
+// edgeRef checks a succession reference against the flow being walked.
+func (v *validator) edgeRef(rec *EdgeRef, path string) error {
+	if v.flow == nil {
+		return &RefError{Path: path + ".node", Table: "node", Value: uint32(rec.Node)}
+	}
+	if err := required(path+".node", "node", uint32(rec.Node), len(v.flow.Nodes)); err != nil {
+		return err
+	}
+	return required(path+".edge", "succession", rec.Edge, len(v.flow.Nodes[rec.Node-1].Edges))
+}
+
+// checkUnit checks a unit's kind against what it holds and its element reference.
+func (v *validator) checkUnit(rec *Unit, path string) error {
+	if rec.Invalid == "" {
+		if err := checkKind("behavior", rec.Kind, rec.Root, rec.Machine); err != nil {
+			return fmt.Errorf("%w at %s", err, path)
+		}
+	} else if rec.Root != 0 || rec.Machine != nil || rec.Kind != KindAction && rec.Kind != KindStateMachine {
+		return fmt.Errorf("%w: %s is invalid and has a kind alone", ErrMalformed, path)
+	}
+	if err := required(path+elementField, "element", uint32(rec.Element), len(v.elements)); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkRelations checks that a relations record is the first for its element and names each member once.
+func (v *validator) checkRelations(rec *Relations, path string) error {
+	if err := required(path+elementField, "element", uint32(rec.Element), len(v.elements)); err != nil {
+		return err
+	}
+	if v.related[rec.Element] {
+		return fmt.Errorf("%w: %s relates an element a record before it relates", ErrMalformed, path)
+	}
+	if v.related == nil {
+		v.related = map[ElementRef]bool{}
+	}
+	v.related[rec.Element] = true
+	named := make(map[string]bool, len(rec.Members))
+	for i, m := range rec.Members {
+		if m.Name == "" || named[m.Name] {
+			return fmt.Errorf("%w: %s.members[%d] names no member or one named before it", ErrMalformed, path, i+1)
+		}
+		named[m.Name] = true
+	}
+	return nil
+}
+
+// checkConnector checks that a connector record is the first for its element and states an end.
+func (v *validator) checkConnector(rec *Connector, path string) error {
+	if err := required(path+elementField, "element", uint32(rec.Element), len(v.elements)); err != nil {
+		return err
+	}
+	if v.connected[rec.Element] {
+		return fmt.Errorf("%w: %s states the ends of an element a record before it states", ErrMalformed, path)
+	}
+	if v.connected == nil {
+		v.connected = map[ElementRef]bool{}
+	}
+	v.connected[rec.Element] = true
+	if len(rec.Ends) == 0 {
+		return fmt.Errorf("%w: %s states no end", ErrMalformed, path)
+	}
+	return nil
+}
+
+// checkMetadata checks that a metadata record is the first for its element and states an annotation.
+func (v *validator) checkMetadata(rec *Metadata, path string) error {
+	if err := required(path+elementField, "element", uint32(rec.Element), len(v.elements)); err != nil {
+		return err
+	}
+	if v.annotated[rec.Element] {
+		return fmt.Errorf("%w: %s states the metadata of an element a record before it states", ErrMalformed, path)
+	}
+	if v.annotated == nil {
+		v.annotated = map[ElementRef]bool{}
+	}
+	v.annotated[rec.Element] = true
+	if len(rec.Annotations) == 0 {
+		return fmt.Errorf("%w: %s states no annotation", ErrMalformed, path)
+	}
+	return nil
+}
+
+// checkTraits checks that a traits record is the first for its element and states something consistent of it.
+func (v *validator) checkTraits(rec *Traits, path string) error {
+	if err := required(path+elementField, "element", uint32(rec.Element), len(v.elements)); err != nil {
+		return err
+	}
+	if v.classified[rec.Element] {
+		return fmt.Errorf("%w: %s classifies an element a record before it classifies", ErrMalformed, path)
+	}
+	if v.classified == nil {
+		v.classified = map[ElementRef]bool{}
+	}
+	v.classified[rec.Element] = true
+	if rec.Empty() {
+		return fmt.Errorf("%w: %s states nothing of its element", ErrMalformed, path)
+	}
+	if rec.LiteralValue != nil && rec.LiteralOf == 0 || (rec.LiteralValue == nil) != (rec.LiteralScope == 0) {
+		return fmt.Errorf("%w: %s states a literal's value of no literal, or without its scope", ErrMalformed, path)
+	}
+	// An entry of a list names an element; none is no entry.
+	for _, list := range []struct {
+		member string
+		refs   []ElementRef
+	}{{"literals", rec.Literals}, {"variants", rec.Variants}, {"connectors", rec.Connectors}, {"types", rec.Types}, {"unions", rec.Unions}} {
+		for i, ref := range list.refs {
+			if ref == 0 {
+				return &RefError{Path: fmt.Sprintf("%s.%s[%d]", path, list.member, i+1), Table: "element", Size: len(v.elements)}
 			}
 		}
 	}
+	return nil
+}
+
+// checkNodeEdges checks each succession's object flow against the node's flows.
+func checkNodeEdges(rec *Node, path string) error {
+	for i, edge := range rec.Edges {
+		at := path + ".edges[" + strconv.Itoa(i+1) + "].flow"
+		if err := check(at, "object flow", edge.Flow, len(rec.Flows)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkNodeCounts checks each node multiplicity against the behavior's nodes.
+func checkNodeCounts(rec *Behavior, path string) error {
+	for i, count := range rec.NodeCounts {
+		at := path + ".nodeMultiplicities[" + strconv.Itoa(i+1) + "].node"
+		if err := required(at, "behavior node", count.Node, len(rec.Nodes)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// walkFields walks every exported field of a record under its JSON name.
+func (v *validator) walkFields(val reflect.Value, path string) error {
 	t := val.Type()
 	for i := range t.NumField() {
 		if !t.Field(i).IsExported() {
@@ -616,11 +684,11 @@ func (v *validator) vertex(ref *VertexRef, path string) error {
 	}
 	switch ref.Kind {
 	case VertexState:
-		return required(path+".index", "state", ref.Index, len(m.States))
+		return required(path+indexField, "state", ref.Index, len(m.States))
 	case VertexPseudostate:
-		return required(path+".index", "pseudostate", ref.Index, len(m.Pseudostates))
+		return required(path+indexField, "pseudostate", ref.Index, len(m.Pseudostates))
 	case VertexTerminate:
-		return required(path+".index", "terminate action", ref.Index, len(m.Terminates))
+		return required(path+indexField, "terminate action", ref.Index, len(m.Terminates))
 	}
 	return fmt.Errorf("%w: %s.kind %q", ErrMalformed, path, ref.Kind)
 }

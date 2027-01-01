@@ -36,6 +36,15 @@ const (
 	// ConflictRepositoryChanged: the repository element changed since the
 	// last-seen commit, so writing over it would lose someone else's change.
 	ConflictRepositoryChanged ConflictKind = "repository-changed"
+	// ConflictDerivedID: the edit reaches the element through another project's
+	// view, and its id derives from its name, so a rename would replace it.
+	ConflictDerivedID ConflictKind = "derived-id"
+	// ConflictVariantSelection: the model and the repository branch select
+	// different variants, so the edit was made under another configuration.
+	ConflictVariantSelection ConflictKind = "variant-selection"
+	// ConflictViewExit: the edit takes the element out of every view that shows
+	// it, and the options did not confirm that.
+	ConflictViewExit ConflictKind = "view-exit"
 )
 
 // PropertyDelta is one property whose values differ between the two sides.
@@ -57,6 +66,7 @@ type Change struct {
 	MintedID      string // UUID minted for an unannotated create, when minting is on
 	Deltas        []PropertyDelta
 	Conflict      ConflictKind
+	Detail        string // what a refused write-through disagrees about, for the report
 	// RequiresConfirmation marks a delete the options did not confirm.
 	RequiresConfirmation bool
 	// Content is the element as the local graph states it, in the repository's
@@ -76,6 +86,8 @@ type ChangeSet struct {
 	Scope     Scope
 	Changes   []Change
 	Uncarried []UncarriedProperty
+
+	satellites map[rdf.Term]rdf.Term // of the local graph, when it mints
 }
 
 // Carrier is what a repository can hold of a graph; both sides compare
@@ -254,6 +266,9 @@ func Diff(local, repository *rdf.Graph, opts Options) (*ChangeSet, error) {
 			set.add(change, was)
 		}
 	}
+	if opts.MintIDs {
+		set.satellites = satellitesOf(local)
+	}
 	return set, nil
 }
 
@@ -266,6 +281,34 @@ func (cs *ChangeSet) add(change Change, view *subjectView) {
 	change.Declared = view.declared
 	change.Normative = view.normative
 	cs.Changes = append(cs.Changes, change)
+}
+
+// Refuse turns the entry for an element into a conflict, or adds one when the
+// set does not change that element itself. An entry already refused stands.
+func (cs *ChangeSet) Refuse(refusal Change) {
+	refusal.Kind = KindConflict
+	at, found := slices.BinarySearchFunc(cs.Changes, refusal.ID, func(change Change, id string) int { return strings.Compare(change.ID, id) })
+	if !found {
+		cs.Changes = slices.Insert(cs.Changes, at, refusal)
+		return
+	}
+	change := &cs.Changes[at]
+	if change.Kind == KindConflict {
+		return
+	}
+	change.Kind, change.Conflict, change.Detail = KindConflict, refusal.Conflict, refusal.Detail
+	change.RequiresConfirmation, change.Content, change.MintedID = false, nil, ""
+}
+
+// ViewExits counts the conflicts a view-exit confirmation would settle.
+func (cs *ChangeSet) ViewExits() int {
+	n := 0
+	for _, change := range cs.Changes {
+		if change.Conflict == ConflictViewExit {
+			n++
+		}
+	}
+	return n
 }
 
 // Conflicts counts the entries the sync refuses to resolve on its own.
@@ -297,12 +340,16 @@ func (cs *ChangeSet) count(kind Kind) int {
 type NotAppliableError struct {
 	Conflicts          int
 	UnconfirmedDeletes int
+	ViewExits          int // the Conflicts that only take an element out of its views
 }
 
 func (e *NotAppliableError) Error() string {
 	var reasons []string
-	if e.Conflicts > 0 {
-		reasons = append(reasons, fmt.Sprintf("%d conflict(s) must be resolved", e.Conflicts))
+	if conflicts := e.Conflicts - e.ViewExits; conflicts > 0 {
+		reasons = append(reasons, fmt.Sprintf("%d conflict(s) must be resolved", conflicts))
+	}
+	if e.ViewExits > 0 {
+		reasons = append(reasons, fmt.Sprintf("%d element(s) leaving every view that shows them need explicit confirmation", e.ViewExits))
 	}
 	if e.UnconfirmedDeletes > 0 {
 		reasons = append(reasons, fmt.Sprintf("%d delete(s) need explicit confirmation", e.UnconfirmedDeletes))
@@ -318,7 +365,7 @@ func (cs *ChangeSet) Appliable() error {
 	if conflicts == 0 && unconfirmed == 0 {
 		return nil
 	}
-	return &NotAppliableError{Conflicts: conflicts, UnconfirmedDeletes: unconfirmed}
+	return &NotAppliableError{Conflicts: conflicts, UnconfirmedDeletes: unconfirmed, ViewExits: cs.ViewExits()}
 }
 
 // Mints returns the minted ids of a change set, keyed by the derived id each
@@ -333,6 +380,14 @@ func (cs *ChangeSet) Mints() map[string]string {
 	return mints
 }
 
+// Minted is an IRI of the local graph as the set writes it, on the id it mints
+// for the element or for the one the node's id derives from.
+func (cs *ChangeSet) Minted(term rdf.Term) rdf.Term { return cs.minter().term(term) }
+
+func (cs *ChangeSet) minter() minter {
+	return minter{mints: cs.Mints(), satellites: cs.satellites}
+}
+
 // subjectView is one subject reduced to what the comparison needs: its
 // identity and its property values, provenance and identity markers excluded.
 type subjectView struct {
@@ -342,6 +397,8 @@ type subjectView struct {
 	metaclass     string
 	classes       []string // every class stated, metaclass being the last
 	declared      bool
+	// implied marks a node its owner's declaration implies: see impliedNode.
+	implied bool
 	// normative marks the id the norm fixes for a standard-library element:
 	// implied by the name, so neither declared nor minted for.
 	normative bool
@@ -479,6 +536,7 @@ func carriedContent(rep Carrier, view *subjectView, triple rdf.Triple) (carried 
 // settleViews settles each indexed view in id order: its sorted values, name, identity
 // and mintability. Two classes under a representation is an error, the first such subject's.
 func settleViews(g *rdf.Graph, views map[string]*subjectView, rep Carrier) error {
+	satellites := satellitesOf(g)
 	for _, id := range slices.Sorted(maps.Keys(views)) {
 		view := views[id]
 		for _, values := range view.props {
@@ -489,6 +547,7 @@ func settleViews(g *rdf.Graph, views map[string]*subjectView, rep Carrier) error
 			return &AmbiguousMetaclassError{Subject: view.name(), Classes: view.classes}
 		}
 		view.normative = export.NormativeSubject(view.id, view.qualifiedName)
+		view.implied = impliedNode(g, satellites, rdf.IRI(view.subject))
 		view.declared = declaredID(g, view)
 		view.mintable = mintable(view)
 	}
@@ -544,14 +603,20 @@ func unheldReference(g *rdf.Graph, views map[string]*subjectView, unheld map[str
 	return nil
 }
 
-// declaredID mirrors the RDF reader: an explicit declaredId marker, or an id
-// that is neither the encoding of the subject's qualified name nor the one the
-// norm fixes for it, was declared by an annotation rather than derived.
+// impliedNode reports whether only its owner's declaration implies subject, under no declared name: a
+// port definition's conjugate, the subject a `satisfy … by` binds.
+func impliedNode(g *rdf.Graph, satellites map[rdf.Term]rdf.Term, subject rdf.Term) bool {
+	return satellites[subject].Value != "" &&
+		!g.HasProperty(subject, rdf.SysML+"declaredName") && !g.HasProperty(subject, rdf.SysML+"declaredShortName")
+}
+
+// declaredID mirrors the RDF reader: an annotation declared an id marked declaredId, or one that neither
+// the qualified name, the owner of an implied node nor the norm gives.
 func declaredID(g *rdf.Graph, view *subjectView) bool {
 	if g.BoolValue(rdf.IRI(view.subject), rdf.OpenSysML+"declaredId") {
 		return true
 	}
-	if !view.mintableIRI() || view.qualifiedName == "" || view.normative {
+	if !view.mintableIRI() || view.qualifiedName == "" || view.normative || view.implied {
 		return false
 	}
 	return view.id != rdf.EncodeElementID(view.qualifiedName)
@@ -566,7 +631,7 @@ func (v *subjectView) mintableIRI() bool {
 // mintable reports whether the subject is an element proper (by rdf:type, which
 // an id cannot fake) whose id the norm does not fix.
 func mintable(view *subjectView) bool {
-	if !view.mintableIRI() || view.normative {
+	if !view.mintableIRI() || view.normative || view.implied {
 		return false
 	}
 	if view.metaclass == "OwningMembership" || view.metaclass == "FeatureMembership" {

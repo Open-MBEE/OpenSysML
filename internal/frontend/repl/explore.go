@@ -930,12 +930,15 @@ func (s *Session) exploreStateMachine(name string, duration *float64, performer 
 		if err != nil {
 			return runtime.Outcome{}, err
 		}
+		inv := runtime.Invocation{States: []*runtime.StateExecutor{exec}}
+		if err := inv.StartFailure(ctx); err != nil {
+			return runtime.Outcome{}, err
+		}
 		if duration != nil {
 			if _, err := ctx.Advance(*duration); err != nil {
 				return runtime.Outcome{}, err
 			}
 		}
-		inv := runtime.Invocation{States: []*runtime.StateExecutor{exec}}
 		if duration == nil {
 			inv.Horizon = runtime.HorizonInitial()
 		}

@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -19,7 +20,7 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 	// their spelling, which the helpers shared with the other chain forms take as written.
 	n, _ := x.tree().(*ast.FeatureChainExpr)
 	base, parts := ast.FeatureChainBase(n)
-	defer ec.restoreChain(ec.noteChainMembers(n, base, parts))
+	defer ec.restoreChain(ec.noteChainMembers(x, n, base, parts))
 
 	// A chain's members resolve in the namespace of the feature before them, where
 	// a redefined feature is not inherited under its name (KerML §7.3.4.5).
@@ -146,8 +147,12 @@ func (ec *EvalContext) occurrenceChainValue(sym *symbols.Symbol, parts []ast.Nam
 		}
 		return ec.chainMemberValue(val, parts, sym.Name)
 	}
-	// The objects read as their values, whose own members they answer before the objects'.
-	val, err := ec.ctx.denotedValue(sym)
+	// A part a `{ … }` body declares is read on the object the body is evaluated on. The
+	// other objects read as their values, whose own members they answer before the objects'.
+	val, ok, err := ec.bodyPartValue(sym)
+	if !ok {
+		val, err = ec.ctx.denotedValue(sym)
+	}
 	if err != nil {
 		return Value{}, err
 	}
@@ -344,6 +349,13 @@ func (ec *EvalContext) chainMemberValue(value Value, parts []ast.NameSegment, fr
 	case ValUndetermined:
 		return ec.chainThroughUndetermined(value, parts, from)
 	default:
+		if member := ec.chainMember(parts); member != nil {
+			if held, ok, err := ec.bodyMemberValue(value, member); err != nil {
+				return Value{}, err
+			} else if ok {
+				return ec.chainMemberValue(held, parts[1:], member.Name)
+			}
+		}
 		if err := metadataOfAValue(value, parts); err != nil {
 			return Value{}, err
 		}
@@ -351,6 +363,30 @@ func (ec *EvalContext) chainMemberValue(value Value, parts []ast.NameSegment, fr
 	}
 
 	return ec.chainObjectMember(value, parts, from)
+}
+
+// bodyMemberValue reads member from the `{ … }` value is, where the body declares it: a
+// body's value is its Evaluation, whose features its members are (KerML 8.4.4.9.3).
+func (ec *EvalContext) bodyMemberValue(value Value, member *symbols.Symbol) (Value, bool, error) {
+	if value.Kind != valExpr || member == nil {
+		return Value{}, false, nil
+	}
+	env := value.exprEnv(ec)
+	scope := ec.ctx.model.loweredExpr(env.scope, value.expr()).entry.Within
+	if scope == nil || scope == env.scope || member.OwnerScope != scope {
+		return Value{}, false, nil
+	}
+	// The member's value is written in the body, whose names are not the ones being
+	// resolved where the body is read from.
+	within := *env
+	within.scope = scope
+	within.resolving = nil
+	val, ok, err := within.referencedValue(member, member.Name, member.Name)
+	// A member the body states no value for holds none, as an object's unvalued feature does.
+	if _, unvalued := errors.AsType[*NoValueError](err); unvalued {
+		return unsetFeatureValue(member.Name, ec.ctx.featureMultiplicity(member, nil), member), true, nil
+	}
+	return val, ok, err
 }
 
 // chainObjectMember continues a chain through a member of the object an instance or
@@ -568,4 +604,34 @@ func (ec *EvalContext) chainOverElements(value Value, parts []ast.NameSegment, f
 		}
 	}
 	return sequenceOf(collected), nil
+}
+
+// selectedFeature is the feature whose values an expression reads without computing with them: the
+// one a name denotes, a chain's last member names, or `#` selects one value of (KerML 7.3.4.6).
+func (ctx *Context) selectedFeature(at *lower.ExprEntry) (*symbols.Symbol, bool) {
+	if at == nil {
+		return nil, false
+	}
+	switch at.Kind {
+	case program.ExprRef:
+		return at.Ref.Sym, at.Ref.Sym != nil
+	case program.ExprIndex:
+		if at.Bracket || len(at.Operands) == 0 {
+			return nil, false
+		}
+		return ctx.selectedFeature(at.Operands[0])
+	case program.ExprChain:
+		if len(at.Operands) == 0 {
+			return nil, false
+		}
+		cur, ok := ctx.selectedFeature(at.Operands[0])
+		for _, member := range at.Chain {
+			if !ok || cur == nil {
+				return nil, false
+			}
+			cur, ok = ctx.declaredMember(cur, member.Name)
+		}
+		return cur, ok && cur != nil
+	}
+	return nil, false
 }

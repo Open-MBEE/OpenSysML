@@ -257,6 +257,7 @@ def test_migrate_sends_the_project_id_to_a_service_that_takes_it(fake_service):
     with Connection(port=port, auto_start=False) as conn:
         with pytest.warns(ExperimentalFeatureWarning):
             conn.migrate("sysml", file_path="Model.mdzip", project_id="proj-1")
+        with pytest.warns(ExperimentalFeatureWarning):
             conn.migrate("sysml", file_path="Model.mdzip")
     asked, plain = service.requests
     assert asked.project_id == "proj-1"

@@ -41,6 +41,9 @@ func (e *StateExecutor) Holds(sym *symbols.Symbol, scope *symbols.Scope) (bool, 
 
 // holdsIn evaluates sym's conditions about self with frames resolving names ahead of it.
 func (ctx *Context) holdsIn(sym *symbols.Symbol, scope *symbols.Scope, self *Instance, frames []frame) (bool, error) {
+	if satisfyAssertionUsage(sym) {
+		return ctx.satisfactionHoldsIn(sym, self, frames)
+	}
 	kind, what := "constraint", "assertion"
 	if err := RequireConstraint(sym); err != nil {
 		if RequireRequirement(sym) != nil {
@@ -68,6 +71,7 @@ func (ctx *Context) holdsIn(sym *symbols.Symbol, scope *symbols.Scope, self *Ins
 			return false, err
 		}
 		check.bindings = mapFrame(bindings)
+		check.frames = maskedFrames(frames, bindings)
 		check.self = ctx.conditionSelf(sym, subject.instance)
 	}
 	holds, err := ctx.evaluateConditions(check, ctx.conditionsOf(sym, members))
@@ -81,4 +85,17 @@ func (ctx *Context) holdsIn(sym *symbols.Symbol, scope *symbols.Scope, self *Ins
 		}
 	}
 	return holds, err
+}
+
+// satisfactionHoldsIn is holdsIn for a satisfaction a type of self asserts of its
+// objects with no `by`: self is the subject it binds (SysML v2 §7.21.4).
+func (ctx *Context) satisfactionHoldsIn(sym *symbols.Symbol, self *Instance, frames []frame) (bool, error) {
+	a := ctx.satisfyAssertionOf(sym)
+	if err := ctx.assertsRequirement(a); err != nil {
+		return false, err
+	}
+	defer ctx.beginCheckObjects(false)()
+	reached := carrier{instance: self, root: self}
+	result, err := ctx.checkSatisfactionOn(a, sym, reached, satisfier{}, frames...)
+	return result.Holds, err
 }

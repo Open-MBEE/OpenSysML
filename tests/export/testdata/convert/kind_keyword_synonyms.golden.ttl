@@ -245,6 +245,7 @@ elmt:Synonyms__note
     sysml:owningMembership elmt:Synonyms__note_om ;
     sysml:isComposite "false"^^xsd:boolean ;
     sysml:declaredName "note" ;
+    sysx:declaredKeyword "message" ;
     sysml:isAbstract "true"^^xsd:boolean ;
     sysx:hasBody "false"^^xsd:boolean ;
     sysx:sourceText "    message note;\n" .
@@ -652,7 +653,7 @@ elmt:Synonyms__Vehicle__safe
     sysx:sourceLine "15"^^xsd:integer ;
     sysx:sourceColumn "9"^^xsd:integer ;
     sysx:sourceEndLine "15"^^xsd:integer ;
-    sysx:sourceEndColumn "28"^^xsd:integer ;
+    sysx:sourceEndColumn "39"^^xsd:integer ;
     sysml:elementId "Synonyms__Vehicle__safe" ;
     sysx:memberIndex "1"^^xsd:integer ;
     sysml:owningNamespace elmt:Synonyms__Vehicle ;
@@ -661,7 +662,6 @@ elmt:Synonyms__Vehicle__safe
     sysml:owningMembership elmt:Synonyms__Vehicle__safe_om ;
     sysml:isComposite "true"^^xsd:boolean ;
     sysml:declaredName "safe" ;
-    sysx:declaredKeyword "assert" ;
     sysml:isVariable "true"^^xsd:boolean ;
     sysml:mayTimeVary "true"^^xsd:boolean ;
     sysml:type elmt:Synonyms__Safe ;
@@ -669,7 +669,7 @@ elmt:Synonyms__Vehicle__safe
     sysml:ownedTyping elmt:Synonyms__Vehicle__safe_ft0 ;
     sysml:ownedSpecialization elmt:Synonyms__Vehicle__safe_ft0 ;
     sysml:ownedRelationship elmt:Synonyms__Vehicle__safe_ft0 ;
-    sysx:sourceText "        assert safe : Safe;\n" .
+    sysx:sourceText "        assert constraint safe : Safe;\n" .
 
 elmt:Synonyms__Vehicle__safe_om
     a sysml:FeatureMembership ;

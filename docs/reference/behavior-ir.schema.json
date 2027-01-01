@@ -146,7 +146,7 @@
           "type": "array"
         },
         "version": {
-          "const": 1,
+          "const": 2,
           "description": "The version of the form; a reader refuses any other."
         }
       },
@@ -251,6 +251,10 @@
       "additionalProperties": false,
       "description": "A binding connector between two feature paths.",
       "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The connector's own element, absent where its scope declares none."
+        },
         "ends": {
           "description": "The two ends.",
           "items": {
@@ -1363,7 +1367,7 @@
           "type": "array"
         },
         "version": {
-          "const": 2,
+          "const": 3,
           "description": "The version of the form; a reader refuses any other."
         }
       },
@@ -1804,6 +1808,10 @@
         "pin": {
           "description": "The pin.",
           "type": "string"
+        },
+        "pinElement": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The pin a binding from its own value is at, absent for another binding."
         },
         "scope": {
           "$ref": "#/$defs/scopeRef",
@@ -2857,5 +2865,5 @@
   "$ref": "#/$defs/artifact",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "One lowered action or state machine as tables in which every reference is the 1-based position of a record in a table of the same document; 0, or an absent member, names no record. A member whose value is false, 0, \"\" or an empty list is left out unless it is required. The schema states the shape; that a reference is within its table is checked by the reader, which also refuses any other version.",
-  "title": "OpenSysML closed behavior IR, canonical form, version 1"
+  "title": "OpenSysML closed behavior IR, canonical form, version 2"
 }

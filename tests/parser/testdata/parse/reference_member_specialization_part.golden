@@ -1,0 +1,265 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="ReferenceMemberSpecializationPart" library=false standard=false
+      (Membership visibility="default"
+        (Definition kind="use case" abstract=false variation=false name="U"))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="A"))
+      (Membership visibility="default"
+        (Definition kind="state" abstract=false variation=false name="S"))
+      (Membership visibility="default"
+        (Definition kind="constraint" abstract=false variation=false name="C"))
+      (Membership visibility="default"
+        (Definition kind="occurrence" abstract=false variation=false name="O"))
+      (Membership visibility="default"
+        (Definition kind="rendering" abstract=false variation=false name="R"))
+      (Membership visibility="default"
+        (Usage kind="use case" name="b" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Relationship kind="typing" target=U
+            (*ast.QualifiedName))))
+      (Membership visibility="default"
+        (Usage kind="use case" name="n" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Relationship kind="subsets" target=b
+            (*ast.QualifiedName))))
+      (Membership visibility="default"
+        (Usage kind="action" name="a0" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Relationship kind="typing" target=A
+            (*ast.QualifiedName))))
+      (Membership visibility="default"
+        (Usage kind="state" name="s0" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Relationship kind="typing" target=S
+            (*ast.QualifiedName))))
+      (Membership visibility="default"
+        (Usage kind="constraint" name="c0" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Relationship kind="typing" target=C
+            (*ast.QualifiedName))))
+      (Membership visibility="default"
+        (Usage kind="occurrence" name="o0" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Relationship kind="typing" target=O
+            (*ast.QualifiedName))))
+      (Membership visibility="default"
+        (Usage kind="rendering" name="r0" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Relationship kind="typing" target=R
+            (*ast.QualifiedName))))
+      (Membership visibility="default"
+        (Usage kind="concern" name="k0" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))
+      (Membership visibility="default"
+        (Usage kind="part" name="base" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Membership visibility="default"
+            (Usage kind="use case" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="includes" target=b
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="perform"
+              (Relationship kind="references" target=a0
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="state" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="exhibit"
+              (Relationship kind="references" target=s0
+                (*ast.QualifiedName))))))
+      (Membership visibility="default"
+        (Usage kind="part" name="site" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Relationship kind="subsets" target=base
+            (*ast.QualifiedName))
+          (Membership visibility="default"
+            (Usage kind="use case" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="includes" target=n
+                (*ast.QualifiedName))
+              (Relationship kind="redefines" target=b
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="use case" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="includes" target=n
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=U
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="use case" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="includes" target=n
+                (*ast.QualifiedName))
+              (Relationship kind="subsets" target=b
+                (*ast.QualifiedName))
+              (Multiplicity range=true
+                (LiteralInteger value="0")
+                (LiteralInteger value="1"))))
+          (Membership visibility="default"
+            (Usage kind="use case" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="includes" target=n
+                (*ast.QualifiedName))
+              (Relationship kind="redefines" target=b
+                (*ast.QualifiedName))
+              (Multiplicity range=false
+                (LiteralInteger value="1"))
+              (FeatureReference name="b")))
+          (Membership visibility="default"
+            (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="perform"
+              (Relationship kind="references" target=a0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=A
+                (*ast.QualifiedName))
+              (Relationship kind="subsets" target=a0
+                (*ast.QualifiedName))
+              (Multiplicity range=true
+                (LiteralInteger value="0")
+                (LiteralInteger value="1"))))
+          (Membership visibility="default"
+            (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false keyword="perform"
+              (Relationship kind="references" target=a0
+                (*ast.QualifiedName))
+              (Relationship kind="redefines" target=a0
+                (*ast.QualifiedName))
+              (Multiplicity range=false
+                (LiteralInteger value="1"))))
+          (Membership visibility="default"
+            (Usage kind="state" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="exhibit"
+              (Relationship kind="references" target=s0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=S
+                (*ast.QualifiedName))
+              (Multiplicity range=true
+                (LiteralInteger value="0")
+                (LiteralInteger value="1"))))
+          (Membership visibility="default"
+            (Usage kind="state" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="exhibit"
+              (Relationship kind="references" target=s0
+                (*ast.QualifiedName))
+              (Relationship kind="redefines" target=s0
+                (*ast.QualifiedName))
+              (Multiplicity range=false
+                (LiteralInteger value="1"))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="assert"
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="assert"
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))
+              (Multiplicity range=false
+                (LiteralInteger value="1"))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="assert"
+              (Relationship kind="references" target=ReferenceMemberSpecializationPart::c0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="assert"
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))
+              (Relationship kind="subsets" target=c0
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="assert" negated=true
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))
+              (Relationship kind="redefines" target=c0
+                (*ast.QualifiedName))
+              (Multiplicity range=false
+                (LiteralInteger value="1"))))
+          (Membership visibility="default"
+            (Usage kind="occurrence" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="event"
+              (Relationship kind="references" target=o0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=O
+                (*ast.QualifiedName))
+              (Relationship kind="subsets" target=o0
+                (*ast.QualifiedName))
+              (Multiplicity range=false
+                (LiteralInteger value="1"))))))
+      (Membership visibility="default"
+        (Usage kind="view" name="v" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Membership visibility="default"
+            (Usage kind="render" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="references" target=r0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=R
+                (*ast.QualifiedName))
+              (Multiplicity range=false
+                (LiteralInteger value="1"))))))
+      (Membership visibility="default"
+        (Usage kind="requirement" name="q" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Usage kind="frame" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+            (Relationship kind="references" target=k0
+              (*ast.QualifiedName))
+            (Relationship kind="subsets" target=k0
+              (*ast.QualifiedName))
+            (Multiplicity range=false
+              (LiteralInteger value="1")))))
+      (Membership visibility="default"
+        (Usage kind="constraint" name="guarded" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="assert"
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="assert" negated=true
+              (Relationship kind="references" target=ReferenceMemberSpecializationPart::c0
+                (*ast.QualifiedName))
+              (Relationship kind="subsets" target=c0
+                (*ast.QualifiedName))
+              (Multiplicity range=false
+                (LiteralInteger value="1"))))
+          (ConstraintMember assert=true negated=false keyword="assert" terminated=true
+            (FeatureReference name="c0"))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false keyword="assert"
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=true keyword="assert" negated=true
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=true keyword="assert"
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false keyword="assert"
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))))))
+      (Membership visibility="default"
+        (Usage kind="calc" name="measured" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Membership visibility="default"
+            (Usage kind="attribute" name="x" ref=false direction="in" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="assert"
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=true keyword="assert"
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false keyword="assert"
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=true keyword="assert"
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false keyword="assert"
+              (Relationship kind="references" target=c0
+                (*ast.QualifiedName))))
+          (LiteralInteger value="1"))))))

@@ -281,6 +281,89 @@ func TestEngineRefusesWhatItDoesNotEncode(t *testing.T) {
 	}
 }
 
+// performerSatisfactionSrc: Counter states a satisfaction of its objects whose requirement
+// reads the subject's n against %s; run leaves n at 5 and declares a limit of its own.
+const performerSatisfactionSrc = `package test {
+	private import ScalarValues::*;
+	part def Tank { attribute level : Integer := 0; }
+	requirement def Bounded {
+		subject c : Counter;
+		attribute limit : Integer = 7;
+		require constraint { c.n <= %s }
+	}
+	part def Counter {
+		attribute n : Integer := 0;
+		attribute cap : Integer default = 3;
+		part tank : Tank;
+		satisfy requirement bounded : Bounded;
+		action run {
+			attribute limit : Integer = 100;
+			first start;
+			then action a { assign n := 5; }
+			then done;
+		}
+		constraint nonNeg { n >= 0 }
+		constraint high { n >= 1 }
+	}
+	part def Wide :> Counter { attribute :>> cap = 9; }
+}`
+
+// TestEngineDecidesPerformerSatisfaction: a satisfaction the performing object's type states
+// with no by is checked of that object (SysML v2 7.21.4), as is a property named beside it.
+func TestEngineDecidesPerformerSatisfaction(t *testing.T) {
+	e := engine(t)
+	ask := func(t *testing.T, bound, performer, condition string) analysis.Result {
+		t.Helper()
+		d := indexed(t, "performer.sysml", strings.Replace(performerSatisfactionSrc, "%s", bound, 1))
+		q := d.holds(t, "test::Counter::run", condition)
+		q.Holds.Start = func(ctx *runtime.Context) (*runtime.ActionExecutor, error) {
+			self, err := ctx.Instantiate(lookup(t, d.idx, performer))
+			if err != nil {
+				return nil, err
+			}
+			return ctx.CreateActionExecutorFor(q.Holds.Behavior, self)
+		}
+		return answer(t, e, d, q, analysis.Budget{Depth: 4})
+	}
+	violation := func(t *testing.T, result analysis.Result, want string) {
+		t.Helper()
+		expect(t, result, analysis.ClaimViolated, analysis.Witnessed)
+		if len(result.Values) != 1 || result.Values[0].Err == nil || !strings.Contains(result.Values[0].Err.Error(), want) {
+			t.Fatalf("violation %+v, want %q", result.Values, want)
+		}
+	}
+	for _, c := range []struct{ name, bound, performer, violated string }{
+		{"Holds", "5", "test::Counter", ""},
+		{"Violated", "4", "test::Counter", "satisfy bounded"},
+		{"RequirementFeatureAheadOfTheActions", "limit", "test::Counter", ""},
+		{"SubjectFeatureOfTheDefinition", "c.cap", "test::Counter", "satisfy bounded"},
+		{"SubjectFeatureTheObjectRedefines", "c.cap", "test::Wide", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			result := ask(t, c.bound, c.performer, "")
+			if c.violated != "" {
+				violation(t, result, c.violated)
+				return
+			}
+			expect(t, result, analysis.ClaimHolds, analysis.Proved)
+		})
+	}
+	t.Run("PropertyBesideAHeldSatisfaction", func(t *testing.T) {
+		expect(t, ask(t, "5", "test::Counter", "test::Counter::nonNeg"), analysis.ClaimHolds, analysis.Proved)
+		violation(t, ask(t, "5", "test::Counter", "test::Counter::high"), "high")
+	})
+	t.Run("PropertyBesideAViolatedSatisfaction", func(t *testing.T) {
+		violation(t, ask(t, "4", "test::Counter", "test::Counter::nonNeg"), "satisfy bounded")
+	})
+	t.Run("FeatureOfAPartOfTheSubjectIsRefused", func(t *testing.T) {
+		result := ask(t, "c.tank.level", "test::Counter", "")
+		expect(t, result, analysis.ClaimNone, analysis.NotCovered)
+		if !strings.Contains(result.Reason, ErrNotEncoded.Error()) || !strings.Contains(result.Reason, "tank.level") {
+			t.Fatalf("reason %q does not name the feature the action does not carry", result.Reason)
+		}
+	})
+}
+
 // TestEngineReportsUnknownAsNotCovered: a solver that runs out of the budget's
 // time on the first query leaves the question not covered, never proved, with the
 // solver bound reached and the undecided query reported.

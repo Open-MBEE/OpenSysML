@@ -54,6 +54,10 @@ type EvalContext struct {
 	// reads undetermined rather than falling back to the object's same-named feature.
 	openInputs bool
 
+	// asResolved marks the value of a state machine's or a state's attribute, where a name
+	// is read only from a frame holding the feature it resolves to (see lookupHeld).
+	asResolved bool
+
 	// valuing is the pin whose value the expression states, so `inout log = log`
 	// written at that pin reads the log around it rather than the pin itself.
 	valuing *symbols.Symbol
@@ -114,7 +118,7 @@ func (ec *EvalContext) evalIn(scope *symbols.Scope) *EvalContext {
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
 		features: ec.features, resolving: ec.resolving, calcRun: ec.calcRun,
 		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,
-		openInputs: ec.openInputs, exprs: ec.exprs,
+		openInputs: ec.openInputs, exprs: ec.exprs, asResolved: ec.asResolved,
 	}
 }
 
@@ -233,7 +237,7 @@ func (ec *EvalContext) over(scope *symbols.Scope, frames []frame) *EvalContext {
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
 		features: ec.features, resolving: ec.resolving, calcRun: ec.calcRun,
 		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,
-		openInputs: ec.openInputs, exprs: ec.exprs,
+		openInputs: ec.openInputs, exprs: ec.exprs, asResolved: ec.asResolved,
 	}
 }
 
@@ -345,6 +349,9 @@ type lowered struct {
 
 // expr is the lowered record.
 func (x lowered) expr() *program.Expr { return &x.entry.Expr }
+
+// answer is what a body expression answers, lowered where the body declares its members.
+func (x lowered) answer() lowered { return lowered{entry: x.entry.Answer} }
 
 // arg is the i-th operand.
 func (x lowered) arg(i int) lowered { return lowered{entry: x.entry.Operands[i]} }
@@ -803,8 +810,53 @@ func (ec *EvalContext) occurrenceReference(sym *symbols.Symbol) (Value, bool, er
 		return ec.ctx.emptyOptionalDeclaration(sym)
 	}
 	ec.ctx.noteDeclarationRead(sym)
+	if val, ok, err := ec.bodyPartValue(sym); ok {
+		return val, true, err
+	}
 	val, err := ec.ctx.denotedValue(sym)
 	return val, true, err
+}
+
+// bodyPartValue is the object a part declared in a `{ … }` body denotes on the object the
+// body is evaluated on. ok is false when sym is no such part.
+func (ec *EvalContext) bodyPartValue(sym *symbols.Symbol) (Value, bool, error) {
+	holder := ec.bodyHolder(sym)
+	if holder == nil || !ec.ctx.namesOneObject(sym) {
+		return Value{}, false, nil
+	}
+	inst, err := ec.ctx.bodyOccurrence(sym, holder)
+	if err != nil {
+		return Value{}, true, fmt.Errorf("usage %s: %w", SymbolText(sym), err)
+	}
+	val, err := ec.ctx.objectValue(inst)
+	return val, true, err
+}
+
+// bodyHolder is the object a `{ … }` body declaring sym is evaluated on: the bound object, or
+// the nearest one enclosing it that the body does not declare. Nil when there is no such object.
+func (ec *EvalContext) bodyHolder(sym *symbols.Symbol) *Instance {
+	if sym.OwnerScope == nil || !sym.OwnerScope.BodyLocal() {
+		return nil
+	}
+	for inst := ec.self; inst != nil; inst, _ = inst.Owner() {
+		if !declaredInScope(inst.Type, sym.OwnerScope) {
+			return inst
+		}
+	}
+	return nil
+}
+
+// declaredInScope reports whether sym is declared in scope or a scope nested in it.
+func declaredInScope(sym *symbols.Symbol, scope *symbols.Scope) bool {
+	if sym == nil {
+		return false
+	}
+	for current := sym.OwnerScope; current != nil; current = current.Parent() {
+		if current == scope {
+			return true
+		}
+	}
+	return false
 }
 
 // emptyDeclaredFeature reads a valueless feature of lower bound 0 on an object as the
@@ -952,7 +1004,7 @@ func (ec *EvalContext) selfFeatureValue(name string) (Value, bool, error) {
 // performanceFeatureValue reads a name resolving to a feature of the behavior performed
 // from the performance's own occurrence, unless a frame holds the feature unset.
 func (ec *EvalContext) performanceFeatureValue(name string, unset *symbols.Symbol) (Value, bool, error) {
-	if ec.occurrence == nil || unset != nil || ec.scope == nil || ec.ctx.model.resolver == nil {
+	if ec.occurrence == nil || ec.holds(unset) || ec.scope == nil || ec.ctx.model.resolver == nil {
 		return Value{}, false, nil
 	}
 	if name == thisName || name == thatName {

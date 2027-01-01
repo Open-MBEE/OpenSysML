@@ -444,6 +444,13 @@ func doc() usage.Doc {
 					"refuses a change set the dry run would have flagged, sends each " +
 					"update under its retained id, and records the resulting commit; " +
 					"the token comes from " + syncTokenEnv + ".",
+				"A model of several projects, each under its own @ProjectRef, syncs " +
+					"every project with its own branch: the state keeps one last-seen " +
+					"commit per project, and unless every project's changes can be " +
+					"applied none is. An edit to an element another project's view " +
+					"shows needs a declared @ElementId, may not change which variant is " +
+					"selected, and needs -sync-confirm-view-exits when no view would " +
+					"show the element any more.",
 			},
 		}, {
 			Title: "Refactoring the model",
@@ -828,7 +835,8 @@ func registerFlags(fs *flag.FlagSet) {
 	fs.Var(&rdfProfile, "rdf-profile", "With -convert ttl, the convention metamodel properties are stated in, `flexo` or `ontology`: flexo states each under its unqualified name (sysml:declaredName), as Flexo's SysML v2 graphs do; ontology states each under the IRI of the metaclass that declares it (sysml:Element_declaredName), as the SysML v2 OWL ontology names it, and moves a statement the ontology has no property for to this tool's extension namespace under the name prefixed flexo_ (sysx:flexo_target). An ontology-profile graph is for OWL tooling: it is written and not read back, so it is refused as input, with -include-implied and as output to a repository branch; the flag, either profile named, is refused on any other target (default flexo)")
 	fs.BoolVar(&interchangeForm, "interchange", false, "With -convert api-json, write each element as the normative OMG SysML.json describes it (KerML 10.4): only the properties of its metaclass, every derived one stated (an empty one as [] or null), the inherited members included, and uuid ids for a model in the notation unless -id says otherwise (a graph read from Turtle, API JSON or a repository branch keeps its ids); the mapping's own sysx: keys are left out, a source note (sysx:Note) is not written, and a pseudostate, which the mapping types outside the metamodel as sysx:Pseudostate, is written as the default form writes it, so the document is for exchange, not for reading back as written. A graph read in an external writer's element form gets its derived properties from the statements it carries: one resting on an implied element the graph omits is written empty, and a property the graph owns but does not state stays absent. A property this implementation does not derive stays absent (default off)")
 	fs.BoolVar(&refuseUnverifiedImplied, "refuse-unverified-implied", false, "With -convert of a ttl or api-json input that includes implied relationships, refuse the input unless the provenance record beside it, <input>.prov.ttl, vouches for it: the record describes this written model and these implied relationships by digest, and was written against this standard library, these specification versions and by this version of the tool. Without the option such an input whose record is missing or stale is analyzed again, and a warning says why it is not verified and which included elements differ from those the model implies; the output keeps what the input states (default off)")
-	fs.BoolVar(&keepLineBreaks, "keep-line-breaks", false, "With -convert sysml or kerml, keep the author's line breaks and fix indentation and spacing only, instead of laying statements out one per line (default off)")
+	fs.BoolVar(&keepLineBreaks, "keep-line-breaks", false, "With -convert sysml or kerml, keep the author's line breaks and fix indentation and spacing only, instead of laying statements out one per line; given, it overrides an .editorconfig's sysml_keep_line_breaks (default off)")
+	fs.BoolVar(&formatCheck, "check", false, "With -convert sysml or kerml, write nothing: name each file whose text is not what the conversion would write, and exit 1 if there is one (default off)")
 	fs.StringVar(&fromFormat, "from", "", fromUsage())
 	fs.Var(&dataImports, "import", "Set the feature values a CSV, TSV, JSON or JSON Lines file assigns, one row per element, before -convert writes the model; an element column names the element and each other column a feature, as `mass [kg]` (repeatable)")
 	fs.StringVar(&importAs, "import-as", "values", "What -import makes of each row: values, which sets the features of the element the row names")
@@ -1058,6 +1066,7 @@ func optionGroups() []usage.OptionGroup {
 			usage.Opt("inherited-members", ""),
 			usage.Opt("interchange", ""),
 			usage.Opt("keep-line-breaks", ""),
+			usage.Opt("check", ""),
 			usage.Opt("include-implied", ""),
 			usage.Opt("rdf-profile", "<profile>"),
 			usage.Opt("refuse-unverified-implied", ""),
@@ -1169,6 +1178,7 @@ func optionGroups() []usage.OptionGroup {
 			usage.Opt("sync-base", fileArg),
 			usage.Opt("sync-state", fileArg),
 			usage.Opt("sync-confirm-deletes", ""),
+			usage.Opt("sync-confirm-view-exits", ""),
 			usage.Opt("sync-mint-ids", ""),
 			usage.Opt("sync-annotate", fileArg),
 		},

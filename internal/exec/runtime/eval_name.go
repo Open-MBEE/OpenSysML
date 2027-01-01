@@ -146,19 +146,26 @@ func (ec *EvalContext) bodyLocalValue(name string) (val Value, ok bool, err erro
 	if !bodyMember || param {
 		return Value{}, false, nil
 	}
-	if ec.resolving[name] {
-		return Value{}, true, fmt.Errorf("%w: %s", ErrCyclicFeatureValue, name)
-	}
 	if value := ec.ctx.extractDefaultValue(sym); value != nil {
-		if ec.resolving == nil {
-			ec.resolving = map[string]bool{}
+		done, err := ec.ctx.readingBodyMember(sym)
+		if err != nil {
+			return Value{}, true, err
 		}
-		ec.resolving[name] = true
+		defer done()
 		val, err := ec.declaredValue(sym, value)
-		delete(ec.resolving, name)
 		return val, true, err
 	}
 	return Value{}, true, &NoValueError{Feature: name}
+}
+
+// readingBodyMember marks the body member sym as being evaluated until done is called;
+// a read of it while its own value is being evaluated is a cyclic feature value.
+func (ctx *Context) readingBodyMember(sym *symbols.Symbol) (done func(), err error) {
+	if ctx.bodyMemberReading[sym] {
+		return nil, fmt.Errorf("%w: %s", ErrCyclicFeatureValue, sym.Name)
+	}
+	ctx.bodyMemberReading[sym] = true
+	return func() { delete(ctx.bodyMemberReading, sym) }, nil
 }
 
 // boundInstanceName reads name from the bound instance: a feature value it carries, `that`, `self`,
@@ -209,6 +216,12 @@ func (ec *EvalContext) scopeReferenceValue(name string, qn *ast.QualifiedName, a
 	if !ok || sym == nil {
 		return Value{}, false, nil
 	}
+	return ec.referencedValue(sym, name, lower.NameText(qn))
+}
+
+// referencedValue is what a reference to sym, named name and written as spelled, evaluates
+// to in this scope: the object, choice or value it denotes, else how it reads without one.
+func (ec *EvalContext) referencedValue(sym *symbols.Symbol, name, spelled string) (Value, bool, error) {
 	// An inherited expression reads the feature as the running behavior
 	// inherits it: through the redefinition, when it states one.
 	sym = ec.ctx.inheritedFeature(ec.runningBehavior(), sym)
@@ -244,6 +257,10 @@ func (ec *EvalContext) scopeReferenceValue(name string, qn *ast.QualifiedName, a
 	if val, ok, err := ec.performedConnector(sym); ok {
 		return val, true, err
 	}
+	// A feature the enclosing type's own features subset holds what they hold.
+	if val, ok, err := ec.subsettedOfEnclosingType(sym); ok {
+		return val, true, err
+	}
 	// A part, item or structured value names an object, so the name evaluates to
 	// that object rather than to a value the declaration would have to hold.
 	if val, ok, err := ec.occurrenceReference(sym); ok {
@@ -276,7 +293,7 @@ func (ec *EvalContext) scopeReferenceValue(name string, qn *ast.QualifiedName, a
 	if ec.ctx.model.semantics.IsVariationFeature(sym) {
 		return Value{}, true, fmt.Errorf("%w: %s", ErrVariationUnselected, name)
 	}
-	return settled(ec.resolvedWithoutValue(sym, qn))
+	return settled(ec.withoutValue(sym, spelled))
 }
 
 // evalQualifiedName evaluates a multi-part name through the symbol the checker resolved it to.
@@ -499,4 +516,35 @@ func (ec *EvalContext) resolveClassificationType(qn *ast.QualifiedName, at *prog
 	}
 	ec.ctx.noteDeclarationRead(target)
 	return target, true
+}
+
+// subsettedOfEnclosingType reads, in a check about no object, a feature the enclosing type's own
+// features subset on that type's exemplar, as `this.<name>` does.
+func (ec *EvalContext) subsettedOfEnclosingType(sym *symbols.Symbol) (Value, bool, error) {
+	// The check's own parameters and attributes (ec.features) are not an object it is about.
+	if ec.self != nil || ec.inBehaviorBody || ec.hasPerformanceFrame() || !sym.Named() {
+		return Value{}, false, nil
+	}
+	// A feature of the check itself holds what the check binds, which no exemplar carries.
+	if _, own := ec.features[sym.Name]; own {
+		return Value{}, false, nil
+	}
+	for scope := ec.scope; scope != nil; scope = scope.Parent() {
+		owner := scope.Owner()
+		if owner == nil || owner == sym || !ec.ctx.isFeatureOf(owner, sym, sym) {
+			continue
+		}
+		if len(ec.ctx.subsettersOf(owner, sym.Name)) == 0 {
+			return Value{}, false, nil
+		}
+		inst, checking, err := ec.ctx.exemplarOf(owner)
+		if !checking {
+			return Value{}, false, nil
+		}
+		if err != nil {
+			return Value{}, true, fmt.Errorf("%w: no exemplar of %s: %v", ErrNoValue, SymbolText(owner), err)
+		}
+		return ec.featureValueOn(inst, sym.Name)
+	}
+	return Value{}, false, nil
 }

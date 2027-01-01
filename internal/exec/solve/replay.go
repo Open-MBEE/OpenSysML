@@ -126,33 +126,7 @@ func (q *Query) confirm(values map[string]ModelValue, attained []*big.Rat) (bool
 		}
 		env[v.Name] = val
 	}
-	// Only a binding supplies an exact comparison value. A free witness
-	// must still survive rounding to binary64 before it can pass replay.
-	for _, pin := range q.Pinned {
-		v := pin.Var
-		if v.Binary64 && v.Dimension == "" {
-			val := env[v.Name]
-			val.i = semantics.RatValue(values[v.Name].Number)
-			env[v.Name] = val
-		}
-	}
-	for _, a := range q.Assertions {
-		if a.From.Role != RoleDerived {
-			continue
-		}
-		eq := a.Term
-		if eq.Op == OpImplies && len(eq.Args) == 2 {
-			eq = eq.Args[1]
-		}
-		if eq.Op == OpEq && len(eq.Args) == 2 && eq.Args[0].Op == OpVar && !eq.Args[1].Binary64() {
-			v := eq.Args[0].Var
-			if v.Binary64 && v.Dimension == "" {
-				val := env[v.Name]
-				val.i = semantics.RatValue(values[v.Name].Number)
-				env[v.Name] = val
-			}
-		}
-	}
+	q.pinExactBindings(env, values)
 	for _, assertion := range q.Assertions {
 		val, err := replayTerm(assertion.Term, env)
 		if err != nil {
@@ -178,6 +152,36 @@ func (q *Query) confirm(values map[string]ModelValue, attained []*big.Rat) (bool
 		}
 	}
 	return true, ""
+}
+
+// Only a binding supplies an exact comparison value. A free witness
+// must still survive rounding to binary64 before it can pass replay.
+func (q *Query) pinExactBindings(env map[string]replayValue, values map[string]ModelValue) {
+	for _, pin := range q.Pinned {
+		v := pin.Var
+		if v.Binary64 && v.Dimension == "" {
+			val := env[v.Name]
+			val.i = semantics.RatValue(values[v.Name].Number)
+			env[v.Name] = val
+		}
+	}
+	for _, a := range q.Assertions {
+		if a.From.Role != RoleDerived {
+			continue
+		}
+		eq := a.Term
+		if eq.Op == OpImplies && len(eq.Args) == 2 {
+			eq = eq.Args[1]
+		}
+		if eq.Op == OpEq && len(eq.Args) == 2 && eq.Args[0].Op == OpVar && !eq.Args[1].Binary64() {
+			v := eq.Args[0].Var
+			if v.Binary64 && v.Dimension == "" {
+				val := env[v.Name]
+				val.i = semantics.RatValue(values[v.Name].Number)
+				env[v.Name] = val
+			}
+		}
+	}
 }
 
 func (v replayValue) attains(want *big.Rat) bool {

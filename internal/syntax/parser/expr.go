@@ -152,6 +152,7 @@ func (p *Parser) parseBinary(minPrec int) ast.Node {
 		if !ok || bop.prec < minPrec {
 			break
 		}
+		p.markRole(p.peek(), RoleBinaryOperator)
 		p.advance() // operator
 		e := &ast.OperatorExpr{Operator: bop.op}
 		if bop.classify {
@@ -200,6 +201,9 @@ func (p *Parser) parseUnary() ast.Node {
 		return e
 	default:
 		return p.parsePrimary()
+	}
+	if op == ast.OpPos || op == ast.OpNeg {
+		p.markRole(p.peek(), RolePrefixOperator)
 	}
 	p.advance() // prefix operator
 	// Reserve the slot before the operand so nested `~~x` records in source order.
@@ -361,6 +365,7 @@ func (p *Parser) parsePostfixes(start int, expr ast.Node) ast.Node {
 
 		case p.at(lexer.LBracket):
 			// `[ index ]` operator index.
+			p.markRole(p.peek(), RoleIndexOpen)
 			p.advance() // [
 			idx := p.parseSequenceExpr(lexer.RBracket)
 			p.expect(lexer.RBracket, "expected ']'")

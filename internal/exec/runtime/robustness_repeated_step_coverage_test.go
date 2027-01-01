@@ -58,7 +58,7 @@ func TestRuntimeRobustnessRepeatedStepCoverage(t *testing.T) {
 	// A bind at a repeated step's in-pin takes a single value for every
 	// performance; a multi-valued end is a distribution the model leaves open.
 	t.Run("in-pin-multi-valued-end", func(t *testing.T) {
-		_, err := executeActionSource(t, "A", `package test {
+		const src = `package test {
 			private import ScalarValues::*;
 			action def A {
 				attribute k : Integer[2] = (1, 2);
@@ -67,7 +67,8 @@ func TestRuntimeRobustnessRepeatedStepCoverage(t *testing.T) {
 				bind a.x = k;
 				succession first [*] a then [1] done;
 			}
-		}`)
+		}`
+		_, err := executeActionSource(t, "A", src)
 		if !errors.Is(err, errActionStepMultiplicity) {
 			t.Fatalf("execution error = %v, want ErrActionStepMultiplicity", err)
 		}
@@ -81,6 +82,18 @@ func TestRuntimeRobustnessRepeatedStepCoverage(t *testing.T) {
 		const reason = "a binding distributes a multi-valued end over the performances in an assignment the model leaves open"
 		if !strings.Contains(err.Error(), reason) {
 			t.Errorf("execution error = %q, want reason %q", err, reason)
+		}
+		if got, want := stepErr.Error(), "action step a[2]: "+reason; got != want {
+			t.Errorf("step error = %q, want %q", got, want)
+		}
+		// The interpreter reports the refusal where the binding was written, by its
+		// stored origin: it holds no declaration of the syntax tree to hand out.
+		if stepErr.Declaration != nil {
+			t.Errorf("step error names the declaration %T, want none", stepErr.Declaration)
+		}
+		site := stepErr.Site
+		if site.Kind != "binding" || site.Span.End() > len(src) || !strings.HasPrefix(src[site.Span.Offset:site.Span.End()], "bind a.x = k") {
+			t.Errorf("step error site = %+v, want where the binding was written", site)
 		}
 	})
 

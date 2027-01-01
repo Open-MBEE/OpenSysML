@@ -446,6 +446,9 @@ package OpenSysMLCodebase {
         part ciTools : Directory {
             attribute :>> path = "ci";
         }
+        part reviews : Directory {
+            attribute :>> path = "review";
+        }
     }
 
     part tree : SourceTree;

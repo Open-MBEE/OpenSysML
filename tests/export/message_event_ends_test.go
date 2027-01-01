@@ -72,9 +72,8 @@ func TestMessageEndsAreEventOccurrenceUsages(t *testing.T) {
 		"message m from a to b;\n",
 		"message from a.p to b.p;\n",
 		"message m2 of Ping from a to b;\n",
-		// A message without ends states no keyword the graph carries, so it
-		// reads back as `flow` — the same as before the ends' metaclass fix.
-		"flow m3;\n",
+		// A message without ends reads back from the keyword the graph records.
+		"message m3;\n",
 		"flow f from a.x to b.x;\n",
 	} {
 		if !strings.Contains(notation, want) {

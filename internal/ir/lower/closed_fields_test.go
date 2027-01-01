@@ -314,7 +314,11 @@ var closedFields = map[string]fieldDisposition{
 	"PinBinding.OtherFeatureSym":        fieldClosed,
 	"PinBinding.OtherParameter":         fieldClosed,
 	"PinBinding.Scope":                  fieldClosed,
-	"PinBinding.Decl":                   fieldTree,
+	"PinBinding.Origin":                 fieldOrigin,
+	"PinBinding.Sym":                    fieldDerived, // PinSym for a value, the Sym of the binding it was read from otherwise
+	"PinBinding.Name":                   fieldDerived, // the form's name of a `bind`
+	"PinBinding.DeclaredName":           fieldClosed,
+	"PinBinding.PinSym":                 fieldClosed,
 	"PinBinding.FromValue":              fieldClosed,
 	"PinBinding.InitializerOnly":        fieldDerived, // false for every binding the form carries
 	"OwnBinding.Ends":                   fieldClosed,
@@ -322,15 +326,19 @@ var closedFields = map[string]fieldDisposition{
 	"OwnBinding.Binding":                fieldClosed,
 	"Binding.Ends":                      fieldClosed,
 	"Binding.Scope":                     fieldClosed,
-	"Binding.Decl":                      fieldTree,
+	"Binding.Sym":                       fieldClosed,
+	"Binding.decl":                      fieldTree,
 	"Binding.Origin":                    fieldClosed,
-	"Binding.Multiplicity":              fieldTree,
+	"Binding.Name":                      fieldDerived, // the name of Sym where the connector is a `bind`
+	"Binding.multiplicity":              fieldTree,
+	"Binding.Links":                     fieldDerived, // the bounds of Multiplicity, read in Scope
 	"BindingEnd.Path":                   fieldClosed,
 	"BindingEnd.expr":                   fieldTree,
 	"BindingEnd.ExprID":                 fieldClosed,
 	"BindingEnd.index":                  fieldTree,
 	"BindingEnd.IndexID":                fieldClosed,
-	"BindingEnd.Multiplicity":           fieldTree,
+	"BindingEnd.multiplicity":           fieldTree,
+	"BindingEnd.Links":                  fieldDerived, // the bounds of Multiplicity, read in the binding's scope
 	"BindingEnd.Via":                    fieldClosed,
 	"BindingEnd.Default":                fieldClosed,
 	"Hop.Feature":                       fieldClosed,
@@ -354,6 +362,7 @@ var closedFields = map[string]fieldDisposition{
 	"ExprEntry.Scope":                   fieldClosed,
 	"ExprEntry.Operands":                fieldDerived,
 	"ExprEntry.Answer":                  fieldDerived,
+	"ExprEntry.Within":                  fieldDerived, // the body scope of Scope and Expr
 	"Expr.Kind":                         fieldClosed,
 	"Expr.Op":                           fieldClosed,
 	"Expr.Bracket":                      fieldClosed,
@@ -499,22 +508,18 @@ var closedStatements = []reflect.Type{
 // treeHandlesRead are the syntax handles code outside lowering still reads; a handle
 // leaves the list, which only shrinks, when its last reader asks the closed fields.
 var treeHandlesRead = map[string]bool{
-	"Attribute.Node":          true,
-	"Feature.Node":            true,
-	"Assert.Node":             true,
-	"Assign.Node":             true,
-	"Block.Node":              true,
-	"Effect.Node":             true,
-	"Effect.Target":           true,
-	"Loop.Node":               true,
-	"PerformedType.Target":    true,
-	"PerformedType.Referrer":  true,
-	"PinBinding.Decl":         true,
-	"Binding.Decl":            true,
-	"Binding.Multiplicity":    true,
-	"BindingEnd.Multiplicity": true,
-	"Hop.Anonymous":           true,
-	"ExprEntry.Tree":          true,
+	"Attribute.Node":         true,
+	"Feature.Node":           true,
+	"Assert.Node":            true,
+	"Assign.Node":            true,
+	"Block.Node":             true,
+	"Effect.Node":            true,
+	"Effect.Target":          true,
+	"Loop.Node":              true,
+	"PerformedType.Target":   true,
+	"PerformedType.Referrer": true,
+	"Hop.Anonymous":          true,
+	"ExprEntry.Tree":         true,
 }
 
 // A syntax handle is lowering's own: nothing outside the package may read one that

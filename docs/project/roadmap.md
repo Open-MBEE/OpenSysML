@@ -536,7 +536,7 @@ base.edges = [0..*] be` as a whole binding, so `be [2]` was bound to the one edg
 through it was `ErrMultiplicityViolation`; a connector's own multiplicity is the number of links
 it declares, so that binding is partial — it relates the disc's edge to some value of `be` — and
 `runtime/binding.go` `partialBinding` now decides so from the declared bounds (`lower/binding.go`
-`Binding.Multiplicity`). What stays a typed error is what the library leaves open, not a runtime
+`Binding.Links`). What stays a typed error is what the library leaves open, not a runtime
 gap: the `[0..1]`-bound edge and vertex groups (`tfe`, `tflv`, and so `Box::vertices`), which no
 binding pins to a member, are `errBindingEnd` naming the binding; `be`/`ae` and `Cylinder::edges`
 reach `cf.edges` through `binding [1] bind [0..*] cf.edges = [0..*] be`, one link that pins no
@@ -957,47 +957,43 @@ now that D3.4 is in:
 Nothing here was a new subsystem; the order was D9.1 → D9.2, and D9.3 is the RDF track's
 existing order applied to this use.
 
-## D10 — write-through from a view-only project to the projects it shows
+## D10 — write-through from a view-only project to the projects it shows (done)
 
 A project under configuration management that consists entirely of views — `view` usages with
 `expose` and `filter` over one or more imported projects, each bound by its own
 `@ProjectRef` — owns no element worth editing: everything it shows is some other project's, and
 with `@ElementId` on the materialized elements that ownership is explicit
-([element-identity-annotations.md](element-identity-annotations.md), nested scopes). Today the
-sync tooling stops at the document: `reposync.Diff` produces one `ChangeSet` for one project
-scope, `GraphScope` refuses a graph carrying two, and an edit made to an element as it appears in
-the view project has nowhere to go but the view project's own branch, which is the wrong owner.
-The rendered artefacts (`-render`, `-doc`) stay one-way; the round trip in question is
-notation-to-repository by id, and it needs three things:
+([element-identity-annotations.md](element-identity-annotations.md), "Several projects in one
+model"). An edit made there goes to the project that owns the element, never to the view
+project's own branch. The rendered artefacts (`-render`, `-doc`) stay one-way; the round trip is
+notation-to-repository by id, and it has three parts:
 
-1. **Per-scope fan-out.** A diff over a multi-scope document splits the local graph by enclosing
-   `@ProjectRef`, diffs each part against its own branch (`Options.Base` per scope), and applies
-   each as a commit to the owning project under its own `flexo.StaleBranchError` guard. No
-   partial success across scopes: a set that is not appliable in one scope refuses the run before
-   the first write, as `Appliable` does today within one. `-sync-state` records one last-seen
-   commit per scope.
-2. **Refusing the edit that would leave the view.** If a write-back would take an element outside
-   the `filter` of every view that exposed it — dropping the `#systemRequirement` tag on a
-   requirement shown only by `RequirementsView` — the element vanishes from the project the edit
-   was made in. That is the classical view-update problem, and the answer is a typed refusal in
-   the change set (the same tier as the existing *conflict* verdict), overridable only by an
-   explicit confirmation like `ConfirmDeletes`. The resolver's inherited view conditions
-   (`Resolver.inheritedViewConditions`) already compute the exposing filters, so the check is a
-   re-admission test of the edited element against them.
-3. **Variant-tagged edits under conditional configuration.** A view project whose exposure
-   depends on a variant selection shows one variant's element at a time; an id says *which*
-   element, not *under which selection it was shown*, so a write-back must carry the selection
-   that was active and refuse when the target branch's selection differs. Elements with derived
-   (name-keyed) identity are excluded from write-through altogether: a rename through a view
-   would be a delete plus a create in the owner, which is the failure identity exists to prevent,
-   so the path requires `@ElementId` and offers `-sync-mint-ids -sync-annotate` to get there.
+1. **Per-scope fan-out.** `reposync.Split` divides the graph of a multi-scope document by
+   enclosing `@ProjectRef`; `writethrough.Diff` diffs each part against its own branch, with its
+   own `Options.Base`; `reposync.ApplyAll` commits each to the owning project under its own
+   `flexo.StaleBranchError` guard. A set that is not appliable in one scope, or a branch whose
+   head has moved, refuses the run before the first write. `-sync-state` records one last-seen
+   commit per scope. The service has no transaction over projects, so a branch that refuses its
+   commit after another took one stops the run: the projects already written keep their record,
+   and the next run sends the rest.
+2. **Refusing the edit that would leave the view.** An edit that takes an element outside every
+   view that exposed it — dropping the `#systemRequirement` tag on a requirement shown only by
+   `RequirementsView` — is a `view-exit` conflict in the change set. The check compares what the
+   model's views expose (`semantics.Model.ExposedMembers`, inherited view conditions included)
+   over the elements as edited and as the branches hold them, so changing a view is no exit.
+   `-sync-confirm-view-exits` allows it, and it alone: confirming deletes does not.
+3. **Variant-tagged edits under conditional configuration.** The active selection is read from the
+   model's own bindings (a usage valued by, or typed by, a `variant`) and compared with what the
+   owner's branch binds; a difference is a `variant-selection` conflict nothing overrides. A
+   change to an element with a derived (name-keyed) id in a project a view shows is a
+   `derived-id` conflict: a rename there would be a delete plus a create in the owner. New
+   elements get an id from `-sync-mint-ids -sync-annotate`; one the branch already holds gets its
+   `@ElementId` by syncing its own project alone.
 
-The gate is the live-stack harness (`TestFlexoInterop`) with a two-project fixture: a view-only
-project over two owned projects, an edit through the view lands as one commit in each owner and
-nothing in the view project, the filter-violating edit and the variant mismatch are refused before
-any write, and a re-run finds nothing to change. Depends on D9.1 (reading a branch as notation,
-which is how the view project materializes what it exposes). D9.1 and D9.2 are landed; independent
-of D1/D2, since it moves whole elements by id and never inspects their vocabulary.
+The gate is the live-stack harness (`TestFlexoInteropApplyThroughViews`, over
+`tools/referee/flexo/testdata/viewed_model.sysml`): a view-only project over two owned projects,
+where edits land as one commit in each owner and none in the view project, the filter-violating
+edit and the variant mismatch are refused before any write, and a re-run finds nothing to change.
 
 ## D11 — the SysML v2 API element form as a `Convert` format (done)
 
@@ -2950,7 +2946,7 @@ Go — the Lean decoder of M1L is the first such consumer — so byte-stability 
 criterion: every fixture's IR and trace validate against the schema. This item gates everything
 else in the track.
 
-**Landed so far:** the tables (`internal/ir/bir`), the canonical form at version 1 with its
+**Landed so far:** the tables (`internal/ir/bir`), the canonical form at version 2 with its
 encoder, decoder and digest, the lowering of an action or state machine graph to it,
 byte-stable over the execution conformance corpus, the form's machine-readable schema, which
 every form of that corpus validates against, and the per-model document, which holds a model's
@@ -3733,7 +3729,7 @@ requests the tracks cite; the two closed-work summaries at the top of the page l
 - **Track L** — complete: L7 (#292) and L8 (#505), `v0.9.0`.
 - **Track D** — D1 and D2 (#509), D7's reference links (#507), D11 (#523) and its normative
   families (#539, #545, #550, #559) in `v0.9.0`; the normative export series (#655, #668, #682,
-  #689, #691, #692, #705, #707, #708, #715–#717) in `v0.9.1`. D3's Flexo harness reads 505 of 582 properties delivered; D10 and D13 remain.
+  #689, #691, #692, #705, #707, #708, #715–#717) in `v0.9.1`. D3's Flexo harness reads 505 of 582 properties delivered; D13 remains.
 - **Track W** — W3's rasterization and export (#356) and the richer DOT and PlantUML shapes and
   compartments (#560, #589, #623).
 - **Track I** — the Julia and MATLAB/Octave packages (#591), and the Node, Java and Rust clients
@@ -3856,9 +3852,9 @@ against `develop` has merged and shipped, but #1477, closed for #1502.
   record as its result, exact Rational magnitudes, the quantity and tensor forms
   [native-compilation.md](native-compilation.md) refuses, the remaining collection kinds), N2.3 (the rest of the library), N2.4 (the C ABI),
   N2.5 (packaging) and the whole-model phases.
-- **Track D** — D10's write-through, D13's
-  items 1, 3 and 4 (units, re-migration identity, the measurement that lifts the notice).
-  Nothing moved in the three since the previous refresh.
+- **Track D** — D13's items 1, 3 and 4 (units, re-migration identity, the measurement that lifts
+  the notice).
+  Nothing moved in it since the previous refresh.
 - **Track V** — nothing open: the 42 constraints the specifications state, no pilot validator
   names and nothing computed at `v0.13.0` are all implemented (443 of 449, 6 deliberate). The
   census's 46 *unknown* rows are closed by record.
@@ -3933,9 +3929,9 @@ which segment it bumps is the release checklist's decision, recorded there (`CON
   tracks L4 package by package; N2.6's actions and states are Track M's M1/M2.
 - **Track D.** Both ratchets read 853 of 897 stable with 7 whitespace-only and 37 refused at the
   parser, every refusal a specification example, no unwritable and no graph-diff case. **D1**,
-  **D2**, **D7**, **D9.1**, **D9.2**, **D11** and **D12** are done, **D3** is measured and
-  **D13**'s verb and report and **D8** landed;
-  **D10** and **D13**'s items 1, 3 and 4 remain, in the order they list — step 3 above.
+  **D2**, **D7**, **D9.1**, **D9.2**, **D10**, **D11** and **D12** are done, **D3** is measured and
+  **D13**'s verb and report and **D8** landed; **D13**'s items 1, 3 and 4 remain, in the order they
+  list — step 3 above.
 - **Track F, S, E.** Closed. `known_failures.txt` has no line; the region-order choice points
   are recorded; E3 and E5 are closed by record and no work follows them.
 - **Track X.** X2–X6, X7's values and X8 whole landed: its typing, the pilot differential and

@@ -1,0 +1,1 @@
+- **A view that inherits two renderings is an error.** `view def C :> A, B;` over two view definitions that each `render` something validated clean, because only the renderings a view owns were counted. It is now an `only-one-view-rendering` error (SysML 8.3.26.7, 8.3.26.11). A view with a `render` of its own takes that one in place of the inherited ones.

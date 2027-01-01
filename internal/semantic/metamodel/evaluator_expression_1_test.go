@@ -181,7 +181,7 @@ func TestNamespaceOwnedMemberNamesResolveForQualifiedName(t *testing.T) {
 		constraint def Safe;
 		part def Vehicle {
 			exhibit idling : Idle;
-			assert safe : Safe;
+			assert constraint safe : Safe;
 			inv alsoSafe : Safe;
 		}
 	}`)

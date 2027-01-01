@@ -58,9 +58,9 @@ func TestSubmitAnalyzesEveryEarlierSubmissionAgain(t *testing.T) {
 	}
 }
 
-// The same holds with every submission a document of its own, which nothing
-// earlier refers to: each one is analyzed afresh by every later submission.
-func TestSubmitFilesAnalyzesEveryEarlierFileAgain(t *testing.T) {
+// With every submission a document of its own, which nothing earlier refers
+// to, no earlier one is analyzed again once the first has been.
+func TestSubmitFilesAnalyzesAnEarlierFileAgainOnce(t *testing.T) {
 	s := NewSession()
 	file := func(i int, text string) []SourceFile {
 		return []SourceFile{{Name: fmt.Sprintf("/growth/f%d.sysml", i), Text: text}}
@@ -73,8 +73,9 @@ func TestSubmitFilesAnalyzesEveryEarlierFileAgain(t *testing.T) {
 		if len(r.Diagnostics) != 0 {
 			t.Fatalf("submission %d: diagnostics %v, want none", i, r.Diagnostics)
 		}
-		if again != i {
-			t.Fatalf("submission %d analyzed %d earlier members again, recorded %d", i, again, i)
+		// The first edit moves the one document a batch analyzed to the resolver.
+		if want := map[bool]int{true: 1, false: 0}[i == 1]; again != want {
+			t.Fatalf("submission %d analyzed %d earlier members again, want %d", i, again, want)
 		}
 	}
 }

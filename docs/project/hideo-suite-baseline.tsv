@@ -1,6 +1,6 @@
 # Per-case outcomes of the cross-MDK conformance suite; written by `go run -C tools ./cmd/hideo-suite -update`, never by hand.
 # repository	https://github.com/hideo67/sysmlv2-tests.git
-# commit	a747a001406e55274c3333439323f2f0cabcc240
+# commit	f0ee00025c54e4699ea42dd1606f9ddac3335872
 case	opensysml-py-props	opensysml-go-props	opensysml-py	opensysml-go
 A01-001	pass	pass	pass	pass
 A01-002	pass	pass	pass	pass

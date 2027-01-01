@@ -5,14 +5,14 @@ package Synonyms {
     occurrence base;
     snapshot atStart;
     timeslice during;
-    abstract flow note;
+    message note;
     allocate reading to base;
     use case def Drive;
     constraint def Safe;
     state def Idle;
     part def Vehicle {
         exhibit idling : Idle;
-        assert safe : Safe;
+        assert constraint safe : Safe;
         inv alsoSafe : Safe;
     }
     rendering def AsTree;

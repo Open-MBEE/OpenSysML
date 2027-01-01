@@ -161,7 +161,7 @@ func (ctx *Context) objectBindings(typeSym *symbols.Symbol) []lower.Binding {
 // among its members and the feature values its end features' bodies state.
 func (ctx *Context) declaredBindings(sym *symbols.Symbol) []lower.Binding {
 	scope := DeclScope(sym)
-	return append(lower.ToBindings(sym.Decl, scope), lower.EndValueBindings(sym.Decl, scope)...)
+	return append(lower.ToBindings(sym.Decl, scope, ctx.model.semantics), lower.EndValueBindings(sym.Decl, scope)...)
 }
 
 // connectorOwnedBindings is what the connectors decl declares bind among decl's features: every
@@ -325,26 +325,26 @@ func (ctx *Context) bindingsForFeature(typeSym *symbols.Symbol, name string) []l
 // not stated, where it gives none.
 func (ctx *Context) bindingLinks(binding lower.Binding) (links int64, stated bool) {
 	links = 1
-	if r, ok := ctx.model.semantics.RangeIn(binding.Scope, binding.Multiplicity); ok && r.Lower.Known && !r.Lower.Infinite {
+	if r := binding.Links; r != nil && r.Lower.Known && !r.Lower.Infinite {
 		links, stated = r.Lower.Value, true
 	}
 	return links, stated
 }
 
 func (ctx *Context) bindingLinksNothing(binding lower.Binding) bool {
-	return binding.LinksNothing(ctx.model.semantics)
+	return binding.LinksNothing()
 }
 
 // bindingStatesLinks reports a binding stating how many links it makes, on itself or an end: one that may
 // link only some of the values of the features it binds, which so stay two features.
 func (ctx *Context) bindingStatesLinks(binding lower.Binding) bool {
-	if _, ok := ctx.model.semantics.RangeIn(binding.Scope, binding.Multiplicity); ok {
+	if binding.Links != nil {
 		return true
 	}
 	one := semantics.Bound{Value: 1, Known: true}
-	for _, end := range binding.Ends {
+	for end := range binding.Ends {
 		// An end stated as the one link each value has by default states nothing more.
-		if r, ok := ctx.model.semantics.RangeIn(binding.Scope, end.Multiplicity); ok && r != (semantics.Range{Lower: one, Upper: one}) {
+		if r := binding.Ends[end].Links; r != nil && *r != (semantics.Range{Lower: one, Upper: one}) {
 			return true
 		}
 	}
@@ -688,7 +688,7 @@ func (ctx *Context) CheckBindingOn(binding lower.Binding, inst *Instance) (Check
 		forced = max(forced, others)
 	}
 	links, stated := ctx.bindingLinks(binding)
-	if r, ok := ctx.model.semantics.RangeIn(binding.Scope, binding.Multiplicity); ok && r.Upper.Known && !r.Upper.Infinite && forced > r.Upper.Value {
+	if r := binding.Links; r != nil && r.Upper.Known && !r.Upper.Infinite && forced > r.Upper.Value {
 		return violated("the ends link %d value(s) where the binding declares %s link(s)", forced, r.Text())
 	}
 	// Ends stating no multiplicity hold the same values, or share one where an end reaches several objects.
@@ -754,7 +754,10 @@ func (ctx *Context) partialBinding(owner, targetInst *Instance, target *FeatureV
 		crossed = crossed || stated
 		optional = optional || (stated && !requiresLink(cross))
 	}
-	links, linksOK := ctx.model.semantics.RangeIn(binding.Scope, binding.Multiplicity)
+	links, linksOK := semantics.Range{}, binding.Links != nil
+	if linksOK {
+		links = *binding.Links
+	}
 	if crossed && !optional {
 		return false, nil
 	}
@@ -815,7 +818,10 @@ func (ctx *Context) partialBinding(owner, targetInst *Instance, target *FeatureV
 // endCross is the cross multiplicity stated on a binding end: how many of that end's values each
 // value of the other end is linked to (KerML 1.1 §7.4.5.2, §8.4.4.5.1, §8.4.4.6.1).
 func (ctx *Context) endCross(binding lower.Binding, end int) (semantics.Range, bool) {
-	return ctx.model.semantics.RangeIn(binding.Scope, binding.Ends[end].Multiplicity)
+	if r := binding.Ends[end].Links; r != nil {
+		return *r, true
+	}
+	return semantics.Range{}, false
 }
 
 // requiresLink reports a multiplicity whose lower bound is at least one.
@@ -881,7 +887,7 @@ func (ctx *Context) wholeBindingCounts(binding lower.Binding, val Value) error {
 			return ctx.bindingEndCrossError(binding, end, cross)
 		}
 	}
-	if links, ok := ctx.model.semantics.RangeIn(binding.Scope, binding.Multiplicity); ok {
+	if links := binding.Links; links != nil {
 		if (links.Lower.Known && count < links.Lower.Value) ||
 			(links.Upper.Known && !links.Upper.Infinite && count > links.Upper.Value) {
 			return fmt.Errorf("%w: `%s` declares %s link(s) but identifies %d value(s)",
@@ -900,14 +906,14 @@ func (ctx *Context) bindingEndCrossError(binding lower.Binding, end int, cross s
 // bindingText spells a binding as written, connector and end multiplicities included.
 func (ctx *Context) bindingText(binding lower.Binding) string {
 	ends := make([]string, len(binding.Ends))
-	for i, end := range binding.Ends {
+	for i := range binding.Ends {
 		ends[i] = ctx.bindingEndpointText(binding, i)
-		if r, ok := ctx.model.semantics.RangeIn(binding.Scope, end.Multiplicity); ok {
+		if r := binding.Ends[i].Links; r != nil {
 			ends[i] = r.Text() + " " + ends[i]
 		}
 	}
 	text := "bind " + strings.Join(ends, " = ")
-	if r, ok := ctx.model.semantics.RangeIn(binding.Scope, binding.Multiplicity); ok {
+	if r := binding.Links; r != nil {
 		text = "binding " + r.Text() + " " + text
 	}
 	return text

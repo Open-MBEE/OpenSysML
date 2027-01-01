@@ -1247,6 +1247,7 @@ func (m *migration) reception(r *sysmlv1.Element) {
 		if spread != "" {
 			m.declares(r, owner, writeName(usage)+"::"+spread, "spread")
 		}
+		m.declaresRoutes(r, &route, writeName(usage))
 		desc = "written as an action usage accepting " + m.nameFor(sig)
 	} else {
 		parameter := ""
@@ -1259,6 +1260,7 @@ func (m *migration) reception(r *sysmlv1.Element) {
 		if spread != "" {
 			m.declares(r, owner, writeName(name)+"::"+spread, "spread")
 		}
+		m.declaresRoutes(r, &route, writeName(name))
 		ins, _ := m.contextIns(m.contextOf(r), owner)
 		if ins == "" {
 			m.w.line(performActionKeyword + writeName(usage) + " : " + writeName(name) + ";")
@@ -1283,13 +1285,29 @@ type receptionRoute struct {
 	used               map[string]bool
 	note               string
 	performed          bool
+	// made lists the members written for the accept loops, each with its role.
+	made []alsoDeclared
+}
+
+// declaresRoutes records the members of reception r's accept loops, written within the declaration
+// named within, as identified beside r's xmi:id by it and their roles, unless another is by that id.
+func (m *migration) declaresRoutes(r *sysmlv1.Element, route *receptionRoute, within string) {
+	for _, d := range route.made {
+		if m.projectID != "" {
+			m.alsoDeclared[r] = append(m.alsoDeclared[r], alsoDeclared{
+				under: route.owner, name: within + "::" + d.name, role: d.role, besideOwn: true, yields: true,
+			})
+		}
+	}
 }
 
 // receptionLoop writes one accept loop of reception r reached from node from: an accept of the
 // signal from the object, or via port when given, the method performed when it can be, and the return.
 func (m *migration) receptionLoop(r *sysmlv1.Element, route *receptionRoute, from string, port *sysmlv1.Element) {
-	suffix, via := "", ""
+	suffix, via, role := "", "", ""
 	if port != nil {
+		// A route via a port is told from the others by the port's xmi:id.
+		role = "-via-" + port.ID
 		suffix = " via " + m.nameFor(port)
 		via = " via " + m.ownerPrefix(r) + writeName(m.nameFor(port))
 	}
@@ -1297,6 +1315,10 @@ func (m *migration) receptionLoop(r *sysmlv1.Element, route *receptionRoute, fro
 	payload := writeName(freshIn(route.used, lowerFirst(m.nameFor(route.sig))+suffix))
 	m.w.line(firstKw + from + thenKw + trig + ";")
 	m.w.line(actionKw + trig + " accept " + payload + " : " + m.acceptSignalRef(route.sig, route.owner, payload) + via + ";")
+	identified := port == nil || elementIDShape.MatchString(port.ID)
+	if identified {
+		route.made = append(route.made, alsoDeclared{name: trig, role: "receive" + role}, alsoDeclared{name: trig + "::" + payload, role: "payload" + role})
+	}
 	last := trig
 	method := route.method
 	switch {
@@ -1316,6 +1338,9 @@ func (m *migration) receptionLoop(r *sysmlv1.Element, route *receptionRoute, fro
 		}
 		run := writeName(freshIn(route.used, "run"+suffix))
 		last, route.performed = run, true
+		if identified {
+			route.made = append(route.made, alsoDeclared{name: run, role: "run" + role})
+		}
 		m.w.line(firstKw + trig + thenKw + run + ";")
 		decl := actionKw + run + " : " + m.ref(method, route.owner)
 		if m.asUsage[method] {

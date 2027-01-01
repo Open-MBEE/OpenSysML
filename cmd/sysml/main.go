@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -129,6 +130,7 @@ var (
 	rdfProfile                  rdfProfileSelection
 	refuseUnverifiedImplied     bool
 	keepLineBreaks              bool
+	formatCheck                 bool
 	conversionLibraryReferences []export.APIJSONLibraryReference
 	conversionInclusionRecord   []byte
 	// conversionInputs are the files a conversion reads, and libraryReferencesWritten whether its table was written with its output.
@@ -200,13 +202,14 @@ var (
 	compileTarget            string
 	compileSource            bool
 
-	syncDiffWith       string
-	syncApplyTo        string
-	syncBase           string
-	syncState          string
-	syncConfirmDeletes bool
-	syncMintIDs        bool
-	syncAnnotate       string
+	syncDiffWith         string
+	syncApplyTo          string
+	syncBase             string
+	syncState            string
+	syncConfirmDeletes   bool
+	syncConfirmViewExits bool
+	syncMintIDs          bool
+	syncAnnotate         string
 )
 
 // budgets holds the run bounds the environment resolves to, read once at startup.
@@ -359,9 +362,37 @@ func resolveJobs() (int, error) {
 // conversion, migration, sync, query, graph, evaluation, check or listing).
 func modelRunRequested() bool {
 	return renderDoc != "" || renderDocsDir != "" || renderView != "" || renderAllDir != "" ||
-		convertFormat != "" || migrateFormat != "" || flagGiven("sync-diff") || flagGiven("sync-apply") ||
+		convertFormat != "" || migrateFormat != "" || syncDiffWith != "" || syncApplyTo != "" ||
 		queryText != "" || graphsSubject != "" || len(evalExprs) > 0 || modelChecks.requested() ||
-		flagGiven("list") || flagGiven("list-kind") || flagGiven("list-form")
+		listWhat != "" || listKinds != "" || listForm != ""
+}
+
+// operations are the flags outside modelRunRequested and rewritesModel that each ask
+// for work of their own, read by value: one switched off or given empty asks for
+// none. A new one belongs here, so a mode that is the whole run refuses it.
+var operations = map[string]func() bool{
+	"html-default-css": func() bool { return htmlShowCSS },
+	"metaclass-graph":  func() bool { return metaclassGraph },
+	"metamodel-table":  func() bool { return metamodelTable },
+	"bundle":           func() bool { return bundleDir != "" },
+	"unbundle":         func() bool { return unbundleFile != "" },
+	"compile":          func() bool { return compileCalc != "" },
+	"import-diagram":   func() bool { return importDiagramPath != "" },
+	"import":           func() bool { return slices.ContainsFunc(dataImports, func(path string) bool { return path != "" }) },
+}
+
+// anotherOperation reports whether the run asked for work beyond the flags named,
+// which a mode that is the whole run would otherwise leave undone without a word.
+func anotherOperation(own ...string) bool {
+	if modelRunRequested() || rewritesModel() {
+		return true
+	}
+	for name, asked := range operations {
+		if !slices.Contains(own, name) && asked() {
+			return true
+		}
+	}
+	return false
 }
 
 // flagGiven reports whether the run named this flag, which an empty value
@@ -649,14 +680,14 @@ func runCLI() int {
 		case len(args) > 0:
 			fmt.Fprintln(os.Stderr, "sysml: -html-default-css writes the default stylesheet, which no model shapes; ask for it without model files")
 			return 2
-		case modelRunRequested() || metaclassGraph || metamodelTable:
+		case anotherOperation("html-default-css"):
 			fmt.Fprintln(os.Stderr, "sysml: -html-default-css writes the default stylesheet and nothing else; ask for it in its own run")
 			return 2
 		case docForm != "" || diagramForm != "" || pdfEngine != "" || pdfTitlePage || pdfTOC || pdfNumbering || docNumberFigures || htmlPageFlagsGiven():
 			fmt.Fprintln(os.Stderr, "sysml: -html-default-css writes the default stylesheet itself; the document and stylesheet options shape a rendered document, not the sheet")
 			return 2
 		case fromFormat != "" || strictMode || syncBase != "" || syncState != "" ||
-			syncConfirmDeletes || syncMintIDs || syncAnnotate != "":
+			syncConfirmDeletes || syncConfirmViewExits || syncMintIDs || syncAnnotate != "":
 			fmt.Fprintln(os.Stderr, "sysml: -html-default-css writes the default stylesheet, which reads no input; the input and repository options do not apply")
 			return 2
 		}
@@ -673,12 +704,12 @@ func runCLI() int {
 		case len(args) > 0:
 			fmt.Fprintln(os.Stderr, "sysml: -metaclass-graph writes the metaclass hierarchy of the pinned metamodel, which no model shapes; ask for it without model files")
 			return 2
-		case modelRunRequested() || htmlShowCSS || metamodelTable:
+		case anotherOperation("metaclass-graph"):
 			fmt.Fprintln(os.Stderr, "sysml: -metaclass-graph writes the metaclass hierarchy and nothing else; ask for it in its own run")
 			return 2
 		case docForm != "" || diagramForm != "" || pdfEngine != "" || pdfTitlePage || pdfTOC || pdfNumbering || docNumberFigures || htmlPageFlagsGiven() ||
 			fromFormat != "" || strictMode || syncBase != "" || syncState != "" ||
-			syncConfirmDeletes || syncMintIDs || syncAnnotate != "":
+			syncConfirmDeletes || syncConfirmViewExits || syncMintIDs || syncAnnotate != "":
 			fmt.Fprintln(os.Stderr, "sysml: -metaclass-graph writes the metaclass hierarchy, which reads no input; the input, repository and document options do not apply")
 			return 2
 		}
@@ -695,12 +726,12 @@ func runCLI() int {
 		case len(args) > 0:
 			fmt.Fprintln(os.Stderr, "sysml: -metamodel-table writes the pinned metamodel's table, which no model shapes; ask for it without model files")
 			return 2
-		case modelRunRequested() || htmlShowCSS:
+		case anotherOperation("metamodel-table"):
 			fmt.Fprintln(os.Stderr, "sysml: -metamodel-table writes the metamodel table and nothing else; ask for it in its own run")
 			return 2
 		case docForm != "" || diagramForm != "" || pdfEngine != "" || pdfTitlePage || pdfTOC || pdfNumbering || docNumberFigures || htmlPageFlagsGiven() ||
 			fromFormat != "" || strictMode || syncBase != "" || syncState != "" ||
-			syncConfirmDeletes || syncMintIDs || syncAnnotate != "":
+			syncConfirmDeletes || syncConfirmViewExits || syncMintIDs || syncAnnotate != "":
 			fmt.Fprintln(os.Stderr, "sysml: -metamodel-table writes the metamodel table, which reads no input; the input, repository and document options do not apply")
 			return 2
 		}
@@ -722,7 +753,7 @@ func runCLI() int {
 			fmt.Fprintln(os.Stderr, "sysml: -bundle writes an archive and -unbundle a directory; ask for one per run")
 		case bundleDir == "" && unbundleFile == "":
 			fmt.Fprintln(os.Stderr, "sysml: -bundle names the project directory to archive and -unbundle the archive to write out; neither may be empty")
-		case len(args) > 0 || modelChecks.requested() || convertFormat != "" || migrateFormat != "" || renderView != "" || renderDoc != "" || len(evalExprs) > 0:
+		case len(args) > 0 || anotherOperation("bundle", "unbundle"):
 			fmt.Fprintln(os.Stderr, "sysml: -bundle and -unbundle copy a project and load no model; run them on their own")
 		default:
 			if bundleDir != "" {
@@ -796,6 +827,10 @@ func runCLI() int {
 	}
 	if refuseUnverifiedImplied && convertFormat == "" {
 		fmt.Fprintln(os.Stderr, "sysml: -refuse-unverified-implied requires -convert")
+		return 2
+	}
+	if formatCheck && convertFormat == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -check requires -convert sysml or kerml")
 		return 2
 	}
 	if keepLineBreaks && convertFormat == "" {
@@ -888,8 +923,8 @@ func runCLI() int {
 		case convertFormat != "" || migrateFormat != "" || renderView != "" || renderAllDir != "" || renderDoc != "" || renderDocsDir != "" || queryText != "" || graphsSubject != "" || len(evalExprs) > 0 || fromFormat != "" || syncDiffWith != "" || syncApplyTo != "":
 			fmt.Fprintln(os.Stderr, "sysml: -compile builds an executable; it cannot be combined with -convert, -migrate, -render, -render-all, -render-document, -render-documents, -query, -graphs, -eval, -from, -sync-diff or -sync-apply")
 			return 2
-		case syncBase != "" || syncState != "" || syncConfirmDeletes || syncMintIDs || syncAnnotate != "":
-			fmt.Fprintln(os.Stderr, "sysml: -sync-base, -sync-state, -sync-confirm-deletes, -sync-mint-ids and -sync-annotate apply to -sync-diff or -sync-apply, not to -compile")
+		case syncBase != "" || syncState != "" || syncConfirmDeletes || syncConfirmViewExits || syncMintIDs || syncAnnotate != "":
+			fmt.Fprintln(os.Stderr, "sysml: -sync-base, -sync-state, -sync-confirm-deletes, -sync-confirm-view-exits, -sync-mint-ids and -sync-annotate apply to -sync-diff or -sync-apply, not to -compile")
 			return 2
 		case modelChecks.requested():
 			return refuse(modelChecks,
@@ -932,8 +967,8 @@ func runCLI() int {
 		}
 		return runSyncDiff(args)
 	}
-	if syncBase != "" || syncConfirmDeletes || syncMintIDs || syncAnnotate != "" {
-		fmt.Fprintln(os.Stderr, "sysml: -sync-base, -sync-confirm-deletes, -sync-mint-ids and -sync-annotate apply to -sync-diff or -sync-apply; name the repository to sync against")
+	if syncBase != "" || syncConfirmDeletes || syncConfirmViewExits || syncMintIDs || syncAnnotate != "" {
+		fmt.Fprintln(os.Stderr, "sysml: -sync-base, -sync-confirm-deletes, -sync-confirm-view-exits, -sync-mint-ids and -sync-annotate apply to -sync-diff or -sync-apply; name the repository to sync against")
 		return 2
 	}
 	if syncState != "" && convertFormat == "" && migrateFormat == "" {

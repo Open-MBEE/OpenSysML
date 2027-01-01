@@ -81,14 +81,21 @@ func (ctx *Context) holdResolved(held *map[*symbols.Symbol]string, adopted map[*
 	}
 }
 
-// readFirst reads key as read does, first giving a machine's attribute still pending
+// readFirst reads key as read does, first giving a machine's or a state's attribute still pending
 // under key its first value, so the read goes through the attribute's cell as any other.
 func (f *frame) readFirst(ctx *Context, key string) (Value, bool, error) {
 	val, ok, err := f.read(ctx, key)
-	if ok || err != nil || f.machine == nil {
+	if ok || err != nil {
 		return val, ok, err
 	}
-	if initialized, err := f.machine.initializePending(key); err != nil || !initialized {
+	first := f.first
+	if first == nil && f.machine != nil {
+		first = f.machine.initializePending
+	}
+	if first == nil {
+		return val, ok, err
+	}
+	if initialized, err := first(key); err != nil || !initialized {
 		return Value{}, false, err
 	}
 	return f.read(ctx, key)
@@ -130,6 +137,15 @@ func (ec *EvalContext) lookupHeld(qn *ast.QualifiedName, at *program.Expr) (val 
 		}
 		return Value{}, false, sym, nil
 	}
+	// No frame holds the feature: where names are read as resolved, no frame binding
+	// the name as another feature answers for it (KerML 1.0 §8.2.3.5).
+	if ec.asResolved {
+		for i := range ec.frames {
+			if ec.frames[i].holdsAnother(name, sym) {
+				return Value{}, false, sym, nil
+			}
+		}
+	}
 	return Value{}, false, nil, nil
 }
 
@@ -150,6 +166,16 @@ func (ec *EvalContext) lookupNamed(name string, unset *symbols.Symbol) (Value, b
 		}
 	}
 	return Value{}, false, nil
+}
+
+// holds reports whether a frame holds the feature sym.
+func (ec *EvalContext) holds(sym *symbols.Symbol) bool {
+	for i := range ec.frames {
+		if _, holds := ec.frames[i].heldName(sym); holds {
+			return true
+		}
+	}
+	return false
 }
 
 // writeHeld writes value to the innermost frame holding the feature sym, under the

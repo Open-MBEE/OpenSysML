@@ -59,19 +59,19 @@ func TestBreakStatementsKeepsAuthorBreaks(t *testing.T) {
 func TestBreakStatementsLeavesExpressionBodies(t *testing.T) {
 	cases := []struct{ src, want string }{
 		{"package Q { attribute p = (1..size(seq))->selectOne{in i; seq#(i) == value}; }\n",
-			"package Q {\n    attribute p = (1..size(seq))->selectOne{in i; seq#(i) == value};\n}\n"},
+			"package Q {\n    attribute p = (1..size(seq))->selectOne { in i; seq#(i) == value };\n}\n"},
 		{"package Q { constraint c { element.feature->forAll { in f : KerML::Feature; not f.isComposite } } }\n",
 			"package Q {\n    constraint c { element.feature->forAll { in f : KerML::Feature; not f.isComposite } }\n}\n"},
 		{"package Q { attribute v = {in x; x + 1}; }\n",
-			"package Q {\n    attribute v = {in x; x + 1};\n}\n"},
+			"package Q {\n    attribute v = { in x; x + 1 };\n}\n"},
 		{"package Q { attribute w = f(x->select{in y; y > 0}); }\n",
-			"package Q {\n    attribute w = f(x->select{in y; y > 0});\n}\n"},
+			"package Q {\n    attribute w = f(x->select { in y; y > 0 });\n}\n"},
 		{"package Q { return r = xs->ControlFunctions::collect {in x; x + 1}; }\n",
-			"package Q {\n    return r = xs->ControlFunctions::collect {in x; x + 1};\n}\n"},
+			"package Q {\n    return r = xs->ControlFunctions::collect { in x; x + 1 };\n}\n"},
 		{"package Q { attribute total = {in x; x} + 1; attribute s = xs->reduce {in a; in b; a + b} + 1; }\n",
-			"package Q {\n    attribute total = {in x; x} + 1;\n    attribute s = xs->reduce {in a; in b; a + b} + 1;\n}\n"},
+			"package Q {\n    attribute total = { in x; x } + 1;\n    attribute s = xs->reduce { in a; in b; a + b } + 1;\n}\n"},
 		{"calc def C { in x; {in y; y} + x }\n",
-			"calc def C {\n    in x;\n    {in y; y} + x\n}\n"},
+			"calc def C {\n    in x;\n    { in y; y } + x\n}\n"},
 		{"calc def N { in x; -x }\n", "calc def N {\n    in x;\n    -x\n}\n"},
 		{"calc def P { in x; +x }\n", "calc def P {\n    in x;\n    +x\n}\n"},
 	}
@@ -107,10 +107,10 @@ func TestBreakStatementsJoinsContinuations(t *testing.T) {
 	}
 }
 
-// Empty braces stay on the declaration's line, as written.
+// Empty braces stay on the declaration's line, closed up.
 func TestBreakStatementsKeepsEmptyBodies(t *testing.T) {
 	got := layout(t, "package P { part def E {} part def F { } }\n")
-	want := "package P {\n    part def E {}\n    part def F { }\n}\n"
+	want := "package P {\n    part def E {}\n    part def F {}\n}\n"
 	if got != want {
 		t.Fatalf("got:\n%q\nwant:\n%q", got, want)
 	}

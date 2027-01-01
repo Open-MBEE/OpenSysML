@@ -2048,8 +2048,13 @@ the exception: `message m from a to b;` owns each end through a
 `sysml:ParameterMembership` owning a `sysml:EventOccurrenceUsage`
 (SysML.xtext `MessageEventMember`, `MessageEvent`), the same
 `ReferenceSubsetting` naming the linked feature and the same chain feature for
-a qualified target; the metaclass of the ends is what reads the head back as
-`message` rather than `flow` when no `sysx:declaredKeyword` is written. The
+a qualified target. A message states `sysx:declaredKeyword "message"`: `message m of M;`
+and `abstract flow m of M;` are one abstract `sysml:FlowUsage` (SysML v2 § 8.2.2.16 `Message`,
+`{ isAbstract = true }`), so where the head relates no events the keyword alone reads it back as
+`message`, and a graph recording none reads back as `abstract flow`, the same element; the
+metaclass of the ends is what reads the head back as `message` rather than `flow` when no
+`sysx:declaredKeyword` is written, and the keyword on a flow owning a `sysml:FlowEnd` is refused, whichever
+property states that ownership (`sysml:ownedFeature` is derived, KerML § 8.3.3.1.10). The
 ends may be linked from the flow's own `sysml:ownedMembership`, or named only
 by the memberships' side (`sysml:membershipOwningNamespace`); when both shapes
 appear for one message, `sysx:memberIndex` on the memberships orders the ends,
@@ -2403,11 +2408,10 @@ either of the keyword's two places, `perform a` and `perform action a`. With a
 `sysml:declaredName` under `perform`, `exhibit`, `entry`/`do`/`exit` or `event`
 the name has no place at all: `event e;` names the `e` it refers to, and the
 declaration is spelled `event occurrence e;`, which the graph does not state.
-Under `assert` a name is read only where a typing, specialization, `references`
-clause or value follows it (`assert safe : Safe;`, which the parser reads as a
-declaration), so a named assertion that nothing but a body or a multiplicity
-follows — `assert c { … }`, `assert c[1]` — is refused rather than written as a
-reference to a different constraint. The parser never produces these shapes
+The same holds under `assert`: the name after it is the constraint the
+assertion refers to, whatever follows (`assert safe : Safe;` types the
+reference, SysML v2 7.20.3), and the declaration is spelled
+`assert constraint safe : Safe;`. The parser never produces these shapes
 (`perform;` declares a feature named `perform`), so only a graph from another
 tool, or one edited by hand, states them; the decoder's refusal names the
 keyword and the fact at odds.

@@ -42,3 +42,31 @@ func ResultParameterOwnerValid(sym *symbols.Symbol) bool {
 	}
 	return DeclaresFunction(scope.Node())
 }
+
+// ReturnParameters are the return parameters of a function or expression, which has one when valid.
+type ReturnParameters struct {
+	// Members are those it owns or inherits, its own first.
+	Members []*symbols.Symbol
+	// Redefined are those its generals pass on that it does not inherit.
+	Redefined []*symbols.Symbol
+}
+
+// ReturnParametersOf answers the members of sym's ReturnParameterMemberships, less those another
+// feature redefines (KerML 1.1 §8.3.3.1.10 featureMembership, removeRedefinedFeatures).
+func (m *Model) ReturnParametersOf(sym *symbols.Symbol) ReturnParameters {
+	if m == nil || sym == nil {
+		return ReturnParameters{}
+	}
+	// A result parameter redefines the result of each general (KerML 1.1 §8.3.3.3.4 checkFeatureResultRedefinition).
+	result := func(general []*symbols.Symbol) []*symbols.Symbol { return general[:min(len(general), 1)] }
+	held := m.featuresHeldBy(sym, isResultParameter, result)
+	return ReturnParameters{Members: held.members, Redefined: held.redefined}
+}
+
+func isResultParameter(sym *symbols.Symbol) bool {
+	if sym.Recorded() {
+		return sym.Facts.Modifiers.Has(symbols.ModResult)
+	}
+	usage, ok := sym.Decl.(*ast.Usage)
+	return ok && usage.IsResult
+}

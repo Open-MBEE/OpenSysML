@@ -2,6 +2,7 @@ package lower
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -226,6 +227,38 @@ func TestToStateGraphUnsupportedInheritedMemberIsAnError(t *testing.T) {
 	`, "Machine")
 	if !errors.Is(err, ErrUnsupportedStateContent) {
 		t.Fatalf("error = %v, want unsupported state content", err)
+	}
+}
+
+// The regions of a parallel state start together, so a succession ordering one is refused
+// rather than dropped; one out of the entry action or into `done` holds of any run.
+func TestToStateGraphSuccessionOrderingRegions(t *testing.T) {
+	for _, tt := range []struct {
+		body    string
+		refused bool
+	}{
+		{"state a; state b; first a then b;", true},
+		{"state a; state b; succession s first a then b;", true},
+		{"state a; then state b;", true},
+		{"state; then state b;", true},
+		{"state inner parallel { state a; state b; first a then b; }", true},
+		{"state b { state p parallel { state x; state y; succession first x then y; } }", true},
+		{"state a; state done; first a then done;", true},
+		{"state a; state done; succession s first a then done;", true},
+		{"state a; then state done;", true},
+		{"state done; state b; first done then b;", true},
+		{"state start; state b; first start then b;", true},
+		{"state a; state start; first a then start;", true},
+		{"state start; state done; first start then done;", true},
+		{"entry; then start; state start; state done;", false},
+		{"entry; then a; state a; state b;", false},
+		{"entry action init; succession first init then a; state a; state b;", false},
+		{"state a; state b; succession first a then done;", false},
+	} {
+		_, err := stateGraphErr(t, "package test { state def Machine parallel { "+tt.body+" } }", "Machine")
+		if errors.Is(err, ErrUnsupportedStateContent) != tt.refused || !tt.refused && err != nil {
+			t.Errorf("%s: error = %v, want refused %v", tt.body, err, tt.refused)
+		}
 	}
 }
 
@@ -530,6 +563,41 @@ func TestToStateGraphTypedParallelStateUsageSkipsInheritedViewsAndMetadata(t *te
 	for _, name := range []string{"idle", "busy"} {
 		if stateNamed(graph, name) == nil {
 			t.Fatalf("inherited region substate %s was not collected", name)
+		}
+	}
+}
+
+// A redefining attribute stands where the inherited one it replaces stood, so the
+// attributes after that one still follow it (KerML 1.1 §7.3.4.5 Redefinition).
+func TestToStateGraphRedefinedAttributeKeepsInheritedPosition(t *testing.T) {
+	graph := stateGraphOf(t, `
+		package test {
+			state def Base {
+				attribute a default = 1;
+				attribute b = a + 1;
+				attribute c default = 3;
+				attribute d = c + 1;
+			}
+			state def Machine :> Base {
+				attribute own = 0;
+				attribute :>> c = 7;
+				attribute :>> a = 5;
+				entry; then s;
+				state s;
+			}
+		}
+	`, "Machine")
+
+	var names []string
+	for _, attr := range graph.Attributes {
+		names = append(names, attr.Name)
+	}
+	if want := []string{"a", "b", "c", "d", "own"}; !slices.Equal(names, want) {
+		t.Fatalf("attribute order = %v, want %v", names, want)
+	}
+	for _, attr := range graph.Attributes {
+		if attr.Shadowed {
+			t.Errorf("attribute %s is held as shadowed, want the redefined one replaced", attr.Name)
 		}
 	}
 }

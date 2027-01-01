@@ -230,6 +230,52 @@ func (ctx *Context) Instantiate(sym *symbols.Symbol) (*Instance, error) {
 	return ctx.InstantiateRead(sym, nil)
 }
 
+// SubjectObject returns the object a check naming sym is about, standing on its own from then
+// on: the one a read of the usage reaches, whatever made it, else one instantiated here.
+func (ctx *Context) SubjectObject(sym *symbols.Symbol) (*Instance, error) {
+	sym = ctx.declaredSymbol(sym)
+	if !ctx.registersOccurrence(sym) {
+		return ctx.Instantiate(sym)
+	}
+	objs, denoted, err := ctx.suppliedObjects(sym)
+	if err != nil {
+		return nil, err
+	}
+	if !denoted {
+		return ctx.Instantiate(sym)
+	}
+	if len(objs) != 1 {
+		return ctx.instantiateBeside(sym)
+	}
+	inst := objs[0]
+	if !inst.explicit {
+		ctx.noteProbeUndo(func() { inst.explicit = false })
+		inst.explicit = true
+	}
+	return inst, nil
+}
+
+// suppliedObjects is the objects bindings or subsetting usages give a namespace usage, and
+// whether any do, found as a run of its own: an earlier run's steps are not charged to it.
+func (ctx *Context) suppliedObjects(sym *symbols.Symbol) ([]*Instance, bool, error) {
+	defer ctx.beginRun()()
+	if objs, bound, err := ctx.namespaceBoundObjects(sym); err != nil || bound {
+		return objs, bound, err
+	}
+	return ctx.namespacedSubsetObjects(sym)
+}
+
+// instantiateBeside makes an object standing for a usage that denotes none or several in a check;
+// it is never recorded as what the usage denotes, so its own behaviors read those objects too.
+func (ctx *Context) instantiateBeside(sym *symbols.Symbol) (*Instance, error) {
+	inst, err := ctx.instantiateAs(sym, 0)
+	if err != nil {
+		return nil, err
+	}
+	inst.explicit = true
+	return inst, nil
+}
+
 // InstantiateWhole is InstantiateRead kept whole or not at all: a failure restores
 // the context to where it stood, undoing what the older objects the creation
 // reached did and what the trace recorded.
@@ -504,20 +550,44 @@ func (ctx *Context) occurrenceOf(sym *symbols.Symbol) (*Instance, error) {
 	} else if subsetted {
 		return nil, fmt.Errorf("usage %s: %w: denotes %d occurrences, not one", SymbolText(sym), ErrMultiplicityViolation, len(objs))
 	}
+	return ctx.makeOccurrence(sym, nil, func(inst *Instance) {
+		ctx.occurrences[sym] = []int64{inst.ID}
+		if owner := sym.Owner(); owner == nil || owner.Kind == symbols.SymbolPackage {
+			ctx.beganWithRun(inst)
+		}
+	})
+}
+
+// bodyOccurrence is the object a part declared in a `{ … }` body denotes on holder, the object the
+// body is read on: one per holder, enclosed by it, so it reads holder's values (KerML 8.4.4.9.3).
+func (ctx *Context) bodyOccurrence(sym *symbols.Symbol, holder *Instance) (*Instance, error) {
+	key := bodyOccurrenceKey{holder: holder.ID, part: sym}
+	if inst, live := ctx.instances[ctx.bodyOccurrences[key]]; live && inst.Type == sym && inst.owner == holder {
+		return inst, nil
+	}
+	return ctx.makeOccurrence(sym, holder, func(inst *Instance) { ctx.bodyOccurrences[key] = inst.ID })
+}
+
+// bodyOccurrenceKey identifies the object a body's part denotes on one holder of the body's value.
+type bodyOccurrenceKey struct {
+	holder int64
+	part   *symbols.Symbol
+}
+
+// makeOccurrence makes the one object sym denotes, enclosed by owner when it has one, and
+// starts its behaviors; record notes it as made before they start.
+func (ctx *Context) makeOccurrence(sym *symbols.Symbol, owner *Instance, record func(*Instance)) (*Instance, error) {
 	// The occurrence is recorded before its behaviors start, so a behavior that
 	// reaches the usage it belongs to reads this object rather than a second one.
 	mark := len(ctx.created)
 	commit, rollback, drain := ctx.connectorJournal(sym)
-	inst, err := ctx.materializeMember(sym, 0, nil, "")
+	inst, err := ctx.materializeMember(sym, 0, owner, "")
 	if err != nil {
 		rollback()
 		ctx.abandonInstancesSince(mark)
 		return nil, err
 	}
-	ctx.occurrences[sym] = []int64{inst.ID}
-	if owner := sym.Owner(); owner == nil || owner.Kind == symbols.SymbolPackage {
-		ctx.beganWithRun(inst)
-	}
+	record(inst)
 	if err := ctx.startClassifierBehaviors(inst, mark); err != nil {
 		rollback()
 		return nil, err
@@ -1251,6 +1321,9 @@ func (inst *Instance) getFeatureValue(ctx *Context, name string, open *openPopul
 	if err == nil {
 		err = inst.refuseBoundOutside(ctx, fv, key)
 	}
+	if err == nil {
+		err = ctx.fixedValuesAgree(inst, fv, name)
+	}
 	if err != nil {
 		// A default read back by what replaces it is one cycle, told the same way by every feature in it.
 		var back *defaultReadBack
@@ -1966,7 +2039,7 @@ func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name s
 // subsets it, a link stated of it or its namespace class gives it its values.
 func (inst *Instance) materializeContributed(ctx *Context, fv *FeatureValue, name string) (*FeatureValue, error) {
 	// One a feature below populates holds that feature's values, which the collection's value then reads.
-	if !ctx.populatedBelow(inst, name) {
+	if inst.subsetsDerivingCollection(ctx, fv) && !ctx.populatedBelow(inst, name) {
 		if err := inst.readDerivingSubsetted(ctx, fv, name); err != nil {
 			return nil, err
 		}
@@ -1989,12 +2062,24 @@ func (inst *Instance) materializeContributed(ctx *Context, fv *FeatureValue, nam
 	return inst.holdContributions(ctx, fv, name)
 }
 
+// derivingCollection reports a collection of inst whose value is being derived.
+func (inst *Instance) derivingCollection(ctx *Context, name string) bool {
+	above := inst.FeatureValues[name]
+	return above != nil && !above.Feature.Scalar() && ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: name}]
+}
+
+// subsetsDerivingCollection reports whether fv subsets a collection whose value is being derived.
+func (inst *Instance) subsetsDerivingCollection(ctx *Context, fv *FeatureValue) bool {
+	return slices.ContainsFunc(ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol), func(sub string) bool {
+		return inst.derivingCollection(ctx, sub)
+	})
+}
+
 // readDerivingSubsetted reads each collection fv subsets whose value is being derived:
 // one whose value is reading fv is a cycle.
 func (inst *Instance) readDerivingSubsetted(ctx *Context, fv *FeatureValue, name string) error {
 	for _, sub := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
-		above := inst.FeatureValues[sub]
-		if above != nil && !above.Feature.Scalar() && ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: sub}] {
+		if inst.derivingCollection(ctx, sub) {
 			if _, err := inst.GetFeatureValue(ctx, sub); err != nil {
 				return ctx.belowErr(inst, "subsetted", sub, name, err)
 			}

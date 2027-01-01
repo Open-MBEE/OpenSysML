@@ -56,6 +56,9 @@ func runConvert(files []string) (status int, err error) {
 	if err := checkInclusionRecordPath(files, to); err != nil {
 		return 0, err
 	}
+	if formatCheck {
+		return checkFormat(files, to)
+	}
 	if stdlibModel {
 		return convertLibrary(to)
 	}
@@ -111,6 +114,11 @@ func runConvert(files []string) (status int, err error) {
 	opts, err := convertOptions(from, to)
 	if err != nil {
 		return 0, err
+	}
+	if from == convert.FormatSysML && to == convert.FormatSysML {
+		if err := applyEditorConfig(input, &opts); err != nil {
+			return 0, err
+		}
 	}
 	err = writeProduced(to, func(out io.Writer) error { return convert.ConvertTo(out, name, data, from, to, opts) })
 	if err != nil {
