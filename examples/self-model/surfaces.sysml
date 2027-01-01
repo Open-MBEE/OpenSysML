@@ -452,6 +452,14 @@ package OpenSysMLSurfaces {
         in item text : SourceText;
     }
 
+    // Reads a project's .editorconfig files into the formatter's layout, for
+    // the surfaces that have a file system: the command line and the server.
+    part def EditorConfig :> CodeUnit {
+        attribute :>> goPackage = "internal/workspace/editorconfig";
+        attribute fileName : String = ".editorconfig";
+        attribute keepLineBreaksKey : String = "sysml_keep_line_breaks";
+    }
+
     // A document name and a span, carried from a declaration to whatever is
     // derived from it; a synthetic artifact carries the unlocated origin.
     part def Provenance :> CodeUnit {

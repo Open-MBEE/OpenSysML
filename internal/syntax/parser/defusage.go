@@ -5623,6 +5623,7 @@ func (p *Parser) parseMultiplicity() *ast.Multiplicity {
 		return nil
 	}
 	start := p.peek().Span.Offset
+	p.markRole(p.peek(), RoleMultiplicityOpen)
 	p.advance() // '['
 	m := &ast.Multiplicity{}
 	m.Lower = p.parseMultiplicityBound()

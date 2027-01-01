@@ -16,7 +16,7 @@ package Vehicles {
     part def Empty {}
 }
 package Behaviour {
-    private attribute position : Natural[1] = (1..size(seq))->selectOne{in i; seq#(i) == value};
+    private attribute position : Natural[1] = (1..size(seq))->selectOne { in i; seq#(i) == value };
     constraint c { element.feature->forAll { in f : KerML::Feature; not f.isComposite } }
     assert constraint { x > 0 }
     part x : X; // trailing note
@@ -48,7 +48,7 @@ package Behaviour {
     }
     doc /* about Behaviour */
     part def Y;
-    attribute v = {in x; x + 1};
+    attribute v = { in x; x + 1 };
     item def I {
         attribute a = if cond ? 1 else 2;
     }

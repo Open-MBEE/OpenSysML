@@ -130,6 +130,7 @@ var (
 	rdfProfile                  rdfProfileSelection
 	refuseUnverifiedImplied     bool
 	keepLineBreaks              bool
+	formatCheck                 bool
 	conversionLibraryReferences []export.APIJSONLibraryReference
 	conversionInclusionRecord   []byte
 	// conversionInputs are the files a conversion reads, and libraryReferencesWritten whether its table was written with its output.
@@ -826,6 +827,10 @@ func runCLI() int {
 	}
 	if refuseUnverifiedImplied && convertFormat == "" {
 		fmt.Fprintln(os.Stderr, "sysml: -refuse-unverified-implied requires -convert")
+		return 2
+	}
+	if formatCheck && convertFormat == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -check requires -convert sysml or kerml")
 		return 2
 	}
 	if keepLineBreaks && convertFormat == "" {
