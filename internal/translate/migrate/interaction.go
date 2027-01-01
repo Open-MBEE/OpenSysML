@@ -152,6 +152,8 @@ type scenarioStep struct {
 	// args are the bindings a send or call writes, note what the bindings leave out.
 	args []string
 	note string
+	// bound are a call's arguments beside the parameters they bind, in the order of args.
+	bound []boundArgument
 	// call is the call step a reply answers; perform is the path of the performance
 	// a call's receiving event owns, whose result the reply carries.
 	call    *scenarioStep
@@ -175,6 +177,15 @@ type scenarioOperand struct {
 	guard string
 	gnote string
 	steps []*scenarioStep
+}
+
+// callRole is the role of the action a call's receiving event performs, among the declarations made of its message.
+const callRole = "call"
+
+// boundArgument is a message argument and the name of the parameter its value is bound to.
+type boundArgument struct {
+	arg       *sysmlv1.Element
+	parameter string
 }
 
 // The note fragments the writer repeats.
@@ -766,7 +777,7 @@ func (s *scenario) send(step *scenarioStep) (*scenarioStep, string) {
 	}
 	step.kind = stepSend
 	step.signal = sig
-	step.args, step.note = s.bindArguments(step.msg, s.m.signalAttributes(sig), "attribute", sig, nil)
+	step.args, _, step.note = s.bindArguments(step.msg, s.m.signalAttributes(sig), "attribute", sig, nil)
 	step.base, step.name = s.stepName(step.msg, "send"+upperFirst(s.m.nameFor(sig)))
 	return step, ""
 }
@@ -800,7 +811,7 @@ func (s *scenario) call(step *scenarioStep) (*scenarioStep, string) {
 			ins = append(ins, p)
 		}
 	}
-	step.args, step.note = s.bindArguments(step.msg, ins, "parameter", op, step.receiver)
+	step.args, step.bound, step.note = s.bindArguments(step.msg, ins, "parameter", op, step.receiver)
 	step.kind = stepCall
 	step.op = op
 	step.base, step.name = s.stepName(step.msg, "call"+upperFirst(s.m.nameFor(op)))
@@ -942,7 +953,7 @@ func (s *scenario) pairArguments(args, targets []*sysmlv1.Element) []*sysmlv1.El
 // that is not written, or that reads what the occurrence def cannot, leaves its target
 // unbound with a note, as does a target that must hold a value and that none binds.
 // line is the lifeline whose body the bindings are written in; nil for the def's body.
-func (s *scenario) bindArguments(msg *sysmlv1.Element, targets []*sysmlv1.Element, kind string, owner *sysmlv1.Element, line *lifelineRef) (args []string, note string) {
+func (s *scenario) bindArguments(msg *sysmlv1.Element, targets []*sysmlv1.Element, kind string, owner *sysmlv1.Element, line *lifelineRef) (args []string, from []boundArgument, note string) {
 	bound := map[*sysmlv1.Element]bool{}
 	msgArgs := msg.Owned("argument")
 	for i, t := range s.pairArguments(msgArgs, targets) {
@@ -974,6 +985,7 @@ func (s *scenario) bindArguments(msg *sysmlv1.Element, targets []*sysmlv1.Elemen
 				expr = s.m.callBodyExpr(expr, s.e)
 			}
 			args = append(args, s.m.parameterBinding(t, s.m.nameOf(t), expr))
+			from = append(from, boundArgument{arg, s.m.nameOf(t)})
 		} else {
 			args = append(args, writeName(s.m.nameOf(t))+" = "+expr)
 		}
@@ -984,7 +996,7 @@ func (s *scenario) bindArguments(msg *sysmlv1.Element, targets []*sysmlv1.Elemen
 			note = joinNotes(note, "no argument binds the "+kind+" "+s.m.nameOf(t)+" of "+owner.Name+", which must hold a value; it stays unbound")
 		}
 	}
-	return args, note
+	return args, from, note
 }
 
 // qualifyParameters spells an interaction parameter a perform's argument reads
@@ -1784,6 +1796,7 @@ func (s *scenario) payload(step *scenarioStep, received *sequenceEvent) (payload
 			decl += ";"
 		}
 		received.body = append(received.body, decl)
+		s.callIdentity(step, received, name)
 		step.perform = endRef(step.receiver, received) + "." + writeName(name)
 		note = "the call is the message; its receiving event performs " + s.m.nameOf(step.op) + " on " + step.receiver.name
 		if step.sort == "asynchCall" {
@@ -1798,6 +1811,20 @@ func (s *scenario) payload(step *scenarioStep, received *sequenceEvent) (payload
 		return "", "the message deletes " + step.receiver.name + ": v2 sequence notation has no deletion message, so it is an ordinary message to the object's event"
 	}
 	return "", ""
+}
+
+// callIdentity records the action a call's receiving event performs as made of the message,
+// and each parameter it binds as written for the argument bound to it.
+func (s *scenario) callIdentity(step *scenarioStep, received *sequenceEvent, name string) {
+	line := step.receiver.line
+	if line == nil {
+		return
+	}
+	call := writeName(received.name) + "::" + writeName(name)
+	s.m.declaresBeside(step.msg, line, call, callRole)
+	for _, b := range step.bound {
+		s.m.declaresAs(step.msg, line, call+"::"+writeName(b.parameter), b.arg, callRole)
+	}
 }
 
 // replyPayload carries the answered call's one result as the reply's payload.
