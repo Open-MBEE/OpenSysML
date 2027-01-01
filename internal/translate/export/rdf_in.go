@@ -420,11 +420,11 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 	}
 	stated := map[string]documentEnds{}
 	var shared map[rdf.Term]bool
-	sharedNames := func() map[rdf.Term]bool {
+	var owners map[rdf.Term]rdf.Term
+	index := func() {
 		if shared == nil {
-			shared = membersSharingName(graph, metaclasses)
+			shared, owners = membersSharingName(graph, metaclasses)
 		}
-		return shared
 	}
 	for subject, class := range metaclasses {
 		if rdf.LocalName(class) != mSuccession {
@@ -442,19 +442,20 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 			feature[i] = firstIRI(graph, subject, pair[0]).Value != ""
 			element[i] = graph.HasProperty(subject, rdf.SysML+pair[1])
 		}
-		// The document shows such an end by listing fewer than two related elements, or related features
-		// where it leaves those out; where it lists neither, by the end's feature sharing its name with a sibling.
+		// The document shows such an end by listing fewer than two related elements (or features) where the
+		// ends name two, one of them another body's member or one of two members of a name; where it lists neither, only the latter.
 		related, listed := listedCount(graph, subject, pRelatedElement)
 		if !listed {
 			related, listed = listedCount(graph, subject, pRelatedFeature)
 		}
-		for i := range feature {
-			ends.unrelated[i] = !element[i] && !element[1-i] && !feature[1-i]
-			if listed {
-				ends.unrelated[i] = ends.unrelated[i] && related < 2
-			} else {
-				ends.unrelated[i] = ends.unrelated[i] && sharedNames()[endReferences(graph, metaclasses, subject)[i]]
+		references := endReferences(graph, metaclasses, subject)
+		for i, referenced := range references {
+			if element[i] || element[1-i] || feature[1-i] || listed && related >= 2 || referenced == references[1-i] {
+				continue
 			}
+			index()
+			owner, owned := owners[referenced]
+			ends.unrelated[i] = shared[referenced] || listed && owned && owner != owners[subject]
 		}
 		ends.noRelatedFeature = !graph.HasProperty(subject, rdf.SysML+pRelatedFeature) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedFeature)
 		ends.noRelatedElement = !graph.HasProperty(subject, rdf.SysML+pRelatedElement) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedElement)
@@ -466,19 +467,21 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 }
 
 // membersSharingName holds the owned members that declare a name or short name a sibling declares too,
-// so a qualified name written for one reaches more than one element.
-func membersSharingName(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[rdf.Term]bool {
+// so a qualified name written for one reaches more than one element, and the owner of every owned member.
+func membersSharingName(graph *rdf.Graph, metaclasses map[rdf.Term]string) (shared map[rdf.Term]bool, owners map[rdf.Term]rdf.Term) {
 	type named struct {
 		owner rdf.Term
 		name  string
 	}
 	members := map[named][]rdf.Term{}
+	owners = map[rdf.Term]rdf.Term{}
 	for membership := range metaclasses {
 		member := firstIRI(graph, membership, pOwnedMemberElement, pOwnedRelatedElement)
 		owner := firstIRI(graph, membership, pMembershipOwningNamespace, pOwningRelatedElement)
 		if member.Value == "" || owner.Value == "" {
 			continue
 		}
+		owners[member] = owner
 		for _, property := range []string{pDeclaredName, pDeclaredShortName} {
 			if name, ok := graph.Lexical(member, rdf.SysML+property); ok && name != "" {
 				key := named{owner, name}
@@ -488,7 +491,7 @@ func membersSharingName(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[r
 			}
 		}
 	}
-	shared := map[rdf.Term]bool{}
+	shared = map[rdf.Term]bool{}
 	for _, siblings := range members {
 		if len(siblings) > 1 {
 			for _, member := range siblings {
@@ -496,7 +499,7 @@ func membersSharingName(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[r
 			}
 		}
 	}
-	return shared
+	return shared, owners
 }
 
 // endReferences holds the features the source end and the target end of a succession reference.

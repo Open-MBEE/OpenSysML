@@ -380,6 +380,9 @@ func (d *decoder) endWords(el *element, form string, declared bool) (string, err
 				if err := d.endBesideStart(el, end); err != nil {
 					return "", err
 				}
+				if err := d.endPastNamesake(el, end); err != nil {
+					return "", err
+				}
 			}
 		}
 	}
@@ -1165,6 +1168,18 @@ func (d *decoder) flowEndSegments(end rdf.Term, in *element) ([]rdf.Term, error)
 	}
 	if len(redefined) != 1 {
 		return refuse(fmt.Sprintf("its FlowFeature redefines %d features, and a flow end names exactly one", len(redefined)))
+	}
+	if name := redefined[0]; unresolvedName(name) && len(segments) > 0 {
+		// The name is written after the feature before it, whose own member of that name it would reach.
+		if before := d.byIRI[segments[len(segments)-1].Value]; before != nil {
+			for _, member := range before.children {
+				if declared, ok := d.nameOf(member, rdf.SysML+pDeclaredName); ok && declared == canonicalName(name.Value) {
+					return refuse(fmt.Sprintf(
+						"its FlowFeature redefines %q, a name the graph resolves to no element, and <%s> before it declares a member of that name, so the notation reads back as redefining that member",
+						name.Value, before.iri))
+				}
+			}
+		}
 	}
 	if toolkitShape {
 		feature := toolkitFeatures[0]

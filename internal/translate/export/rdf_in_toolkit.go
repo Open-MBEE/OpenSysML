@@ -975,12 +975,19 @@ func (n *normalizer) positionalSource(source, previous rdf.Term) bool {
 }
 
 // namedByReference reports a nameless usage that answers to the name of the feature it references or
-// redefines (`perform done;`): an end written to that name states it, and position does not.
+// redefines, directly or through other nameless ones (`perform done;`): an end written to that name states it.
 func (n *normalizer) namedByReference(member rdf.Term) bool {
-	for _, relationship := range []string{relationshipProperty[ast.RelReferences], relationshipProperty[ast.RelRedefines]} {
-		for _, named := range n.graph.Objects(member, rdf.SysML+relationship) {
-			if n.graph.HasProperty(named, rdf.SysML+pDeclaredName) || n.graph.HasProperty(named, rdf.SysML+pDeclaredShortName) {
-				return true
+	seen := map[rdf.Term]bool{member: true}
+	for pending := []rdf.Term{member}; len(pending) > 0; pending = pending[1:] {
+		for _, relationship := range []string{relationshipProperty[ast.RelReferences], relationshipProperty[ast.RelRedefines]} {
+			for _, named := range n.graph.Objects(pending[0], rdf.SysML+relationship) {
+				if n.graph.HasProperty(named, rdf.SysML+pDeclaredName) || n.graph.HasProperty(named, rdf.SysML+pDeclaredShortName) {
+					return true
+				}
+				if !seen[named] {
+					seen[named] = true
+					pending = append(pending, named)
+				}
 			}
 		}
 	}

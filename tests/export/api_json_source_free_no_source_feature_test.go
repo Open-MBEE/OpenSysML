@@ -37,6 +37,9 @@ func TestSuccessionReadsBackFromInterchangeWithoutDerivedEnds(t *testing.T) {
 		"source target sourceFeature relatedFeature relatedElement", "source target targetFeature relatedFeature relatedElement",
 	}
 	readsBackWithout(t, models, "Succession", drops)
+	// An end naming nothing declared states no element, so the other end's is the only one to leave out.
+	readsBackWithout(t, []string{`package T { action s { action a; first a then x; } }`}, "Succession", []string{"source", "source relatedElement"})
+	readsBackWithout(t, []string{`package T { action s { first x then c; action c; } }`}, "Succession", []string{"target", "target relatedElement"})
 }
 
 // A qualified end beside a `first` of its name still reads back where the document leaves derived
@@ -70,6 +73,71 @@ func TestTransitionReadsBackFromInterchangeWithoutDerivedNames(t *testing.T) {
 		`package T { action s { action b; decide d; if true then b; else done; } }`,
 	}
 	readsBackWithout(t, models, "", []string{"name", "name qualifiedName"})
+}
+
+// A document that leaves the derived name out of one link parameter alone states the others, and the
+// transition that owns it still reads back as a transition.
+func TestTransitionReadsBackFromInterchangeWithoutOneLinkParameterName(t *testing.T) {
+	t.Parallel()
+	models := []string{
+		`package T { action s { action a; action b; first a if true then b; } }`,
+		`package T { attribute def Sig; state t { entry; then a; state a; transition first a accept Sig then b; state b; } }`,
+		`package T { attribute def Sig; state t { entry; then a; state a; accept Sig if true do action e then b; state b; } }`,
+		`package T { attribute def Sig; state def S { entry; then a; state a; state b; transition first a accept Sig then b; transition first b accept Sig then a; } }`,
+	}
+	for _, model := range models {
+		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
+			options := convert.Options{Interchange: true, ID: id}
+			document, err := convert.ConvertWith("m.sysml", []byte(model), convert.FormatSysML, convert.FormatAPIJSON, options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var whole []map[string]any
+			if err := json.Unmarshal(document, &whole); err != nil {
+				t.Fatal(err)
+			}
+			parameters := 0
+			for at, parameter := range whole {
+				if parameter["@type"] != "ReferenceUsage" || parameter["name"] != "transitionLinkSource" {
+					continue
+				}
+				parameters++
+				for _, drop := range []string{"name", "name qualifiedName"} {
+					var elements []map[string]any
+					if err := json.Unmarshal(document, &elements); err != nil {
+						t.Fatal(err)
+					}
+					for _, property := range strings.Fields(drop) {
+						delete(elements[at], property)
+					}
+					without, err := json.Marshal(elements)
+					if err != nil {
+						t.Fatal(err)
+					}
+					notation, _, err := convert.ModelNotation("m.json", without, convert.FormatAPIJSON, nil)
+					if err != nil {
+						t.Errorf("%s (%v): refused without %s of element %d: %v", model, id, drop, at, err)
+						continue
+					}
+					again, err := convert.ConvertWith("m.sysml", notation, convert.FormatSysML, convert.FormatAPIJSON, options)
+					if err != nil {
+						t.Errorf("%s (%v) without %s of element %d: read back as %s, which does not convert: %v", model, id, drop, at, notation, err)
+						continue
+					}
+					var back []map[string]any
+					if err := json.Unmarshal(again, &back); err != nil {
+						t.Fatal(err)
+					}
+					if !reflect.DeepEqual(whole, back) {
+						t.Errorf("%s (%v) without %s of element %d: read back as another graph:\n%s", model, id, drop, at, notation)
+					}
+				}
+			}
+			if parameters == 0 {
+				t.Fatalf("%s (%v): no link parameter", model, id)
+			}
+		}
+	}
 }
 
 // readsBackWithout removes each set of properties from every element of a metaclass with the prefix, in
@@ -140,10 +208,15 @@ func TestEndNamingTwoElementsIsNotRelatedFromInterchangeWithoutDerivedEnds(t *te
 	models := []string{
 		`package T { action b; part b; action s { perform c; first T::b then c; then done; action a; } }`,
 		`package T { action <b>; part b; action s { merge a; then done; first c then T::b; } }`,
+		`package T { action b; part b; action s { merge a; then done; first c then T::b; } }`,
+		`package T { action b; part b; action s { action c; action a; first T::b then c; then a; } }`,
 	}
 	drops := []string{
 		"sourceFeature", "targetFeature", "relatedFeature sourceFeature", "relatedFeature targetFeature",
 		"relatedFeature relatedElement", "relatedFeature relatedElement sourceFeature", "relatedFeature relatedElement targetFeature",
+		"relatedFeature", "relatedElement sourceFeature", "relatedElement targetFeature", "sourceFeature targetFeature",
+		"source relatedFeature", "target relatedFeature", "source target relatedFeature", "source target relatedFeature relatedElement",
+		"sourceFeature source target", "targetFeature source target relatedFeature", "sourceFeature targetFeature source target relatedElement",
 	}
 	for _, model := range models {
 		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {

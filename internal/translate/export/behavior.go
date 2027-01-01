@@ -947,7 +947,7 @@ func (d *decoder) leavesUnnamedMemberBefore(el *element) bool {
 }
 
 // branchLinkParameter reports a transition written as a decision's branch: its link parameter takes no name,
-// and where the document leaves derived names out, it leaves the decision before it as a branch can.
+// and where the document leaves that derived name out, it leaves the decision before it as a branch can.
 func (d *decoder) branchLinkParameter(el *element) bool {
 	parameters := d.parameterChildren(el)
 	if len(parameters) == 0 {
@@ -956,7 +956,13 @@ func (d *decoder) branchLinkParameter(el *element) bool {
 	if name, named := d.nameOf(parameters[0], rdf.SysML+pName); named && name != "" {
 		return false
 	}
-	if !d.namesOmitted {
+	// A branch derives no name for any feature of its own, so a sibling that states one shows the name was left out.
+	derived := slices.ContainsFunc(el.children, func(child *element) bool {
+		name, named := d.nameOf(child, rdf.SysML+pName)
+		_, declared := d.nameOf(child, rdf.SysML+pDeclaredName)
+		return named && name != "" && !declared
+	})
+	if !d.namesOmitted && !derived {
 		return true
 	}
 	before := d.precedingSource(el)
@@ -1844,11 +1850,22 @@ func (d *decoder) successionEndText(el *element, index int) (string, error) {
 	return d.referenceName(term, el)
 }
 
-// endPastNamesake refuses a succession end naming a member of its own body that another member written
-// ahead shares its name with: the name reaches the earlier one, and both answer to one qualified name.
+// endPastNamesake refuses a succession end naming a member that shares its name with another of its body:
+// one written ahead of it in the succession's own body, which the name reaches instead, or any in another body.
 func (d *decoder) endPastNamesake(el *element, end rdf.Term) error {
 	target, known := d.byIRI[end.Value]
-	if !known || target.owner == nil || target.owner != el.owner || target.positional {
+	if !known || target.owner == nil || target.positional {
+		return nil
+	}
+	if target.owner != el.owner {
+		for _, member := range target.owner.children {
+			if member != target && d.sharesDeclaredName(member, target) {
+				return &UnsupportedError{
+					What: fmt.Sprintf("the succession <%s>", el.iri),
+					Note: fmt.Sprintf("its end names <%s>, a member of another body, by a name <%s> of that body declares too, so the name reaches more than one element", end.Value, member.iri),
+				}
+			}
+		}
 		return nil
 	}
 	for _, member := range target.owner.children {
@@ -1863,6 +1880,22 @@ func (d *decoder) endPastNamesake(el *element, end rdf.Term) error {
 		}
 	}
 	return nil
+}
+
+// sharesDeclaredName reports two elements one of which declares a name or short name the other declares too.
+func (d *decoder) sharesDeclaredName(a, b *element) bool {
+	var declared []string
+	for _, property := range []string{pDeclaredName, pDeclaredShortName} {
+		if name, ok := d.nameOf(a, rdf.SysML+property); ok && name != "" {
+			declared = append(declared, name)
+		}
+	}
+	for _, property := range []string{pDeclaredName, pDeclaredShortName} {
+		if name, ok := d.nameOf(b, rdf.SysML+property); ok && slices.Contains(declared, name) {
+			return true
+		}
+	}
+	return false
 }
 
 // endBesideStart refuses a succession end naming an element of another body by the name a `first` of its
