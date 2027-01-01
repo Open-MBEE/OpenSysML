@@ -97,6 +97,70 @@ func TestConnectorEndChainOwnerDisagreement(t *testing.T) {
 	}
 }
 
+// A direct end can still have an index when the other end is a chain.
+// Rebuild the connector head from its ends, keeping their own spellings.
+func TestConnectorEndChainOwnerDirectIndex(t *testing.T) {
+	t.Parallel()
+	model := strings.Replace(endChainModel, "part standby : Device;", "in port localInput : Signal[3];", 1)
+	model = strings.Replace(model, "standby.input", "localInput#(2)", 1)
+	doc, err := convert.ConvertWith("station.sysml", []byte(model), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{ID: export.IDUUID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var elements []map[string]any
+	if err := json.Unmarshal(doc, &elements); err != nil {
+		t.Fatal(err)
+	}
+	var connector, end map[string]any
+	for _, element := range elements {
+		if element["declaredName"] == "handoff" {
+			connector = element
+		}
+		if element["sysx:sourceText"] == "localInput#(2)" && element["sysx:endElement"] != nil {
+			end = element
+		}
+	}
+	if connector == nil || end == nil {
+		t.Fatal("missing connector or direct indexed end")
+	}
+	delete(connector, "sysx:sourceText")
+	delete(connector, "sysx:sourceTail")
+	read := func() ([]byte, error) {
+		graph, err := json.Marshal(elements)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return convert.Convert("station.json", graph, convert.FormatAPIJSON, convert.FormatSysML)
+	}
+	if back, err := read(); err != nil || string(back) != model {
+		t.Fatalf("indexed direct end changed: %v\n%s", err, back)
+	}
+	delete(end, "sysx:endElement")
+	back, err := read()
+	var unsupported *export.UnsupportedError
+	if !errors.As(err, &unsupported) || !strings.Contains(err.Error(), "sysx:endElement") {
+		t.Fatalf("wanted an UnsupportedError naming sysx:endElement, got %v\n%s", err, back)
+	}
+	delete(end, "sysx:sourceText")
+	whole := strings.Replace(model, "localInput#(2)", "localInput", 1)
+	if back, err := read(); err != nil || string(back) != whole {
+		t.Fatalf("whole-feature end changed: %v\n%s", err, back)
+	}
+}
+
+func TestConnectorEndChainOwnerQuotedHash(t *testing.T) {
+	t.Parallel()
+	model := strings.Replace(endChainModel, "part standby : Device;", "in port 'local#(2)' : Signal;", 1)
+	model = strings.Replace(model, "standby.input", "'local#(2)'", 1)
+	doc, err := convert.ConvertWith("station.sysml", []byte(model), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{ID: export.IDUUID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if back, err := convert.Convert("station.json", doc, convert.FormatAPIJSON, convert.FormatSysML); err != nil || string(back) != model {
+		t.Fatalf("quoted end changed: %v\n%s", err, back)
+	}
+}
+
 func TestConnectorEndChainOwnerIndices(t *testing.T) {
 	t.Parallel()
 	model := strings.ReplaceAll(endChainModel, " : Signal;", " : Signal[3];")

@@ -1571,17 +1571,6 @@ func (d *decoder) endChainOwner(triple rdf.Triple) (bool, error) {
 			}
 		}
 	}
-	if !d.graph.HasProperty(end, rdf.OpenSysML+xEndElement) {
-		if text, ok := d.graph.Lexical(end, rdf.OpenSysML+xSourceText); ok && strings.Contains(text, "#") {
-			expr := parser.New(source.New("<end>", []byte(text))).ParseExpression()
-			if index, indexed := expr.(*ast.IndexExpr); indexed && !index.Bracket {
-				return false, &UnsupportedError{
-					What: fmt.Sprintf("the connector end <%s>", end.Value),
-					Note: "its spelling selects an index but the graph states no sysx:endElement to write it from",
-				}
-			}
-		}
-	}
 	return true, nil
 }
 
