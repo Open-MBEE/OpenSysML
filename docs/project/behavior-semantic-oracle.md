@@ -751,8 +751,9 @@ stating `last: 1`; the independent case a single result with `orderDependent` `{
 ### Subactions no succession orders: each is performed during the owner, in which order is open
 
 Fixtures: `action_unordered_subactions_write_conflict` (golden, explored),
-`action_explore_nested_flow_write_order`, `action_explore_recursive_flow_write_order` and
-`analysis_explore_step_order_beside_step` (explored: the order is open inside a step that is the
+`action_explore_nested_flow_write_order`, `action_explore_recursive_flow_write_order`,
+`analysis_explore_step_order_beside_step`, `analysis_explore_performed_flow` and
+`analysis_explore_performed_flow_beside` (explored: the order is open inside a step that is the
 only one of its own flow able to act, and inside an invocation another step stands beside), with
 `action_unordered_subactions`, `action_unordered_beside_first`, `action_unordered_nested_subactions`,
 `action_unordered_statements`, `action_unordered_send_accept`, `action_unordered_reference_not_performed`,

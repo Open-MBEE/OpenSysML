@@ -1,0 +1,19 @@
+stmt assign r
+    enter analysis test::An
+      stmt action body
+enter action node: analysis test::An
+        eval literal 0 -> 0
+        stmt assign n
+          eval literal 1 -> 1
+        stmt assign n
+          eval literal 2 -> 2
+choice step 1: writes n := 1 by token 1, n := 2 by token 2 (unordered; n := 2 by token 2 stood; order-dependent: n)
+choice step 1: tokens 1@x, 2@y (unordered; took 1@x first; order-dependent: n)
+step 1: no active tokens
+choice step 1: tokens 1@race, 2@other (unordered; took 1@race first; order-dependent: n)
+leave action node: analysis test::An
+      stmt return
+        eval chain n -> (2)
+    exit analysis test::An -> (2)
+  eval invoke An -> (2)
+step 1: no active tokens

@@ -499,11 +499,11 @@ func (e *ActionExecutor) subflowMoved(perf *actionFrame, before map[int64]NodeRe
 	return moved, performed, nil
 }
 
-// yieldedIn reports a token of perf's flow whose work yielded after the executor's
-// pauses-th pause, a move of its node made.
+// yieldedIn reports a token of perf's flow whose work yielded, or paused after a move of
+// a flow it performs, after the executor's pauses-th pause: a move of its node made.
 func (e *ActionExecutor) yieldedIn(perf *actionFrame, pauses int64) bool {
 	for _, idx := range e.tokensIn(perf) {
-		if run := e.tokens[idx].body; run != nil && run.pausedAt > pauses && run.paused.yielded {
+		if run := e.tokens[idx].body; run != nil && run.pausedAt > pauses && (run.paused.yielded || run.paused.tokenStep) {
 			return true
 		}
 	}

@@ -1159,13 +1159,15 @@ func (r *replayRun) beginStep(tokens stepTokens) *replayMove {
 
 // hoistOrder moves the step's token order, which a witness may spell after the
 // choices the token's move made, ahead of them: it is resolved first when replaying.
+// Those choices are of this step, or the token orders of a flow the move performed.
 func (r *replayRun) hoistOrder(tokens stepTokens) {
 	for j := r.next; j < len(r.choices); j++ {
 		c := r.choices[j]
-		if c.Step != tokens.step {
+		own := c.Kind != ChoiceTokenOrder || tokens.hasAll(c.Among)
+		if own && c.Step != tokens.step {
 			return
 		}
-		if c.Kind == ChoiceTokenOrder && tokens.hasAll(c.Among) {
+		if own && c.Kind == ChoiceTokenOrder {
 			copy(r.choices[r.next+1:j+1], r.choices[r.next:j])
 			r.choices[r.next] = c
 			return
