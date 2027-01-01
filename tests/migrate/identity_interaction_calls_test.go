@@ -9,8 +9,7 @@ import (
 )
 
 // The action a call message's receiving event performs takes an id made of the message's
-// xmi:id, and each parameter it binds the xmi:id of the argument bound to it; a renamed
-// operation keeps them.
+// xmi:id, and each parameter it binds the xmi:id of the argument bound to it.
 func TestInteractionCallTakesAnIdMadeOfItsMessagesXMIID(t *testing.T) {
 	for name, c := range map[string]struct {
 		fixture string
@@ -110,7 +109,7 @@ func TestInteractionCallOfAMessageWithoutANameTakesNoId(t *testing.T) {
 }
 
 // A call's made id gives way, with a note, to an xmi:id of the document that is that id or an
-// id derived of it, and a parameter's to an id derived of its argument's; the document's stay.
+// id derived of it, its parameters' with it; a parameter's to an id derived of its argument's.
 func TestInteractionCallIdGivesWay(t *testing.T) {
 	const rig = `<ownedAttribute xmi:type="uml:Property" xmi:id="_rCtrl" name="ctrl" type="_ctrl" aggregation="composite"/>`
 	noted := func(t *testing.T, r *migrate.Result, note string) {
@@ -123,6 +122,14 @@ func TestInteractionCallIdGivesWay(t *testing.T) {
 		t.Errorf("entries = %+v, want the note %q", entriesFor(r, "_mSpin"), note)
 	}
 	const call, rpm = "Model::Rig::Spinup::m::spinReceived::spinCall", "Model::Rig::Spinup::m::spinReceived::spinCall::rpm"
+	withoutParameters := func(t *testing.T, r *migrate.Result) {
+		t.Helper()
+		for _, p := range []string{"rpm", "times"} {
+			noted(t, r, "no identity is written for "+call+"::"+p+": none is written for the declaration it is a member of")
+		}
+		wantNoMadeIdentity(t, r.Notation, "_mSpinRpm")
+		wantNoMadeIdentity(t, r.Notation, "_mSpinTimes")
+	}
 	for _, held := range []string{"_mSpin-call", "_mSpin-call_om", "_mSpin-call_p0", "_mSpinRpm_om", "_mSpinRpm_p0"} {
 		t.Run(held, func(t *testing.T) {
 			r := migrateProject(t, fixtureWith(t, "rig_interactions", rig, rig+`
@@ -137,13 +144,59 @@ func TestInteractionCallIdGivesWay(t *testing.T) {
 			switch {
 			case held == "_mSpin-call":
 				noted(t, r, "no identity is written for "+call+": _mSpin-call is the xmi:id of another element")
+				withoutParameters(t, r)
 			case strings.HasPrefix(held, "_mSpin-call"):
 				wantNoMadeIdentity(t, r.Notation, "_mSpin-call")
 				noted(t, r, "no identity is written for "+call+": the xmi:id "+held+" of another element is an id derived of _mSpin-call")
+				withoutParameters(t, r)
 			default:
 				wantIdentity(t, table, idx, call, "_mSpin-call", "p")
 				wantNoMadeIdentity(t, r.Notation, "_mSpinRpm")
 				noted(t, r, "no identity is written for "+rpm+": the xmi:id "+held+" of another element is an id derived of _mSpinRpm")
+			}
+		})
+	}
+}
+
+// A parameter whose argument's xmi:id is no id an identity may hold takes none, with a note.
+func TestInteractionCallParameterOfAnArgumentIdOutsideTheShapeTakesNoId(t *testing.T) {
+	r := migrateProject(t, fixtureWith(t, "rig_interactions", `xmi:id="_mSpinRpm"`, `xmi:id="_mSpin.Rpm"`), "p")
+	wantClean(t, "rig_interactions.sysml", r)
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Rig::Spinup::m::spinReceived::spinCall", "_mSpin-call", "p")
+	wantIdentity(t, table, idx, "Model::Rig::Spinup::m::spinReceived::spinCall::times", "_mSpinTimes", "p")
+	wantNoMadeIdentity(t, r.Notation, "_mSpin.Rpm")
+	const note = "no identity is written for Model::Rig::Spinup::m::spinReceived::spinCall::rpm: an element id holds only letters, digits, _ and -"
+	if entries := entriesFor(r, "_mSpin"); len(entries) != 1 || !strings.Contains(entries[0].Note, note) {
+		t.Errorf("entries = %+v, want the note %q", entries, note)
+	}
+}
+
+// A parameter's id gives way, with a note, to an element of another document of the archive
+// that writes its argument's xmi:id, whichever document is read first; that element keeps it.
+func TestInteractionCallParameterIdGivesWayToAnotherDocumentsElement(t *testing.T) {
+	rig := fixtureWith(t, "rig_interactions")
+	second := secondModel(`
+    <packagedElement xmi:type="uml:Class" xmi:id="_mSpinRpm" name="Clash"/>`)
+	for name, documents := range map[string][][]byte{
+		"the interaction's document first": {rig, second},
+		"the other document first":         {second, rig},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, err := migrate.MigrateOptions("rig.zip", xmiArchive(t, documents...), migrate.Options{ProjectID: "p"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantClean(t, "rig.sysml", r)
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, "Second::Clash", "_mSpinRpm", "p")
+			wantIdentity(t, table, idx, "Model::Rig::Spinup::m::spinReceived::spinCall", "_mSpin-call", "p")
+			if n := bytes.Count(r.Notation, []byte(`id = "_mSpinRpm"`)); n != 1 {
+				t.Errorf("_mSpinRpm is written %d times", n)
+			}
+			const note = "no identity is written for Model::Rig::Spinup::m::spinReceived::spinCall::rpm: _mSpinRpm is the xmi:id of another element as well"
+			if entries := entriesFor(r, "_mSpin"); len(entries) != 1 || !strings.Contains(entries[0].Note, note) {
+				t.Errorf("entries = %+v, want the note %q", entries, note)
 			}
 		})
 	}
