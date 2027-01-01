@@ -53,6 +53,9 @@ type Encoding struct {
 	flagged   map[string]bool
 	domains   map[string]*solve.Term
 	exprs     map[*lower.ExprEntry]*solve.Expression
+	// chained is, by expression, the first read it makes through another feature
+	// (`peer.n`), which a satisfaction of the performing object may not take for its own.
+	chained map[*solve.Expression]*solve.Var
 	// derived is, by variable name, each feature valued by an expression over
 	// other features: never framed, defined per state and substituted at every read.
 	derived map[string]derivedFeature
@@ -147,6 +150,7 @@ func EncodeAsserting(ctx *runtime.Context, action *symbols.Symbol, graph *lower.
 		flagged:    make(map[string]bool),
 		domains:    make(map[string]*solve.Term),
 		exprs:      make(map[*lower.ExprEntry]*solve.Expression),
+		chained:    make(map[*solve.Expression]*solve.Var),
 		derived:    make(map[string]derivedFeature),
 		pins:       make(map[Node][]pin),
 		pending:    make(map[string]*solve.Var),
@@ -764,11 +768,38 @@ func (e *Encoding) variable(name string, scope *symbols.Scope, within, label str
 	if held, ok := e.features[v.Name]; ok {
 		return held, nil
 	}
-	e.features[v.Name] = v
-	if v.Symbol != nil {
-		e.canonical[v.Symbol] = v
+	if key := e.canonicalKey(v); key != nil {
+		if held, ok := e.canonical[key]; ok {
+			e.aliases[v.Name] = held
+			return held, nil
+		}
+		e.canonical[key] = v
 	}
+	e.features[v.Name] = v
 	return v, nil
+}
+
+// canonicalKey is the feature v shares a variable by; nil for a feature of an
+// object the performing object holds, which is that object's own value.
+func (e *Encoding) canonicalKey(v *solve.Var) *symbols.Symbol {
+	if v.Symbol == nil || e.heldObjects(v) {
+		return nil
+	}
+	return e.held.PerformerFeature(v.Symbol)
+}
+
+// heldObjects reports whether v reads through a feature of the performing object.
+func (e *Encoding) heldObjects(v *solve.Var) bool {
+	return len(v.Steps) > 1 && e.held.PerformerMember(v.Steps[0].Name) == v.Steps[0]
+}
+
+// written is the variable the states carry for the feature name resolves to in scope.
+func (e *Encoding) written(name string, scope *symbols.Scope) *solve.Var {
+	translated := e.translatedName(name, scope)
+	if v, ok := e.features[translated]; ok {
+		return v
+	}
+	return e.aliases[translated]
 }
 
 // resolve is the variable standing for the feature v reads: the one its symbol
@@ -777,8 +808,8 @@ func (e *Encoding) resolve(v *solve.Var) *solve.Var {
 	if held, ok := e.features[v.Name]; ok {
 		return held
 	}
-	if v.Symbol != nil {
-		if held, ok := e.canonical[v.Symbol]; ok {
+	if key := e.canonicalKey(v); key != nil {
+		if held, ok := e.canonical[key]; ok {
 			e.aliases[v.Name] = held
 			return held
 		}
@@ -818,6 +849,9 @@ func (e *Encoding) boolean(node *lower.ExprEntry, scope *symbols.Scope, within, 
 // to the variable the feature's own name declares.
 func (e *Encoding) register(expr *solve.Expression) {
 	visit := func(v *solve.Var) *solve.Term {
+		if _, seen := e.chained[expr]; len(v.Steps) > 1 && !seen {
+			e.chained[expr] = v
+		}
 		held := e.resolve(v)
 		if _, ok := e.features[held.Name]; !ok {
 			e.features[held.Name] = held
@@ -1920,7 +1954,7 @@ func (e *Encoding) statements(x *nodeEffect, body []lower.Statement, path *solve
 	for _, stmt := range body {
 		switch s := stmt.(type) {
 		case lower.Assign:
-			target := e.features[e.translatedName(s.Target, s.Scope)]
+			target := e.written(s.Target, s.Scope)
 			value, defined := x.env.evaluate(e.exprs[node.entry(s.ValueID)])
 			x.fail(path, defined)
 			e.write(x, path, target, value, where)

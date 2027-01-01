@@ -80,6 +80,9 @@ func (t *translator) resolvePath(node *lower.ExprEntry, scope *symbols.Scope, se
 			if len(segments) == 1 {
 				return nil, t.refuse(node, msgReferencePrefix+joinPath(segments)+"`", "it names the object the requirement is about rather than a value of it")
 			}
+			if t.performer != nil {
+				return t.performerPath(node, segments)
+			}
 			return t.resolvePath(node, scope, segments[1:])
 		}
 		chain = append(chain, by[:len(by)-1]...)
@@ -87,6 +90,34 @@ func (t *translator) resolvePath(node *lower.ExprEntry, scope *symbols.Scope, se
 	}
 	chain = append(chain, sym)
 	for _, segment := range segments[1:] {
+		next, ok := t.model.LookupMember(sym, segment)
+		if !ok {
+			next, ok = t.model.VariantOf(sym, segment)
+		}
+		if !ok {
+			return nil, t.refuse(node, msgReferencePrefix+joinPath(segments)+"`",
+				"`"+segment+"` names no member of `"+sym.Name+"`")
+		}
+		sym = next
+		chain = append(chain, sym)
+	}
+	return chain, nil
+}
+
+// performerPath resolves a path after a subject that is the performing object: first a
+// feature that object holds, then members or variants of what the previous name found.
+func (t *translator) performerPath(node *lower.ExprEntry, segments []string) ([]*symbols.Symbol, error) {
+	sym := t.performer(segments[1])
+	if sym == nil {
+		return nil, t.refuse(node, msgReferencePrefix+joinPath(segments)+"`",
+			"`"+segments[1]+"` names no feature of the performing object")
+	}
+	if other := t.subsetting(segments[1]); other != "" {
+		return nil, t.refuse(node, msgReferencePrefix+joinPath(segments)+"`",
+			"`"+segments[1]+"` and `"+other+"` of the performing object are related by subsetting, which the encoding does not carry")
+	}
+	chain := []*symbols.Symbol{sym}
+	for _, segment := range segments[2:] {
 		next, ok := t.model.LookupMember(sym, segment)
 		if !ok {
 			next, ok = t.model.VariantOf(sym, segment)
