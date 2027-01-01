@@ -101,8 +101,8 @@ EventOccurrenceUsage::ownedElement	2	symbol-02
 EventOccurrenceUsage::ownedRelationship	8	symbol-03
 EventOccurrenceUsage::qualifiedName	6	export-56
 ExhibitStateUsage::declaredName	2	symbol-01
-Expression::directedFeature	15	symbol-53
-Expression::input	15	symbol-53
+Expression::directedFeature	29	symbol-53
+Expression::input	29	symbol-53
 Feature::chainingFeature	1	symbol-59
 Feature::feature	4	export-57
 Feature::featureMembership	4	export-57
@@ -126,7 +126,7 @@ FeatureMembership::ownedMemberName	13	export-56
 FeatureMembership::visibility	2	export-05
 FeatureReferenceExpression::feature	13	symbol-51
 FeatureReferenceExpression::featureMembership	13	symbol-51
-FeatureReferenceExpression::member	44	symbol-51
+FeatureReferenceExpression::member	58	symbol-51
 FeatureReferenceExpression::membership	13	symbol-51
 FeatureReferenceExpression::ownedElement	13	symbol-02
 FeatureReferenceExpression::ownedFeature	13	symbol-53
@@ -159,7 +159,7 @@ InterfaceDefinition::relatedElement	10	export-64
 InvocationExpression::argument	7	symbol-72
 InvocationExpression::function	42	export-57
 InvocationExpression::input	110	symbol-53
-InvocationExpression::operand	15	symbol-52
+InvocationExpression::operand	30	symbol-52
 InvocationExpression::parameter	111	symbol-54
 ItemUsage::ownedRelationship	6	symbol-03
 ItemUsage::type	2	export-01
@@ -183,7 +183,7 @@ Namespace::documentation	2	export-57
 Namespace::ownedElement	2	symbol-02
 NamespaceExpose::owningNamespace	24	symbol-69
 NamespaceImport::ownedRelatedElement	1	export-06
-NamespaceImport::owningNamespace	355	symbol-69
+NamespaceImport::owningNamespace	359	symbol-69
 NamespaceImport::visibility	2	export-05
 OccurrenceDefinition::feature	2	symbol-51
 OccurrenceDefinition::featureMembership	2	symbol-51
@@ -294,7 +294,7 @@ ReferenceUsage::declaredName	6	symbol-01
 ReferenceUsage::definition	2	symbol-54
 ReferenceUsage::directedFeature	1	export-70
 ReferenceUsage::directedUsage	1	export-70
-ReferenceUsage::direction	18	export-57
+ReferenceUsage::direction	32	export-57
 ReferenceUsage::feature	132	symbol-51
 ReferenceUsage::featureMembership	132	symbol-51
 ReferenceUsage::featuringType	4	export-57

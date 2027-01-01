@@ -2,19 +2,19 @@
 # served properties the two disagree on. Re-record with
 #   go test ./internal/translate/export -run TestSymbolStructureMatchesGraphStructure -update-structure-differential
 # after adjudicating every movement; the downloaded roots need their corpora present.
-root examples: models 85, skipped 0, matched 68752, unmatched 22
-  ActionDefinition::action: equal 177, different 2, symbol-missing 0, symbol-extra 0
+root examples: models 86, skipped 0, matched 71220, unmatched 22
+  ActionDefinition::action: equal 186, different 2, symbol-missing 0, symbol-extra 0
   ActionUsage::actionDefinition: equal 307, different 914, symbol-missing 0, symbol-extra 0
   AllocationUsage::allocationDefinition: equal 1, different 89, symbol-missing 0, symbol-extra 0
   AnalysisCaseUsage::analysisCaseDefinition: equal 10, different 1, symbol-missing 0, symbol-extra 0
-  AnnotatingElement::annotation: equal 1056, different 10, symbol-missing 0, symbol-extra 0
-  AnnotatingElement::owningAnnotatingRelationship: equal 1056, different 10, symbol-missing 0, symbol-extra 0
+  AnnotatingElement::annotation: equal 1073, different 10, symbol-missing 0, symbol-extra 0
+  AnnotatingElement::owningAnnotatingRelationship: equal 1073, different 10, symbol-missing 0, symbol-extra 0
   Association::relatedType: equal 18, different 3, symbol-missing 0, symbol-extra 0
   Association::sourceType: equal 18, different 3, symbol-missing 0, symbol-extra 0
   Association::targetType: equal 18, different 3, symbol-missing 0, symbol-extra 0
-  AttributeUsage::attributeDefinition: equal 1978, different 72, symbol-missing 0, symbol-extra 0
-  Behavior::step: equal 266, different 2, symbol-missing 0, symbol-extra 0
-  BooleanExpression::predicate: equal 440, different 184, symbol-missing 0, symbol-extra 0
+  AttributeUsage::attributeDefinition: equal 1973, different 72, symbol-missing 0, symbol-extra 0
+  Behavior::step: equal 281, different 2, symbol-missing 0, symbol-extra 0
+  BooleanExpression::predicate: equal 440, different 190, symbol-missing 0, symbol-extra 0
   CalculationUsage::calculationDefinition: equal 111, different 15, symbol-missing 0, symbol-extra 0
   CaseUsage::caseDefinition: equal 45, different 3, symbol-missing 0, symbol-extra 0
   ConnectionUsage::connectionDefinition: equal 68, different 152, symbol-missing 0, symbol-extra 0
@@ -22,75 +22,75 @@ root examples: models 85, skipped 0, matched 68752, unmatched 22
   Connector::relatedFeature: equal 523, different 376, symbol-missing 3, symbol-extra 0
   Connector::sourceFeature: equal 525, different 374, symbol-missing 3, symbol-extra 0
   Connector::targetFeature: equal 523, different 376, symbol-missing 3, symbol-extra 0
-  ConstraintUsage::constraintDefinition: equal 438, different 184, symbol-missing 0, symbol-extra 0
-  Definition::ownedUsage: equal 979, different 5, symbol-missing 0, symbol-extra 0
-  Definition::usage: equal 977, different 7, symbol-missing 0, symbol-extra 0
-  Element::name: equal 68749, different 3, symbol-missing 0, symbol-extra 0
-  Element::ownedAnnotation: equal 68742, different 10, symbol-missing 0, symbol-extra 0
-  Element::ownedElement: equal 68693, different 59, symbol-missing 0, symbol-extra 0
-  Element::ownedRelationship: equal 68308, different 444, symbol-missing 0, symbol-extra 0
-  Element::owningRelationship: equal 68742, different 10, symbol-missing 0, symbol-extra 0
-  Element::qualifiedName: equal 68748, different 4, symbol-missing 0, symbol-extra 0
-  Element::shortName: equal 68747, different 5, symbol-missing 0, symbol-extra 0
-  Expression::function: equal 6715, different 199, symbol-missing 0, symbol-extra 0
-  Expression::isModelLevelEvaluable: equal 6858, different 0, symbol-missing 0, symbol-extra 56
-  Feature::direction: equal 26934, different 14, symbol-missing 0, symbol-extra 0
-  Feature::isConstant: equal 486, different 0, symbol-missing 0, symbol-extra 26462
-  Feature::isVariable: equal 26888, different 0, symbol-missing 0, symbol-extra 60
-  Feature::ownedRedefinition: equal 26594, different 354, symbol-missing 0, symbol-extra 0
-  Feature::ownedSubsetting: equal 26590, different 358, symbol-missing 0, symbol-extra 0
-  Feature::type: equal 13675, different 13035, symbol-missing 0, symbol-extra 238
-  FeatureReferenceExpression::referent: equal 1576, different 0, symbol-missing 0, symbol-extra 19
+  ConstraintUsage::constraintDefinition: equal 438, different 190, symbol-missing 0, symbol-extra 0
+  Definition::ownedUsage: equal 996, different 5, symbol-missing 0, symbol-extra 0
+  Definition::usage: equal 994, different 7, symbol-missing 0, symbol-extra 0
+  Element::name: equal 71217, different 3, symbol-missing 0, symbol-extra 0
+  Element::ownedAnnotation: equal 71210, different 10, symbol-missing 0, symbol-extra 0
+  Element::ownedElement: equal 71161, different 59, symbol-missing 0, symbol-extra 0
+  Element::ownedRelationship: equal 70776, different 444, symbol-missing 0, symbol-extra 0
+  Element::owningRelationship: equal 71210, different 10, symbol-missing 0, symbol-extra 0
+  Element::qualifiedName: equal 71216, different 4, symbol-missing 0, symbol-extra 0
+  Element::shortName: equal 71215, different 5, symbol-missing 0, symbol-extra 0
+  Expression::function: equal 7164, different 205, symbol-missing 0, symbol-extra 0
+  Expression::isModelLevelEvaluable: equal 7268, different 0, symbol-missing 0, symbol-extra 101
+  Feature::direction: equal 27937, different 28, symbol-missing 0, symbol-extra 0
+  Feature::isConstant: equal 486, different 0, symbol-missing 0, symbol-extra 27479
+  Feature::isVariable: equal 27905, different 0, symbol-missing 0, symbol-extra 60
+  Feature::ownedRedefinition: equal 27611, different 354, symbol-missing 0, symbol-extra 0
+  Feature::ownedSubsetting: equal 27607, different 358, symbol-missing 0, symbol-extra 0
+  Feature::type: equal 14354, different 13373, symbol-missing 0, symbol-extra 238
+  FeatureReferenceExpression::referent: equal 1666, different 0, symbol-missing 0, symbol-extra 33
   Flow::interaction: equal 0, different 93, symbol-missing 0, symbol-extra 0
   FlowUsage::flowDefinition: equal 0, different 93, symbol-missing 0, symbol-extra 0
-  Import::importedElement: equal 416, different 4, symbol-missing 12, symbol-extra 0
-  InstantiationExpression::argument: equal 1522, different 6, symbol-missing 0, symbol-extra 0
-  InvocationExpression::operand: equal 29, different 1480, symbol-missing 0, symbol-extra 0
-  ItemUsage::itemDefinition: equal 1931, different 248, symbol-missing 0, symbol-extra 0
-  Membership::memberElement: equal 30438, different 19, symbol-missing 0, symbol-extra 0
-  Membership::memberElementId: equal 30438, different 0, symbol-missing 0, symbol-extra 19
-  Membership::memberName: equal 30454, different 3, symbol-missing 0, symbol-extra 0
-  Membership::memberShortName: equal 30452, different 5, symbol-missing 0, symbol-extra 0
-  Namespace::importedMembership: equal 28217, different 2, symbol-missing 0, symbol-extra 0
-  Namespace::member: equal 27657, different 559, symbol-missing 0, symbol-extra 3
-  Namespace::membership: equal 27678, different 538, symbol-missing 0, symbol-extra 3
-  Namespace::ownedMember: equal 28160, different 59, symbol-missing 0, symbol-extra 0
-  Namespace::ownedMembership: equal 28154, different 65, symbol-missing 0, symbol-extra 0
-  OccurrenceUsage::occurrenceDefinition: equal 2928, different 1426, symbol-missing 0, symbol-extra 0
-  OwningMembership::ownedMemberName: equal 28083, different 3, symbol-missing 0, symbol-extra 0
-  PartUsage::partDefinition: equal 1074, different 234, symbol-missing 0, symbol-extra 0
+  Import::importedElement: equal 420, different 4, symbol-missing 12, symbol-extra 0
+  InstantiationExpression::argument: equal 1662, different 6, symbol-missing 0, symbol-extra 0
+  InvocationExpression::operand: equal 29, different 1620, symbol-missing 0, symbol-extra 0
+  ItemUsage::itemDefinition: equal 1934, different 248, symbol-missing 0, symbol-extra 0
+  Membership::memberElement: equal 31624, different 33, symbol-missing 0, symbol-extra 0
+  Membership::memberElementId: equal 31624, different 0, symbol-missing 0, symbol-extra 33
+  Membership::memberName: equal 31654, different 3, symbol-missing 0, symbol-extra 0
+  Membership::memberShortName: equal 31652, different 5, symbol-missing 0, symbol-extra 0
+  Namespace::importedMembership: equal 29253, different 2, symbol-missing 0, symbol-extra 0
+  Namespace::member: equal 28679, different 573, symbol-missing 0, symbol-extra 3
+  Namespace::membership: equal 28714, different 538, symbol-missing 0, symbol-extra 3
+  Namespace::ownedMember: equal 29196, different 59, symbol-missing 0, symbol-extra 0
+  Namespace::ownedMembership: equal 29190, different 65, symbol-missing 0, symbol-extra 0
+  OccurrenceUsage::occurrenceDefinition: equal 2931, different 1432, symbol-missing 0, symbol-extra 0
+  OwningMembership::ownedMemberName: equal 29135, different 3, symbol-missing 0, symbol-extra 0
+  PartUsage::partDefinition: equal 1077, different 234, symbol-missing 0, symbol-extra 0
   PortUsage::portDefinition: equal 184, different 8, symbol-missing 0, symbol-extra 0
-  Relationship::relatedElement: equal 40145, different 396, symbol-missing 3, symbol-extra 493
-  Relationship::source: equal 40659, different 375, symbol-missing 3, symbol-extra 0
-  Relationship::target: equal 40145, different 396, symbol-missing 3, symbol-extra 493
-  RequirementDefinition::text: equal 26, different 0, symbol-missing 50, symbol-extra 0
+  Relationship::relatedElement: equal 41538, different 410, symbol-missing 3, symbol-extra 501
+  Relationship::source: equal 42074, different 375, symbol-missing 3, symbol-extra 0
+  Relationship::target: equal 41538, different 410, symbol-missing 3, symbol-extra 501
+  RequirementDefinition::text: equal 26, different 0, symbol-missing 56, symbol-extra 0
   RequirementUsage::requirementDefinition: equal 436, different 53, symbol-missing 0, symbol-extra 0
   RequirementUsage::text: equal 453, different 0, symbol-missing 36, symbol-extra 0
   SatisfyRequirementUsage::satisfyingFeature: equal 0, different 0, symbol-missing 0, symbol-extra 73
   StateUsage::stateDefinition: equal 6, different 163, symbol-missing 0, symbol-extra 0
-  Step::behavior: equal 6911, different 1105, symbol-missing 0, symbol-extra 0
-  Step::parameter: equal 7998, different 18, symbol-missing 0, symbol-extra 0
+  Step::behavior: equal 7360, different 1111, symbol-missing 0, symbol-extra 0
+  Step::parameter: equal 8439, different 32, symbol-missing 0, symbol-extra 0
   TransitionUsage::source: equal 6, different 0, symbol-missing 0, symbol-extra 226
   TransitionUsage::target: equal 0, different 0, symbol-missing 0, symbol-extra 232
-  Type::directedFeature: equal 27940, different 20, symbol-missing 0, symbol-extra 3
-  Type::endFeature: equal 27960, different 0, symbol-missing 0, symbol-extra 3
-  Type::feature: equal 27420, different 540, symbol-missing 0, symbol-extra 3
-  Type::featureMembership: equal 27423, different 537, symbol-missing 0, symbol-extra 3
-  Type::inheritedFeature: equal 27465, different 495, symbol-missing 0, symbol-extra 3
-  Type::inheritedMembership: equal 27464, different 496, symbol-missing 0, symbol-extra 3
-  Type::input: equal 27940, different 20, symbol-missing 0, symbol-extra 3
-  Type::multiplicity: equal 27960, different 3, symbol-missing 0, symbol-extra 0
-  Type::output: equal 27959, different 1, symbol-missing 0, symbol-extra 3
-  Type::ownedFeature: equal 27910, different 53, symbol-missing 0, symbol-extra 0
-  Type::ownedFeatureMembership: equal 27910, different 53, symbol-missing 0, symbol-extra 0
-  Type::ownedSpecialization: equal 27605, different 358, symbol-missing 0, symbol-extra 0
-  Usage::definition: equal 6543, different 4252, symbol-missing 0, symbol-extra 235
-  Usage::directedUsage: equal 11026, different 1, symbol-missing 0, symbol-extra 3
-  Usage::mayTimeVary: equal 1547, different 0, symbol-missing 0, symbol-extra 9483
-  Usage::nestedReference: equal 11018, different 12, symbol-missing 0, symbol-extra 0
-  Usage::nestedUsage: equal 10986, different 44, symbol-missing 0, symbol-extra 0
-  Usage::owningUsage: equal 11006, different 24, symbol-missing 0, symbol-extra 0
-  Usage::usage: equal 10917, different 110, symbol-missing 0, symbol-extra 3
+  Type::directedFeature: equal 28960, different 34, symbol-missing 0, symbol-extra 3
+  Type::endFeature: equal 28994, different 0, symbol-missing 0, symbol-extra 3
+  Type::feature: equal 28454, different 540, symbol-missing 0, symbol-extra 3
+  Type::featureMembership: equal 28457, different 537, symbol-missing 0, symbol-extra 3
+  Type::inheritedFeature: equal 28499, different 495, symbol-missing 0, symbol-extra 3
+  Type::inheritedMembership: equal 28498, different 496, symbol-missing 0, symbol-extra 3
+  Type::input: equal 28960, different 34, symbol-missing 0, symbol-extra 3
+  Type::multiplicity: equal 28994, different 3, symbol-missing 0, symbol-extra 0
+  Type::output: equal 28993, different 1, symbol-missing 0, symbol-extra 3
+  Type::ownedFeature: equal 28944, different 53, symbol-missing 0, symbol-extra 0
+  Type::ownedFeatureMembership: equal 28944, different 53, symbol-missing 0, symbol-extra 0
+  Type::ownedSpecialization: equal 28639, different 358, symbol-missing 0, symbol-extra 0
+  Usage::definition: equal 6744, different 4258, symbol-missing 0, symbol-extra 235
+  Usage::directedUsage: equal 11233, different 1, symbol-missing 0, symbol-extra 3
+  Usage::mayTimeVary: equal 1547, different 0, symbol-missing 0, symbol-extra 9690
+  Usage::nestedReference: equal 11225, different 12, symbol-missing 0, symbol-extra 0
+  Usage::nestedUsage: equal 11193, different 44, symbol-missing 0, symbol-extra 0
+  Usage::owningUsage: equal 11213, different 24, symbol-missing 0, symbol-extra 0
+  Usage::usage: equal 11124, different 110, symbol-missing 0, symbol-extra 3
   UseCaseUsage::useCaseDefinition: equal 9, different 2, symbol-missing 0, symbol-extra 0
   ViewUsage::exposedElement: equal 102, different 2, symbol-missing 0, symbol-extra 0
   ViewUsage::viewDefinition: equal 68, different 36, symbol-missing 0, symbol-extra 0

@@ -68,8 +68,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 85,
-        "digest": "sha256:260cc60b8acecec313834d86384ef812e15bee201e82306e59e834bf11b086d9"
+        "files": 86,
+        "digest": "sha256:1a08251bd6c6fc667dfa11d767e5a9b4bad996787a4a7e23979b4c53a5a7d464"
       },
       {
         "name": "probes",
@@ -86,11 +86,11 @@
         "digest": "sha256:adb2308be5f95a071f0f84f7fe9ecf0373a70c2f68d68729dd8ac81f39d58b69"
       }
     ],
-    "recorded": "2026-12-31"
+    "recorded": "2027-01-01"
   },
   "totals": {
-    "files": 957,
-    "filesFullyAgreeing": 557,
+    "files": 958,
+    "filesFullyAgreeing": 558,
     "agreement": 1119,
     "severityMismatch": 8,
     "openSysMLOnly": 148,
@@ -17728,8 +17728,8 @@
       "name": "examples",
       "dir": "examples",
       "totals": {
-        "files": 85,
-        "filesFullyAgreeing": 73,
+        "files": 86,
+        "filesFullyAgreeing": 74,
         "agreement": 4,
         "severityMismatch": 0,
         "openSysMLOnly": 34,
@@ -25565,8 +25565,8 @@
       }
     ],
     "totals": {
-      "files": 957,
-      "filesFullyAgreeing": 558,
+      "files": 958,
+      "filesFullyAgreeing": 559,
       "agreement": 1119,
       "severityMismatch": 8,
       "openSysMLOnly": 147,

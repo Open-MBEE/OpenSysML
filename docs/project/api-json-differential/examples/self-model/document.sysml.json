@@ -6,7 +6,7 @@
     "elements": {
       "matched": 4700,
       "oursOnly": 535,
-      "pilotOnly": 10155,
+      "pilotOnly": 9645,
       "pilotOnlyImplied": 2205,
       "typeMismatch": 0
     },
@@ -23,7 +23,7 @@
     "extensionProperties": 7423,
     "duplicateElements": {
       "ours": 0,
-      "pilot": 13445
+      "pilot": 19096
     },
     "ambiguousKeys": {
       "ours": 0,
@@ -31,7 +31,7 @@
     },
     "unkeyableElements": {
       "ours": 6247,
-      "pilot": 54647
+      "pilot": 60031
     }
   },
   "rows": {
