@@ -6,6 +6,7 @@ package asbuilt
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"os/exec"
 	"sort"
 	"strings"
@@ -67,10 +68,15 @@ func Requirements() []Requirement {
 	return out
 }
 
+// pinned fixes the build the graph is read for, so the as-built package is the same
+// on every host and under any ambient tags: the default build of linux/amd64.
+var pinned = []string{"GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0", "GOFLAGS="}
+
 // List reads the import graph of the module rooted at dir from `go list`, in path order.
 func List(dir string) ([]GoPackage, error) {
 	cmd := exec.Command("go", append([]string{"list", "-f", `{{.ImportPath}} {{join .Imports " "}}`}, patterns...)...) // #nosec G204 -- a fixed command over fixed patterns
 	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), pinned...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
