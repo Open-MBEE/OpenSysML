@@ -159,19 +159,19 @@ func recordInheritedPerform(graph *flowDraft, replacement, redefined ast.Node, d
 	if !ok || !node.Kind.IsAction() || graph == nil {
 		return
 	}
-	performed := PerformedType{Target: typingTarget(node), Scope: declaringScope}
-	if performed.Target == nil {
+	performed := performedDraft{target: typingTarget(node), Scope: declaringScope}
+	if performed.target == nil {
 		if !referenceSubsets(node) {
 			return
 		}
-		performed.Referrer = node
+		performed.referrer = node
 	}
 	usage, ok := replacement.(*ast.Usage)
 	if !ok || !usage.Kind.IsAction() || typingTarget(usage) != nil || referenceSubsets(usage) {
 		return
 	}
 	if graph.Performs == nil {
-		graph.Performs = make(map[ast.Node]PerformedType)
+		graph.Performs = make(map[ast.Node]performedDraft)
 	}
 	if _, recorded := graph.Performs[replacement]; !recorded {
 		graph.Performs[replacement] = performed

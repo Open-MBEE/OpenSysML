@@ -284,9 +284,8 @@ func TestActionChainEndJoinsRedefinedInheritedPerformer(t *testing.T) {
 		t.Fatalf("c2 edges = %v, want [a]", edges)
 	}
 	performed, _ := graph.PerformedOf(graph.ids[nodeNamed(t, graph, "c2")])
-	referrer := performed.Referrer
-	if referrer == nil || !performsPath(referrer, []string{"v", "close"}) {
-		t.Fatalf("c2 performs through %v, want the reference of the step it redefines", referrer)
+	if !performed.Referenced || !performed.Chained || performed.Path != "v.close" || performed.Name != "close" {
+		t.Fatalf("c2 performs %+v, want the reference of the step it redefines", performed)
 	}
 }
 
