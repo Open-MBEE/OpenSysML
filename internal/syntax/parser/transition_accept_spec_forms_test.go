@@ -240,6 +240,10 @@ func TestAcceptPayloadKeywordSpecializations(t *testing.T) {
 					continue
 				}
 				src := "action def A { accept msg " + first + " " + part + " " + second + "; }"
+				unnamed := strings.Replace(src, "accept msg", "accept", 1)
+				if _, p := parseSpecForm(t, unnamed); len(p.Diagnostics) != 0 {
+					t.Errorf("%s: diagnostics = %v, want none", unnamed, p.Diagnostics)
+				}
 				file, p := parseSpecForm(t, src)
 				if len(p.Diagnostics) != 0 {
 					t.Fatalf("%s: diagnostics = %v, want none", src, p.Diagnostics)
@@ -277,5 +281,23 @@ func TestTransitionTriggerPayloadForms(t *testing.T) {
 		if u, ok := tm.Trigger.(*ast.Usage); !ok || len(u.Relationships) == 0 || tm.Target == nil {
 			t.Errorf("%s: trigger = %#v, want a payload parameter with its specializations", src, tm.Trigger)
 		}
+	}
+}
+
+// The KerML `typed by` spelling opens an unnamed payload's typing, as it does a named one's.
+func TestAcceptPayloadUnnamedTypedBy(t *testing.T) {
+	file, p := parseSpecForm(t, "action def A { accept typed by M [1] subsets original; }")
+	if len(p.Diagnostics) != 0 {
+		t.Fatalf("diagnostics = %v, want none", p.Diagnostics)
+	}
+	var payload *ast.Usage
+	ast.Inspect(file, func(n ast.Node) bool {
+		if u, ok := n.(*ast.Usage); ok && u.IsAccept {
+			payload = u
+		}
+		return true
+	})
+	if payload == nil || len(payload.Relationships) != 2 || payload.Multiplicity == nil {
+		t.Errorf("payload = %#v, want a typing, bounds and a subsetting", payload)
 	}
 }

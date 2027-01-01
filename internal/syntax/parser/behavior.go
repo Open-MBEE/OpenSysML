@@ -3068,7 +3068,7 @@ func (p *Parser) parsePayloadParameter() *ast.Usage {
 	}
 
 	switch {
-	case p.namesPayloadType():
+	case !p.atPayloadOperator() && p.namesPayloadType():
 		// `accept Data`, `accept ISQ::Time`: the one name types the payload
 		// rather than naming it (SysML.xtext `Payload` third alternative, an
 		// OwnedFeatureTyping).
