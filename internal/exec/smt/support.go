@@ -152,7 +152,7 @@ func Analyze(graph *lower.ActionGraph, model *semantics.Model, k int) (*Flow, er
 	}
 	for _, fr := range f.Frames {
 		for _, own := range fr.Graph.OwnBindings {
-			if own.LinksNothing(model) {
+			if own.LinksNothing() {
 				continue
 			}
 			return nil, &UnsupportedError{Node: nodeLabel(initialOf(fr.Graph)), Construct: "binding of " + own.Ends[0],

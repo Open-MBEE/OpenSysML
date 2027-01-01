@@ -78,9 +78,9 @@ func TestFlowRecordsSayWhereTheyWereWritten(t *testing.T) {
 		t.Fatalf("the flow has %d bindings, want 2", len(graph.Bindings))
 	}
 	for _, b := range graph.Bindings {
-		at, other := b.At(), b.OtherAt()
-		if !at.Written || !other.Written || other.Span.Offset < at.Span.Offset || other.Span.Offset+other.Span.Len > at.Span.Offset+at.Span.Len {
-			t.Errorf("binding: At = %+v, OtherAt = %+v; want the other end within the declaration", at, other)
+		at, other := b.Origin.Span, b.OtherAt()
+		if b.Origin.Kind != "binding" || !other.Written || other.Span.Offset < at.Offset || other.Span.Offset+other.Span.Len > at.Offset+at.Len {
+			t.Errorf("binding: Origin = %+v, OtherAt = %+v; want the other end within the declaration", b.Origin, other)
 		}
 		if b.PathNames() != nil || b.OtherPathNames() != nil {
 			t.Errorf("binding: paths %v, %v; want none", b.PathNames(), b.OtherPathNames())

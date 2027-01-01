@@ -3,6 +3,7 @@ package bir
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -203,15 +204,15 @@ func TestValidateModelRefusesWhatItCannotRun(t *testing.T) {
 	m := sampleModel()
 	m.Version = Version
 	if err := ValidateModel(m); !errors.As(err, &versionErr) || versionErr.Got != Version || versionErr.Want != ModelVersion {
-		t.Errorf("version 1: %v", err)
+		t.Errorf("version %d: %v", Version, err)
 	}
 	if err := ValidateModel(nil); !errors.Is(err, ErrMalformed) {
 		t.Errorf("no model: %v", err)
 	}
-	if _, err := DecodeModel([]byte(`{"version": 1}`)); !errors.As(err, &versionErr) || versionErr.Got != Version || versionErr.Want != ModelVersion {
-		t.Errorf("decode of version 1: %v", err)
+	if _, err := DecodeModel(fmt.Appendf(nil, `{"version": %d}`, Version)); !errors.As(err, &versionErr) || versionErr.Got != Version || versionErr.Want != ModelVersion {
+		t.Errorf("decode of version %d: %v", Version, err)
 	}
-	if _, err := DecodeModel([]byte(`{"version": 2, "Elements": []}`)); !errors.Is(err, ErrMalformed) {
+	if _, err := DecodeModel(fmt.Appendf(nil, `{"version": %d, "Elements": []}`, ModelVersion)); !errors.Is(err, ErrMalformed) {
 		t.Errorf("a member spelled in another case: %v", err)
 	}
 }

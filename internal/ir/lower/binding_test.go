@@ -2,8 +2,11 @@ package lower
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
@@ -44,7 +47,7 @@ func TestToBindingsNormalizesBindingSpellings(t *testing.T) {
 			}
 			owner, ok := ownerMembership.Member.(*ast.Definition)
 			if ok {
-				bindings = append(bindings, ToBindings(owner, scope)...)
+				bindings = append(bindings, ToBindings(owner, scope, nil)...)
 			}
 		}
 	}
@@ -102,7 +105,7 @@ func TestToBindingsKeepsMultipleContributors(t *testing.T) {
 			}
 			owner, ok := ownerMembership.Member.(*ast.Definition)
 			if ok {
-				bindings = append(bindings, ToBindings(owner, scope)...)
+				bindings = append(bindings, ToBindings(owner, scope, nil)...)
 			}
 		}
 	}
@@ -133,7 +136,7 @@ func TestToBindingsKeepsTheFeatureAnIndexedEndSelectsFrom(t *testing.T) {
 		if pkg, ok := member.(*ast.Membership).Member.(*ast.Package); ok {
 			for _, nested := range pkg.Members {
 				if owner, ok := nested.(*ast.Membership).Member.(*ast.Definition); ok {
-					bindings = append(bindings, ToBindings(owner, scope)...)
+					bindings = append(bindings, ToBindings(owner, scope, nil)...)
 				}
 			}
 		}
@@ -185,7 +188,7 @@ func TestBindingThroughEndsReRootsEndPaths(t *testing.T) {
 		}
 		def = pkg.Members[0].(*ast.Membership).Member.(*ast.Definition)
 	}
-	bindings := ToBindings(def, scope)
+	bindings := ToBindings(def, scope, nil)
 	if len(bindings) != 3 {
 		t.Fatalf("ToBindings lowered %d bindings, want 3", len(bindings))
 	}
@@ -194,7 +197,7 @@ func TestBindingThroughEndsReRootsEndPaths(t *testing.T) {
 	if !ok || through.Ends[0].Path != "s.src.voltage" || through.Ends[1].Path != "k.dst.voltage" {
 		t.Errorf("bind a.voltage = b.voltage through the ends = %q = %q (%v), want s.src.voltage = k.dst.voltage", through.Ends[0].Path, through.Ends[1].Path, ok)
 	}
-	if through.Decl != bindings[0].Decl || through.Scope != bindings[0].Scope {
+	if through.decl != bindings[0].decl || through.Scope != bindings[0].Scope {
 		t.Errorf("the rewritten binding lost its declaration or scope")
 	}
 	if bindings[0].Ends[0].Path != "a.voltage" {
@@ -272,10 +275,13 @@ func TestEndValueBindingsLowerEndBodyValues(t *testing.T) {
 			t.Errorf("binding %d = %q = expr %T default %v, want %q = its value expression, default %v",
 				i, got.Ends[0].Path, got.Ends[1].expr, got.Ends[1].Default, want.path, want.defaults)
 		}
-		if got.Decl == nil || got.Decl.Value != got.Ends[1].expr {
-			t.Errorf("binding %d is declared by %v, want the end's attribute", i, got.Decl)
+		if got.decl == nil || got.decl.Value != got.Ends[1].expr {
+			t.Errorf("binding %d is declared by %v, want the end's attribute", i, got.decl)
 		}
-		if got.Origin.Doc != "ends.sysml" || got.Origin.Span != got.Decl.Span() || got.Origin.Kind != "binding" {
+		if !got.Written() || got.Sym != got.Scope.MemberDeclaring(got.decl) {
+			t.Errorf("binding %d names %v, want the member its scope declares for it", i, got.Sym)
+		}
+		if got.Origin.Doc != "ends.sysml" || got.Origin.Span != got.decl.Span() || got.Origin.Kind != "binding" {
 			t.Errorf("binding %d origin = %#v, want the end attribute's document, span and kind binding", i, got.Origin)
 		}
 	}
@@ -285,5 +291,55 @@ func TestEndValueBindingsLowerEndBodyValues(t *testing.T) {
 	through, ok := bindings[0].ThroughEnds(map[string]string{"a": "s.src", "b": "k.dst"}, nil, Hop{Feature: "i"})
 	if !ok || through.Ends[0].Path != "k.dst.voltage" || !slices.Equal(through.Ends[1].Via, []Hop{{Feature: "i"}}) {
 		t.Errorf("the end value through the ends = %q = via %v (%v), want k.dst.voltage = via i", through.Ends[0].Path, through.Ends[1].Via, ok)
+	}
+}
+
+// A binding holds the multiplicities it writes as ranges read when it is lowered, and
+// none for one it does not write.
+func TestToBindingsReadsWrittenMultiplicitiesAsRanges(t *testing.T) {
+	p := parser.New(source.New("binding-links.sysml", []byte(`package P {
+		part def Owner {
+			attribute n = 2;
+			attribute xs[*];
+			attribute ys[*];
+			attribute zs[*];
+			binding [n] bind [0..1] xs = [*] ys;
+			bind ys = zs;
+		}
+	}`)))
+	file := p.ParseFile()
+	idx := symbols.NewIndex()
+	idx.AddDocument("binding-links.sysml", file)
+	scope := idx.DocumentRoot("binding-links.sysml")
+	model := semantics.NewModel(resolve.New(idx))
+	var bindings []Binding
+	for _, member := range file.Members {
+		if pkg, ok := member.(*ast.Membership).Member.(*ast.Package); ok {
+			for _, nested := range pkg.Members {
+				if owner, ok := nested.(*ast.Membership).Member.(*ast.Definition); ok {
+					bindings = append(bindings, ToBindings(owner, scope.ChildFor(pkg).ChildFor(owner), model)...)
+				}
+			}
+		}
+	}
+	if len(bindings) != 2 {
+		t.Fatalf("got %d bindings, want 2", len(bindings))
+	}
+	written, plain := bindings[0], bindings[1]
+	texts := []string{}
+	for _, r := range []*semantics.Range{written.Links, written.Ends[0].Links, written.Ends[1].Links} {
+		if r == nil {
+			t.Fatalf("a written multiplicity has no range: %+v", written)
+		}
+		texts = append(texts, r.Text())
+	}
+	if got, want := strings.Join(texts, " "), "[2] [0..1] [0..*]"; got != want {
+		t.Errorf("the written ranges read %s, want %s", got, want)
+	}
+	if plain.Links != nil || plain.Ends[0].Links != nil || plain.Ends[1].Links != nil {
+		t.Errorf("a binding writing no multiplicity holds a range: %+v", plain)
+	}
+	if written.LinksNothing() || plain.LinksNothing() {
+		t.Error("a binding linking values reports it links nothing")
 	}
 }

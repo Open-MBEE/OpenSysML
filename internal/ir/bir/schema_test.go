@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"reflect"
 	"sort"
@@ -304,11 +305,12 @@ func TestPublishedSchemaAdmitsTheForm(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	versionMember := fmt.Sprintf(`"version": %d`, Version)
 	refused := map[string]string{
-		"a later version":       strings.Replace(string(form), `"version": 1`, `"version": 2`, 1),
+		"a later version":       strings.Replace(string(form), versionMember, fmt.Sprintf(`"version": %d`, Version+1), 1),
 		"an unknown kind":       strings.Replace(string(form), `"kind": "action"`, `"kind": "calculation"`, 1),
 		"a misspelled member":   strings.Replace(string(form), `"root"`, `"ROOT"`, 1),
-		"a member not the form": strings.Replace(string(form), `"version": 1,`, `"version": 1, "extra": true,`, 1),
+		"a member not the form": strings.Replace(string(form), versionMember+",", versionMember+`, "extra": true,`, 1),
 		"a missing table":       strings.Replace(string(form), `"scopes"`, `"scope"`, 1),
 		"a negative reference":  strings.Replace(string(form), `"root": 1`, `"root": -1`, 1),
 	}

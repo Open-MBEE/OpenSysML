@@ -439,7 +439,7 @@ func (x *graphsExporter) actionGraph(graph *lower.ActionGraph) (*ActionForm, err
 			OtherFeature: b.OtherFeature,
 			Scope:        scopeName(b.Scope),
 			FromValue:    b.FromValue,
-			Decl:         x.span(scope, b.At()),
+			Decl:         x.span(scope, lower.Extent{Span: b.Origin.Span, Written: b.Origin.Kind != ""}),
 		})
 	}
 	if len(ids.order) != vertices || ids.late {
