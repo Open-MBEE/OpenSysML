@@ -19,7 +19,7 @@ import (
 // Raised on 2026-12-15 with develop at the budget: 15,650,771 at develop ed4921ccd8, 15,652,493 in the merge queue with the next runtime change on top.
 // Raised 2026-12-16: 15,699,207 at develop e44ad7b5d6, 15,704,725 with the parser's nesting bound.
 // Re-pinned on 2026-12-17 for release 0.14.0 to the size measured at release/0.14.0 dfec755c7f with the 0.14.0 version bump on top, under go1.27.5, plus 500,000 bytes: 15,742,975 gzipped, so replGzipBudget = 16,242,975.
-// Raised on 2027-01-01 for runs of an action or state machine no object performs: 16,236,064 at develop 962eac19c4, 16,252,061 with them, under go1.27.5, so replGzipBudget = 16,736,064.
+// Raised on 2027-01-01 for runs of an action or state machine no object performs: 16,236,064 at develop 962eac19c4, 16,252,033 with them, under go1.27.5, so replGzipBudget = 16,736,064.
 const replGzipBudget = 16736064
 
 // linkBrowserREPL links the RE js sysml with the Makefile's REPL_WASM_GCFLAGS, which every
