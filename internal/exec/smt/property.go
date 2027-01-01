@@ -168,7 +168,36 @@ func (e *Encoding) condition(ctx *runtime.Context, sym *symbols.Symbol, scope *s
 	if err := e.adopt(translator, expr, kind.String()+" "+sym.Name, boundParameters(ctx, sym), false); err != nil {
 		return 0, nil, err
 	}
+	if kind == PropertySatisfaction {
+		if err := e.subsetting(expr, kind.String()+" "+sym.Name, make(map[string]bool)); err != nil {
+			return 0, nil, err
+		}
+	}
 	return kind, expr, nil
+}
+
+// subsetting refuses a satisfaction that reads, directly or through the features an expression
+// values, a feature of the performing object related to another by subsetting.
+func (e *Encoding) subsetting(expr *solve.Expression, within string, seen map[string]bool) error {
+	for _, read := range expressionReads(expr) {
+		if seen[read.Name] {
+			continue
+		}
+		seen[read.Name] = true
+		if read.Symbol != nil && !e.heldObjects(read) {
+			name := e.held.PerformerFeature(read.Symbol).Name
+			if other := e.held.PerformerSubsetting(name); other != "" && e.held.PerformerMember(name) != nil {
+				return &UnsupportedError{Node: nodeLabel(initialOf(e.Flow.Graph)), Construct: within,
+					Reason: "`" + name + "` and `" + other + "` of the performing object are related by subsetting, which the encoding does not carry"}
+			}
+		}
+		if d, derived := e.derived[read.Name]; derived {
+			if err := e.subsetting(d.expr, within, seen); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // conditionsOf starts the translation of what sym states: a constraint's or requirement's

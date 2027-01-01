@@ -413,18 +413,52 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 
 	t.Run("SMTLeavesAFeatureOfAPartTheObjectHoldsNotCovered", func(t *testing.T) {
 		needsSolver(t)
-		for _, tc := range []struct{ name, declares string }{
-			{"Redefined", "attribute :>> n : Integer; part other : Base;"},
-			{"Inherited", "part other : Base;"},
-			{"OfTheSameType", "attribute :>> n : Integer; part other : Sub;"},
+		const redefined = "attribute :>> n : Integer; part other : Base;"
+		const inline = "satisfy requirement { require constraint { other.n == n } }"
+		for _, tc := range []struct{ name, declares, action, satisfy string }{
+			{"Redefined", redefined, "P::Base::run P::obj", ""},
+			{"Inherited", "part other : Base;", "P::Base::run P::obj", ""},
+			{"OfTheSameType", "attribute :>> n : Integer; part other : Sub;", "P::Base::run P::obj", ""},
+			{"Referenced", "ref part other : Base = peer;", "P::Base::run P::obj", ""},
+			{"OfAPerformerAnotherObjectHolds", redefined, "P::Base::run P::box.inner", ""},
+			{"Inline", "part other : Base;", "P::Base::run P::obj", inline},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				model := write(t, strings.Replace(fmt.Sprintf(generalActionModel, tc.declares, "n", "Sub"),
-					"c.n <= 3", "c.other.n == c.n", 1))
-				run(t, 1, "violation: satisfy sat is false after 2 moves",
-					"-engine", "check", "-action", "P::Base::run P::obj", model)
-				run(t, 2, "satisfaction sat: it reads P::Sub::other.n, a feature the action does not carry",
-					"-engine", "smt", "-action", "P::Base::run P::obj", model)
+				src := strings.NewReplacer("c.n <= 3", "c.other.n == c.n",
+					"part obj : Sub;", "part peer : Base; part obj : Sub; part def Box { part inner : Sub; } part box : Box;",
+				).Replace(fmt.Sprintf(generalActionModel, tc.declares, "n", "Sub"))
+				checked, refused := "violation: satisfy sat is false after 2 moves", "satisfaction sat: "
+				if tc.satisfy != "" {
+					src = strings.Replace(src, "satisfy requirement sat : Bounded;", tc.satisfy, 1)
+					checked, refused = "violation: satisfy is false after 2 moves", "satisfaction : "
+				}
+				model := write(t, src)
+				run(t, 1, checked, "-engine", "check", "-action", tc.action, model)
+				run(t, 2, refused+"it reads P::Sub::other.n, a feature the action does not carry",
+					"-engine", "smt", "-action", tc.action, model)
+			})
+		}
+	})
+
+	t.Run("SMTLeavesASubsettingHoweverTheSatisfactionReachesItNotCovered", func(t *testing.T) {
+		needsSolver(t)
+		const related = " of the performing object are related by subsetting, which the encoding does not carry"
+		const sub = "attribute sub : Integer :> n; "
+		inline := strings.Replace(fmt.Sprintf(generalActionModel, sub, "n", "Sub"),
+			"satisfy requirement sat : Bounded;", "satisfy requirement { require constraint { %s <= 3 } }", 1)
+		for _, tc := range []struct{ name, model, checked, smt string }{
+			{"InlineReadingTheSubsetting", fmt.Sprintf(inline, "sub"), "violation: satisfy is false after 2 moves", "`sub` and `n`"},
+			{"InlineReadingTheSubsetted", fmt.Sprintf(inline, "n"), "violation: satisfy is false after 2 moves", "`n` and `sub`"},
+			{"ThroughADerivedAttribute", fmt.Sprintf(generalActionModel,
+				sub+"attribute twice : Integer = sub * 2;", "twice", "Sub"), "violation: satisfy sat is false after 2 moves", "`sub` and `n`"},
+			{"ThroughAChainOfDerivedAttributes", fmt.Sprintf(generalActionModel,
+				sub+"attribute twice : Integer = sub * 2; attribute four : Integer = twice * 2;", "four", "Sub"),
+				"violation: satisfy sat is false after 2 moves", "`sub` and `n`"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				model := write(t, tc.model)
+				run(t, 1, tc.checked, "-engine", "check", "-action", "P::Base::run P::obj", model)
+				run(t, 2, tc.smt+related, "-engine", "smt", "-action", "P::Base::run P::obj", model)
 			})
 		}
 	})
