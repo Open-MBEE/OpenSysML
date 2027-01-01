@@ -1213,16 +1213,15 @@ func (r *Renderer) bindingEdges(subject actionSubject, graph *lower.ActionGraph,
 	drawn map[ast.Node]*Node, out *Rendering) {
 	// An explicit bind between two nodes' pins lowers to an entry at each end;
 	// an inout pin's value binding is in Bindings as well as ValueBindings.
-	seen := map[*ast.Usage]bool{}
+	seen := map[program.Origin]bool{}
 	for _, binding := range slices.Concat(graph.ValueBindings, graph.Bindings) {
 		if binding.InitializerOnly {
 			continue
 		}
-		decl := binding.Declared()
-		if seen[decl] {
+		if seen[binding.Origin] {
 			continue
 		}
-		seen[decl] = true
+		seen[binding.Origin] = true
 		at, atPin := bindingPin(nodes, drawn, bindingEnd{named: binding.AtNode(), at: binding.NodeID, path: binding.PathDecls(), pin: binding.Pin}, root)
 		other, otherPin := bindingPin(nodes, drawn, bindingEnd{named: binding.OtherAtNode(), at: binding.OtherNodeID, path: binding.OtherPathDecls(), pin: binding.OtherPin, parameter: binding.OtherParameter}, root)
 		if at == nil || other == nil {
@@ -1232,16 +1231,13 @@ func (r *Renderer) bindingEdges(subject actionSubject, graph *lower.ActionGraph,
 		if pinGives(other, otherPin, root) && !pinGives(at, atPin, root) {
 			from, fromPin, to, toPin = other, otherPin, at, atPin
 		}
-		synthesized := r.declaredNameSynthesized(subject.elem, decl)
-		var name string
-		if decl.Kind == ast.UsageBinding {
-			name = decl.Ident.Name
-		}
+		synthesized := binding.Sym != nil && r.model.NameSynthesized(binding.Sym)
+		name := binding.Name
 		out.Edges = append(out.Edges, Edge{From: from.ID, To: to.ID, FromPort: fromPin, ToPort: toPin,
 			Label: edgeLabel(name, portLabelOf(from, fromPin)+" = "+portLabelOf(to, toPin), synthesized), Name: edgeName(name, synthesized),
-			Kind: EdgeBinding, Origin: nodeOrigin(docOf(graph, decl, subject.doc), decl),
-			Route: r.declaredRouteOf(subject.view, subject.elem, decl, out),
-			Style: r.declaredEdgeDress(subject.view, subject.elem, decl, from.ID, to.ID, out)})
+			Kind: EdgeBinding, Origin: symbols.OriginAt(docOr(binding.Origin.Doc, subject.doc), binding.Origin.Span),
+			Route: r.symbolRouteOf(subject.view, binding.Sym, out),
+			Style: r.symbolEdgeDress(subject.view, binding.Sym, from.ID, to.ID, out)})
 	}
 }
 

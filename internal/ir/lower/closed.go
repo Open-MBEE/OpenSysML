@@ -734,11 +734,10 @@ func (c *closer) pinBindings(in closedBody, bindings []PinBinding) []bir.PinBind
 			OtherOwner:      c.element(b.OtherOwner),
 			OtherFeatureSym: c.element(b.OtherFeatureSym),
 			OtherParameter:  b.OtherParameter,
+			PinElement:      c.element(b.PinSym),
 			Scope:           c.scope(b.Scope),
 			FromValue:       b.FromValue,
-		}
-		if b.Decl != nil {
-			rec.Name, _ = ast.EffectiveName(b.Decl)
+			Name:            b.DeclaredName,
 		}
 		for _, owner := range b.OtherOwnerConstraints {
 			rec.OtherOwnerConstraints = append(rec.OtherOwnerConstraints, c.element(owner))
@@ -751,15 +750,16 @@ func (c *closer) pinBindings(in closedBody, bindings []PinBinding) []bir.PinBind
 func (c *closer) binding(in closedBody, b Binding) bir.Binding {
 	rec := bir.Binding{
 		Scope:        c.scope(b.Scope),
+		Element:      c.element(b.Sym),
 		Origin:       closedOrigin(b.Origin),
-		Multiplicity: c.multiplicity(b.Multiplicity, b.Scope),
+		Multiplicity: c.multiplicity(b.multiplicity, b.Scope),
 	}
 	for i, end := range b.Ends {
 		out := bir.BindingEnd{
 			Path:         end.Path,
 			Expr:         c.expr(in, end.ExprID, end.expr, b.Scope),
 			Index:        c.expr(in, end.IndexID, end.index, b.Scope),
-			Multiplicity: c.multiplicity(end.Multiplicity, b.Scope),
+			Multiplicity: c.multiplicity(end.multiplicity, b.Scope),
 			Default:      end.Default,
 		}
 		for _, hop := range end.Via {

@@ -283,7 +283,7 @@ func (c *actionStepMultiplicityChecker) report(graph *lower.ActionGraph, err err
 		return
 	}
 	c.reported[stepErr.Node][stepErr.Code] = true
-	span := graph.StepErrorSite(stepErr, c.model).Span()
+	span := graph.StepErrorSpan(stepErr, c.model)
 	c.diags = append(c.diags, diag.Diagnostic{
 		Severity: diag.SeverityWarning,
 		Span:     span,

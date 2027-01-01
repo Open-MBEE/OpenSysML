@@ -3,10 +3,10 @@
 package bir
 
 // Version is the version of the canonical per-behavior form.
-const Version = 1
+const Version = 2
 
 // ModelVersion is the version of the canonical whole-model form.
-const ModelVersion = 2
+const ModelVersion = 3
 
 // The kinds of artifact.
 const (
@@ -432,6 +432,8 @@ type PinBinding struct {
 	Scope           ScopeRef      `json:"scope,omitempty"`
 	Name            string        `json:"name,omitempty"`
 	FromValue       bool          `json:"fromValue,omitempty"`
+	// PinElement is the pin a binding from its own value is at, 0 for another binding.
+	PinElement ElementRef `json:"pinElement,omitempty"`
 
 	OtherOwnerConstraints []ElementRef `json:"otherOwnerConstraints,omitempty"`
 }
@@ -445,8 +447,10 @@ type OwnBinding struct {
 
 // Binding is a binding connector between two feature paths.
 type Binding struct {
-	Ends         [2]BindingEnd `json:"ends"`
-	Scope        ScopeRef      `json:"scope,omitempty"`
+	Ends  [2]BindingEnd `json:"ends"`
+	Scope ScopeRef      `json:"scope,omitempty"`
+	// Element is the connector's own element, 0 where its scope declares none.
+	Element      ElementRef    `json:"element,omitempty"`
 	Origin       Origin        `json:"origin"`
 	Multiplicity *Multiplicity `json:"multiplicity,omitempty"`
 }

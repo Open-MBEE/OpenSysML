@@ -4,7 +4,7 @@ The form `internal/ir/bir` writes and reads: one lowered action or state machine
 which every reference is an index into a table of the same document. It is the artifact the
 [embedded target](embedded-target.md#the-closed-behavior-ir) calls `<model>.ir.json` and the
 canonical form the [execution-owned IR](../execution-ir-design.md#canonical-form) takes its
-`GraphID` from. This page states artifact version 1 and whole-model version 2. The field-by-field statement is the JSON
+`GraphID` from. This page states artifact version 2 and whole-model version 3. The field-by-field statement is the JSON
 Schema [`behavior-ir.schema.json`](../../reference/behavior-ir.schema.json), which says what
 every record and member is; a member that schema does not state is not in the form.
 
@@ -31,7 +31,7 @@ every record and member is; a member that schema does not state is not in the fo
 - A field added to a lowered record fails `TestClosedFormClassifiesEveryField` until it is
   written to the form or recorded as derived, as lowering's working state, or as a span.
 
-What is not implemented yet is listed under [What version 1 does not carry](#what-version-1-does-not-carry).
+What is not implemented yet is listed under [What the form does not carry yet](#what-the-form-does-not-carry-yet).
 
 ## Encoding
 
@@ -40,7 +40,8 @@ order the Go types declare them. A member whose value is absent, `false`, `0`, `
 list is left out, except the tables named below, which are always written. `<`, `>` and `&` are
 not escaped.
 
-`version` is `1` for an artifact and `2` for a model. Each decoder refuses any other version (`bir.VersionError`), a member it does not
+`version` is `2` for an artifact and `3` for a model; the version before each did not carry the
+element of a binding or of a pin valued by its own value. Each decoder refuses any other version (`bir.VersionError`), a member it does not
 know, one spelled in another case or stated twice, text after the document (`bir.ErrMalformed`)
 and a reference that names no record
 (`bir.RefError`, which gives the reference's path in the document).
@@ -218,7 +219,7 @@ that every related element specializes and redefines and its member under every 
 direct general has one, its traits and its ends, and of every element its metadata, and holds the answers to the
 semantic model's.
 
-## What version 1 does not carry
+## What the form does not carry yet
 
 - **Spans, document names and documentation.** The form does not change when a model is
   reformatted or moved; where a record was written belongs to the trace map.
@@ -236,4 +237,4 @@ semantic model's.
 - **Calculations.** A calculation body is not an artifact kind.
 - **The trace record format and the trace map**, each with its own schema.
 
-Each of these is added by a later version of the form; a reader of version 1 refuses it.
+Each of these is added by a later version of the form; a reader of this one refuses it.

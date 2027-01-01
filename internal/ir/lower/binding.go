@@ -14,17 +14,23 @@ import (
 type Binding struct {
 	Ends  [2]BindingEnd
 	Scope *symbols.Scope
-	Decl  *ast.Usage
+	decl  *ast.Usage
+	// Sym is the connector's symbol, the member of Scope it declares; nil where Scope declares none.
+	Sym *symbols.Symbol
 	// Origin is where the connector was written, Kind "binding"; it has no Path.
 	Origin program.Origin
-	// Multiplicity is the connector's own as written (`binding [1] bind …`), nil when none.
-	Multiplicity *ast.Multiplicity
+	// Name is the name a `bind` was written with, "" for one without and for another connector.
+	Name string
+	// multiplicity is the connector's own as written (`binding [1] bind …`), nil when none.
+	multiplicity *ast.Multiplicity
+	// Links is that multiplicity, how many links the binding has, its bounds read in Scope; nil when none is written.
+	Links *semantics.Range
 }
 
 // BindingEnd is one binding endpoint. Path is the runtime lvalue path, empty for
 // an end that is read as an expression — an indexed end `xs#(2)` selects one
 // element of a feature and is no feature to write through; Expr retains the
-// lossless expression for diagnostics and calc evaluation; Multiplicity is the
+// lossless expression for diagnostics and calc evaluation; multiplicity is the
 // end multiplicity as written (`bind [0..1] a = b`), nil when none.
 type BindingEnd struct {
 	Path string
@@ -35,7 +41,10 @@ type BindingEnd struct {
 	index ast.Node
 	// IndexID is Index in the table the binding was interned in.
 	IndexID      program.ExprID
-	Multiplicity *ast.Multiplicity
+	multiplicity *ast.Multiplicity
+	// Links is that multiplicity, how many links each value of the other end takes part
+	// in, its bounds read in the binding's scope; nil when none is written.
+	Links *semantics.Range
 	// Via leads from the binding's holder to the connector object an expression or a path end is
 	// read on, empty for the holder itself; Default marks the expression of a `default =` value.
 	Via     []Hop
@@ -81,14 +90,14 @@ func (b *Binding) Intern(exprs *ExprTable) {
 
 // ToBindings lowers binding connectors directly declared by a type or usage.
 // Namespace-owned bindings are intentionally left to callers to exclude.
-func ToBindings(decl ast.Node, scope *symbols.Scope) []Binding {
+func ToBindings(decl ast.Node, scope *symbols.Scope, model *semantics.Model) []Binding {
 	var out []Binding
 	for _, member := range declMembers(decl) {
 		u, ok := unwrapMembership(member).(*ast.Usage)
 		if !ok || u.Kind != ast.UsageBinding {
 			continue
 		}
-		binding, ok := lowerBinding(u, scope)
+		binding, ok := lowerBinding(u, scope, model)
 		if ok {
 			out = append(out, binding)
 		}
@@ -100,7 +109,7 @@ func ToBindings(decl ast.Node, scope *symbols.Scope) []Binding {
 // directly. ToBindings reads a declaration's members, which a package or
 // namespace body is not, so bindings owned there are collected from the
 // scope's own symbols.
-func NamespaceBindings(scope *symbols.Scope) []Binding {
+func NamespaceBindings(scope *symbols.Scope, model *semantics.Model) []Binding {
 	if scope == nil {
 		return nil
 	}
@@ -110,7 +119,7 @@ func NamespaceBindings(scope *symbols.Scope) []Binding {
 		if !ok || u.Kind != ast.UsageBinding {
 			return true
 		}
-		if binding, ok := lowerBinding(u, scope); ok {
+		if binding, ok := lowerBinding(u, scope, model); ok {
 			out = append(out, binding)
 		}
 		return true
@@ -118,7 +127,16 @@ func NamespaceBindings(scope *symbols.Scope) []Binding {
 	return out
 }
 
-func lowerBinding(u *ast.Usage, scope *symbols.Scope) (Binding, bool) {
+func lowerBinding(u *ast.Usage, scope *symbols.Scope, model *semantics.Model) (Binding, bool) {
+	binding, ok := writtenBinding(u, scope)
+	if ok {
+		binding.measure(model)
+	}
+	return binding, ok
+}
+
+// writtenBinding is the binding as written, its multiplicities not yet read.
+func writtenBinding(u *ast.Usage, scope *symbols.Scope) (Binding, bool) {
 	if u == nil {
 		return Binding{}, false
 	}
@@ -138,22 +156,55 @@ func lowerBinding(u *ast.Usage, scope *symbols.Scope) (Binding, bool) {
 		if _, failed := target.(*ast.ErrorNode); failed {
 			return Binding{}, false
 		}
-		ends[i] = BindingEnd{Path: FeaturePath(target), expr: target, Multiplicity: end.Multiplicity}
+		ends[i] = BindingEnd{Path: FeaturePath(target), expr: target, multiplicity: end.Multiplicity}
 		if index := end.AttachedIndex(); index != nil {
 			ends[i].expr, ends[i].index = end.AttachedSelection(), index
 		}
 	}
-	return Binding{Ends: ends, Scope: scope, Decl: u, Origin: bindingOrigin(u, scope), Multiplicity: u.Multiplicity}, true
+	return Binding{Ends: ends, Scope: scope, decl: u, Sym: scope.MemberDeclaring(u), Origin: bindingOrigin(u, scope), Name: bindName(u), multiplicity: u.Multiplicity}, true
+}
+
+// measure reads the multiplicities the binding writes as model evaluates their bounds
+// in its scope, constants alone where model is nil.
+func (b *Binding) measure(model *semantics.Model) {
+	links := func(written *ast.Multiplicity) *semantics.Range {
+		if written == nil {
+			return nil
+		}
+		if model == nil {
+			model = semantics.NewModel(nil)
+		}
+		r, _ := model.RangeIn(b.Scope, written)
+		return &r
+	}
+	b.Links = links(b.multiplicity)
+	for i := range b.Ends {
+		b.Ends[i].Links = links(b.Ends[i].multiplicity)
+	}
 }
 
 // LinksNothing reports a binding with an end or connector multiplicity of [0],
 // which links no value and so constrains neither feature (KerML 1.0 §7.4.9.2).
-func (b Binding) LinksNothing(model *semantics.Model) bool {
-	none := func(mult *ast.Multiplicity) bool {
-		r, ok := model.RangeIn(b.Scope, mult)
-		return ok && r.Upper.Known && !r.Upper.Infinite && r.Upper.Value == 0
+func (b Binding) LinksNothing() bool {
+	none := func(r *semantics.Range) bool {
+		return r != nil && r.Upper.Known && !r.Upper.Infinite && r.Upper.Value == 0
 	}
-	return none(b.Multiplicity) || none(b.Ends[0].Multiplicity) || none(b.Ends[1].Multiplicity)
+	return none(b.Links) || none(b.Ends[0].Links) || none(b.Ends[1].Links)
+}
+
+// declaredName is the name a binding's declaration goes by: the one written, else the name of
+// the feature it redefines; "" for neither and for no declaration.
+func declaredName(u *ast.Usage) string {
+	name, _ := ast.EffectiveName(u)
+	return name
+}
+
+// bindName is the name a `bind` was written with, "" for another connector.
+func bindName(u *ast.Usage) string {
+	if u.Kind != ast.UsageBinding {
+		return ""
+	}
+	return u.Ident.Name
 }
 
 func bindingOrigin(u *ast.Usage, scope *symbols.Scope) program.Origin {
@@ -192,7 +243,7 @@ func EndValueBindings(decl ast.Node, scope *symbols.Scope) []Binding {
 					{Path: endName + "." + name, expr: u.Value},
 					{expr: u.Value, Default: u.ValueIsDefault},
 				},
-				Scope: endScope, Decl: u, Origin: bindingOrigin(u, endScope),
+				Scope: endScope, decl: u, Sym: endScope.MemberDeclaring(u), Origin: bindingOrigin(u, endScope),
 			})
 		}
 	}
