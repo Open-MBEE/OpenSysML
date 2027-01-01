@@ -699,11 +699,7 @@ func (c *closer) performed(p *PerformedType) *bir.PerformedType {
 	if p == nil {
 		return nil
 	}
-	rec := &bir.PerformedType{Target: ast.QualifiedNameText(p.Target), Scope: c.scope(p.Scope)}
-	if p.Referrer != nil {
-		rec.Referrer, _ = ast.EffectiveName(p.Referrer)
-	}
-	return rec
+	return &bir.PerformedType{Target: p.Target, Referrer: p.Referrer, Scope: c.scope(p.Scope)}
 }
 
 func nodeNames(nodes []ast.Node) []string {

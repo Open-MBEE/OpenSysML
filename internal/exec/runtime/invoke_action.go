@@ -37,6 +37,10 @@ type actionInvocation struct {
 	// referrer is the usage owning a reference subsetting, whose own effective
 	// name is the one the target names (see resolve.ResolveReferenceTarget).
 	referrer ast.Node
+	// resolved is the action lowering resolved where the redefined node was declared, in
+	// place of target, chain and referrer; exprs is the table its performer is read from.
+	resolved *lower.PerformedType
+	exprs    *lower.ExprTable
 	// step is the usage declaring the invocation, whose metadata and parameters
 	// bind the performance; nil for an invocation no usage of the body declares.
 	step *symbols.Symbol
@@ -58,10 +62,29 @@ func (inv actionInvocation) performed(callee *symbols.Symbol) *symbols.Symbol {
 
 // name renders the action as invoked, for diagnostics: the whole chain of a `part.callee`.
 func (inv actionInvocation) name() string {
+	if p := inv.resolved; p != nil {
+		if p.Chained {
+			return p.Path
+		}
+		return p.Name
+	}
 	if inv.chain != nil {
 		return lower.FeaturePath(inv.chain)
 	}
 	return inv.target.Text()
+}
+
+// chained reports whether the invocation is a `part.callee`, performed by the object its operand denotes.
+func (inv actionInvocation) chained() bool {
+	return inv.chain != nil || inv.resolved != nil && inv.resolved.Chained
+}
+
+// simplyNamed reports whether the invocation names its action by one segment.
+func (inv actionInvocation) simplyNamed() bool {
+	if p := inv.resolved; p != nil {
+		return p.Simple
+	}
+	return inv.chain == nil && len(inv.target.Parts) == 1
 }
 
 // callInvocation is a call lowering read from a node or statement as the runtime performs it.
@@ -94,15 +117,10 @@ func nestedInvocationInGraph(graph *lower.ActionGraph, usage *ast.Usage) (action
 		return actionInvocation{}, false
 	}
 	performed, ok := graph.PerformedOf(nodeID(graph, usage))
-	if ok && performed.Target != nil {
-		return actionInvocation{target: performed.Target, scope: performed.Scope}, true
+	if !ok || !performed.Named {
+		return actionInvocation{}, false
 	}
-	if ok && performed.Referrer != nil {
-		inv, referenced := referencedInvocation(performed.Referrer)
-		inv.scope = performed.Scope
-		return inv, referenced
-	}
-	return actionInvocation{}, false
+	return actionInvocation{resolved: &performed, exprs: graph.Exprs, scope: performed.Scope}, true
 }
 
 func mergedTypedSubflowInvocation(graph *lower.ActionGraph, usage *ast.Usage) (actionInvocation, bool) {
@@ -115,10 +133,10 @@ func mergedTypedSubflowInvocation(graph *lower.ActionGraph, usage *ast.Usage) (a
 // mergedTypedInvocationAt is the action the node behind id merges the typed body of, if it does.
 func mergedTypedInvocationAt(graph *lower.ActionGraph, id program.NodeID) (actionInvocation, bool) {
 	typed, ok := graph.MergedTypeOf(id)
-	if !ok || typed.Target == nil {
+	if !ok || !typed.Named {
 		return actionInvocation{}, false
 	}
-	return actionInvocation{target: typed.Target, scope: typed.Scope}, true
+	return actionInvocation{resolved: &typed, exprs: graph.Exprs, scope: typed.Scope}, true
 }
 
 // nodeInvocation is the action a node's performance invokes: the one it names, or
@@ -152,15 +170,6 @@ func (e *performances) performedStep(at NodeRef) (*symbols.Symbol, error) {
 		return nil, err
 	}
 	return step, nil
-}
-
-// referencedInvocation is the action usage names by reference subsetting (lower.ReferencedCall).
-func referencedInvocation(usage *ast.Usage) (actionInvocation, bool) {
-	call, ok := lower.ReferencedCall(usage)
-	if !ok {
-		return actionInvocation{}, false
-	}
-	return callInvocation(call), true
 }
 
 // expressionInvocation reads an invocation expression as the action call it
@@ -331,10 +340,16 @@ func redefiningTypes(running *symbols.Symbol, self *Instance) []*symbols.Symbol 
 // performerOf is the object the callee runs as: for a `part.callee` target, the one
 // object the chain's operand denotes over the caller's values in ec; else self.
 func (ctx *Context) performerOf(ec *EvalContext, inv actionInvocation, self *Instance) (*Instance, error) {
-	if inv.chain == nil {
+	if !inv.chained() {
 		return self, nil
 	}
-	value, err := ec.Eval(inv.chain.Operand)
+	var value Value
+	var err error
+	if inv.resolved != nil {
+		value, err = ec.reading(inv.exprs).evalPayload(inv.resolved.Performer)
+	} else {
+		value, err = ec.Eval(inv.chain.Operand)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("eval performer of %s: %w", inv.name(), err)
 	}
@@ -453,7 +468,7 @@ func (f *calleeFrame) clone() bodyFrame { c := *f; return &c }
 // that one performance, as a run of the action named on an object does (performAction);
 // listener, if any, takes each write to the outputs of either.
 func (ctx *Context) beginOrJoinCallee(inv actionInvocation, sym *symbols.Symbol, self, occurrence *Instance, inputs map[string]Value, listener *outputListener) (*calleeFrame, error) {
-	if inv.chain != nil {
+	if inv.chained() {
 		exec, err := ctx.performanceOf(sym, self, inputs)
 		if err != nil {
 			return nil, err
@@ -556,17 +571,37 @@ func namedActionCandidates(
 	if inv.scope != nil {
 		scope = inv.scope
 	}
-	target := inv.target
-	if target == nil || len(target.Parts) == 0 {
+	target, performed := inv.target, inv.resolved
+	var name string
+	switch {
+	case performed != nil:
+		name = performed.Name
+	case target == nil || len(target.Parts) == 0:
 		return nil, nil, fmt.Errorf("empty action reference")
+	default:
+		name = target.Text()
 	}
-	name := target.Text()
 	if scope == nil || ctx.model.resolver == nil {
 		return nil, nil, fmt.Errorf("cannot resolve action %s: no scope", name)
 	}
 	var sym *symbols.Symbol
 	var ok bool
 	switch {
+	case performed != nil && performed.Referenced:
+		// Lowering resolved the reference hiding the referring declaration's own
+		// binding: a read no later context replays.
+		ctx.noteOpaqueRead()
+		sym, ok = performed.Callee, performed.Callee != nil
+	case performed != nil:
+		sym, ok = performed.Callee, performed.Callee != nil
+		if ctx.recordingReads() {
+			denoted, renders := ctx.denotation(sym, ok)
+			read := nameRead{query: queryQualified, name: spellSegments(performed.Segments, performed.Global)}
+			ctx.noteNameRead(scope, read, denoted, renders)
+		}
+		if ok {
+			sym = ctx.performedThrough(inv.step, sym)
+		}
 	case inv.chain != nil:
 		// A `::>` target is written in the usage's head, so it resolves in the
 		// scope enclosing the usage (as the document walk resolves it), not the
@@ -603,7 +638,7 @@ func namedActionCandidates(
 	if !ok || sym == nil {
 		return nil, nil, &UnresolvedActionError{Name: name}
 	}
-	if inv.referrer != nil && sym.Decl == inv.referrer {
+	if performed != nil && performed.Self || inv.referrer != nil && sym.Decl == inv.referrer {
 		return nil, nil, &UnresolvedActionError{Name: name, Detail: "a perform statement cannot perform itself"}
 	}
 	if !ctx.model.semantics.Performable(semantics.PerformsAction, sym) {
@@ -616,7 +651,7 @@ func namedActionCandidates(
 // the inherited sym a simple name wrote, by redefining it (KerML §7.3.4.5), the most
 // specific where several do; else sym.
 func (ctx *Context) redefiningAction(inv actionInvocation, sym *symbols.Symbol) *symbols.Symbol {
-	if inv.chain != nil || len(inv.target.Parts) != 1 {
+	if !inv.simplyNamed() {
 		return sym
 	}
 	performable := func(member *symbols.Symbol) bool {
