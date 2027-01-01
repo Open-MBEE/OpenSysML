@@ -118,6 +118,76 @@ one; a single blank line right after a `//` note is removed, and so are blank li
 and end of the file. The output ends with one newline, or is empty when the input is empty or
 holds only white space.
 
+#### Canonical spacing
+
+Between two tokens on a line the formatter writes one canonical spacing, whatever the author
+wrote, so every surface that formats — `-convert sysml`, Format Document, the syntax service —
+gives the same text:
+
+| Rule | Example |
+|---|---|
+| One space before `{`, and inside a one-line body; an empty body is `{}` | `part def A {}`, `enum def C { red; green; }` |
+| One space around `:`, `:>`, `:>>`, `::>`, `=`, `:=` and `=>` | `part x : A :> y = z;` |
+| One space around a binary operator, except a power | `a + b * c`, `x == y`, `r^2`, `r**2` |
+| No space after a prefix operator | `-1`, `~Port`, `@Meta`, `#tag`, `not x` keeps its space |
+| No space before `;` or `,`, one after `,` | `(a, b);` |
+| No space inside `( )` or `[ ]`, nor around `.`, `::`, `..` and `->` | `f(x)`, `a.b::c`, `[0..*]`, `xs->size()` |
+| A multiplicity, an index or an invocation's `(` joins the name before it | `wheels[4]`, `xs#(1)`, `f(x)` |
+| A unit stands one space after its number, and is written closed up | `9.81 [m/s^2]` |
+| A short name is closed up and set off by spaces | `part def <v> Vehicle;` |
+| One space before a note that ends a line | `part x; // why` |
+
+The style is fixed: there is no setting for it. Line length is not: the formatter wraps no line
+and joins none, so where a statement breaks across lines is the author's. In a file with a
+syntax error, a `+`, `-`, `<`, `>` or `[` the parser could not place keeps the spacing it was
+written with, and so do two words written as one (`3x`).
+
+#### `.editorconfig`
+
+The layout around that spacing is the project's to set, in an
+[`.editorconfig`](https://editorconfig.org) file. The command line and the language server read
+the file beside the model and the ones in the directories above it, up to the one stating
+`root = true`; a nearer file wins.
+
+```ini
+root = true
+
+[*.{sysml,kerml}]
+indent_style = space
+indent_size = 2
+end_of_line = lf
+```
+
+| Property | Effect | Without it |
+|---|---|---|
+| `indent_style` | `space` or `tab` | spaces (the editor's setting, in an editor) |
+| `indent_size` | Columns per level; `tab` takes `tab_width` | 4 (the editor's tab size, in an editor) |
+| `tab_width` | Columns per level when indenting with tabs; defaults to `indent_size` | |
+| `end_of_line` | `lf`, `crlf` or `cr` | the ending most of the file's lines have |
+| `insert_final_newline` | `false` ends the file at its last token | one final newline |
+| `sysml_keep_line_breaks` | `true` keeps the author's line breaks, as `-keep-line-breaks` does | statements laid out one per line |
+
+Any other property is ignored, `max_line_length` among them, and trailing white space is always
+removed. On the command line `-keep-line-breaks` outranks `sysml_keep_line_breaks`; in an editor
+the file outranks the editor's own tab settings and its `keepLineBreaks` setting, so everyone
+working on the project gets the project's layout. Text read from standard input is laid out as a
+file in the working directory would be. A surface with no file system — the syntax service,
+WebAssembly, the gRPC and MCP `Convert` — reads no `.editorconfig`: the syntax service's `Format`
+takes the layout its caller resolved, and the others write the defaults.
+
+#### Checking without writing
+
+`sysml -convert sysml -check a.sysml b.sysml` writes nothing. It prints the name of each file
+whose text is not what the conversion would write, one per line, and exits `1` if it printed
+any, `0` otherwise, so a CI job or a pre-commit hook can hold a project to the canonical form:
+
+```bash
+git ls-files '*.sysml' '*.kerml' | xargs sysml -convert sysml -check
+```
+
+It honours `.editorconfig` and `-keep-line-breaks` as the conversion does, and a file with a
+syntax error stops the run with status `2`.
+
 The later lines of a multi-line comment or note move with its first: a line opening with `*` goes
 one column in from the first line's indentation (two in a `//*` note), any other keeps its column
 relative to the opening `/*` or `//*`, stopping at the left margin. A comment's body leaves that

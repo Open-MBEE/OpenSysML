@@ -352,8 +352,12 @@ implementation does not derive stays absent (default off)
 .TP
 .B \-keep\-line\-breaks
 With \-convert sysml or kerml, keep the author's line breaks and fix
-indentation and spacing only, instead of laying statements out one per line
-(default off)
+indentation and spacing only, instead of laying statements out one per line;
+given, it overrides an .editorconfig's sysml_keep_line_breaks (default off)
+.TP
+.B \-check
+With \-convert sysml or kerml, write nothing: name each file whose text is not
+what the conversion would write, and exit 1 if there is one (default off)
 .TP
 .B \-include\-implied
 With \-convert ttl or api\-json of a model in the notation, include the

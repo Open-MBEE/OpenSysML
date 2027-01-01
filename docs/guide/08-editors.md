@@ -76,6 +76,10 @@ stays on one line, while indentation, spacing and blank lines are still fixed â€
 start and again whenever it changes, with no restart. Another editor sets the same setting, or
 starts the server with `sysml-lsp -keep-line-breaks`.
 
+A project's [`.editorconfig`](07-saving-and-rdf.md#editorconfig) outranks these editor settings:
+its indentation, line ending and `sysml_keep_line_breaks` apply to every file it covers, in every
+editor, so a project is laid out one way whoever formats it.
+
 ### Member summaries in hovers
 
 Hovering a definition or usage â€” or a reference to one, such as the type of a usage being

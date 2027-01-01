@@ -155,6 +155,13 @@ server with `-keep-line-breaks` instead. Both correspond to the CLI's
 `-convert sysml -keep-line-breaks` and to the `keepLineBreaks` field of the syntax service's
 `Format` request ([WebAssembly](wasm.md#the-syntax-service)).
 
+A project's [`.editorconfig`](../guide/07-saving-and-rdf.md#editorconfig) outranks both this
+setting and the client's `tabSize` and `insertSpaces`: for a document on disk the server reads
+the files beside and above it on every formatting request, and each property one of them states
+— `indent_style`, `indent_size`, `tab_width`, `end_of_line`, `insert_final_newline`,
+`sysml_keep_line_breaks` — replaces the client's value. A property no file states keeps the
+client's. A bundled library document and a notebook cell with no file path read none.
+
 ## Hover member summary (settings)
 
 A hover on a definition or usage, or on a reference to one, lists its named members after
