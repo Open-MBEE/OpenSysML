@@ -1,0 +1,13 @@
+{
+  "type": "instance",
+  "instantiate": "test::p",
+  "libraries": true,
+  "slots": {
+    "underValue": {"type": "Undetermined", "value": "[1..*]"},
+    "underHolds": {"type": "Undetermined", "value": "[1]"},
+    "validValue": {"type": "Undetermined", "value": "[1]"},
+    "validHolds": {"type": "Undetermined", "value": "[1]"},
+    "besideValue": {"type": "Undetermined", "value": "[1..*]"},
+    "besideHolds": {"type": "Undetermined", "value": "[1]"}
+  }
+}
