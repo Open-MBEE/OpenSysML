@@ -215,3 +215,36 @@ func TestMultiplicityPartOfFlagsAlone(t *testing.T) {
 		}
 	}
 }
+
+// A flag after a short name alone is the multiplicity part, not the transition's name.
+func TestTransitionShortNameThenFlag(t *testing.T) {
+	file, p := parseSpecForm(t, "state def S { state a; state b; transition <t> ordered first a then b; }")
+	if len(p.Diagnostics) != 0 {
+		t.Fatalf("diagnostics = %v, want none", p.Diagnostics)
+	}
+	tm := findNode[*ast.TransitionMember](t, file)
+	if tm.ShortName != "t" || tm.Name != "" || !tm.IsOrdered {
+		t.Errorf("short name = %q name = %q ordered = %t, want short name t, no name, ordered", tm.ShortName, tm.Name, tm.IsOrdered)
+	}
+}
+
+// Specializations after the multiplicity part may be spelled with their keywords
+// (SysML v2 8.2.2.16: `FeatureSpecialization+ MultiplicityPart? FeatureSpecialization*`).
+func TestAcceptPayloadKeywordSpecializationAfterMultiplicity(t *testing.T) {
+	for _, part := range []string{"ordered", "[1]", "[1] nonunique"} {
+		file, p := parseSpecForm(t, "action def A { accept msg : M "+part+" subsets original; }")
+		if len(p.Diagnostics) != 0 {
+			t.Fatalf("%s: diagnostics = %v, want none", part, p.Diagnostics)
+		}
+		var payload *ast.Usage
+		ast.Inspect(file, func(n ast.Node) bool {
+			if u, ok := n.(*ast.Usage); ok && u.Ident.Name == "msg" {
+				payload = u
+			}
+			return true
+		})
+		if payload == nil || len(payload.Relationships) != 2 {
+			t.Errorf("%s: payload = %#v, want a typing and a subsetting", part, payload)
+		}
+	}
+}

@@ -3088,7 +3088,7 @@ func (p *Parser) parsePayloadParameter() *ast.Usage {
 					param.Multiplicity = p.parseMultiplicity()
 				}
 				p.parsePayloadFlags(param)
-				if p.atPayloadOperator() {
+				if p.atPayloadOperator() || p.atRelationshipKeyword() {
 					param.Relationships = append(param.Relationships, p.parseRelationships(declFeature)...)
 				}
 			}
@@ -3486,7 +3486,12 @@ func (p *Parser) parseTransitionMember(start int) ast.Node {
 	// `transition t : T first a then b;` (SysML v2 8.2.2.18.3 `( UsageDeclaration 'first' )?`).
 	var decl ast.Usage
 	if end := p.pastTransitionDeclaration(0); end > 0 && p.peekIsKeyword(end, "first") {
-		id = p.parseIdentification()
+		if p.at(lexer.Lt) {
+			// After a short name a flag is the multiplicity part, not the name: `<t> ordered first a`.
+			id = p.parseIdentificationStopping("ordered", "nonunique")
+		} else {
+			id = p.parseIdentification()
+		}
 		if !p.atKeyword("first") {
 			decl = ast.Usage{Kind: ast.UsageTransition, Keyword: "transition"}
 			p.parseFeatureSpecializationPart(&decl)

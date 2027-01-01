@@ -40,7 +40,8 @@
               (LiteralInteger value="1"))
             (FeatureReference name="key"))
           (TransitionMember source="off" target="engaged" name="t3" ordered=true)
-          (TransitionMember source="off" target="engaged" name="t4" nonunique=true)))
+          (TransitionMember source="off" target="engaged" name="t4" nonunique=true)
+          (TransitionMember source="off" target="engaged" shortName="t5" ordered=true)))
       (Membership visibility="default"
         (Definition kind="action" abstract=false variation=false name="Receive"
           (Membership visibility="default"
@@ -71,6 +72,14 @@
               (Membership visibility="default"
                 (Usage kind="attribute" name="repeated" ref=true direction="out" composite=false derived=false ordered=false nonunique=true
                   (Relationship kind="typing" target=M
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Membership visibility="default"
+                (Usage kind="attribute" name="keyed" ref=true direction="out" composite=false derived=false ordered=true nonunique=false
+                  (Relationship kind="typing" target=M
+                    (*ast.QualifiedName))
+                  (Relationship kind="subsets" target=msg
                     (*ast.QualifiedName))))))))
       (Membership visibility="default"
         (Definition kind="action" abstract=false variation=false name="Stop"

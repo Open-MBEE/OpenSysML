@@ -5549,6 +5549,12 @@ func (p *Parser) pastIdentification(i int) int {
 // transition states at offset i before its `first`, or past its identification alone if none closes it.
 func (p *Parser) pastTransitionDeclaration(i int) int {
 	end := p.pastIdentification(i)
+	// After a short name a flag is the multiplicity part, not the name: `<t> ordered first a`.
+	if short := i + 3; end == short+1 && p.peekN(i).Kind == lexer.Lt {
+		if tok := p.peekN(short); tok.Kind == lexer.Keyword && (tok.KeywordID == "ordered" || tok.KeywordID == "nonunique") {
+			end = short
+		}
+	}
 	switch p.peekN(end).Kind {
 	case lexer.Colon, lexer.ColonGt, lexer.ColonGtGt, lexer.ColonColonGt, lexer.LBracket:
 	default:
