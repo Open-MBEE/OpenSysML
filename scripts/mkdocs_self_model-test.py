@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Tests for scripts/mkdocs_self_model.py. Run: python3 scripts/mkdocs_self_model-test.py"""
+
+import importlib.util
+import logging
+import pathlib
+import sys
+import tempfile
+import types
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("mkdocs_self_model", HERE / "mkdocs_self_model.py")
+hook = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hook)
+
+DOCUMENT = "# OpenSysML Architecture\n\nIntro.\n\n## The analysis pipeline\n\n| stage |\n"
+
+
+def page(src_uri: str):
+    return types.SimpleNamespace(file=types.SimpleNamespace(src_uri=src_uri))
+
+
+def tree(root: pathlib.Path, script: str) -> tuple:
+    """A tree holding one model file and a command that stands in for sysml."""
+    (root / "model").mkdir()
+    (root / "model" / "a.sysml").write_text("package A;\n", encoding="utf-8")
+    (root / "render.py").write_text(script, encoding="utf-8")
+    return (sys.executable, "render.py")
+
+
+WRITES = "import pathlib, sys\npathlib.Path(sys.argv[-1], 'Doc.md').write_text(%r)\n"
+
+
+class SpliceTest(unittest.TestCase):
+    def test_document_replaces_the_marker_without_its_title(self):
+        out = hook.splice(f"# Page\n\nLead.\n\n{hook.MARKER}\n", hook.PAGE, DOCUMENT)
+        self.assertEqual(out, "# Page\n\nLead.\n\nIntro.\n\n## The analysis pipeline\n\n| stage |\n")
+
+    def test_a_page_without_the_marker_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            hook.splice("# Page\n", hook.PAGE, DOCUMENT)
+
+    def test_a_page_with_two_markers_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            hook.splice(f"{hook.MARKER}\n{hook.MARKER}\n", hook.PAGE, DOCUMENT)
+
+
+class RenderTest(unittest.TestCase):
+    def render(self, script: str, **kwargs):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            command = tree(root, script)
+            return hook.render_document(command=command, root=root, model_dir="model", document="Doc.md", **kwargs)
+
+    def test_the_rendered_document_is_returned(self):
+        self.assertEqual(self.render(WRITES % DOCUMENT), DOCUMENT)
+
+    def test_the_command_is_given_the_model_files(self):
+        script = "import pathlib, sys\npathlib.Path(sys.argv[-1], 'Doc.md').write_text('# ' + ' '.join(sys.argv[1:-1]))\n"
+        self.assertEqual(self.render(script), "# model/a.sysml -render-documents")
+
+    def test_a_failing_render_is_an_error_naming_what_failed(self):
+        with self.assertRaisesRegex(ValueError, "unresolved name"):
+            self.render("import sys\nprint('unresolved name', file=sys.stderr)\nsys.exit(1)\n")
+
+    def test_a_render_that_writes_no_document_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "was not rendered"):
+            self.render("pass\n")
+
+    def test_a_document_without_a_title_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "no title"):
+            self.render(WRITES % "Intro.\n")
+
+    def test_no_model_file_is_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "no model file"):
+                hook.render_document(command=("true",), root=pathlib.Path(tmp), model_dir="model")
+
+    def test_a_missing_toolchain_is_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            tree(root, "")
+            with self.assertRaisesRegex(ValueError, "not found"):
+                hook.render_document(command=("no-such-command-here",), root=root, model_dir="model")
+
+
+class HookTest(unittest.TestCase):
+    def setUp(self):
+        self.saved = hook._document
+
+    def tearDown(self):
+        hook._document = self.saved
+
+    def test_other_pages_are_left_alone(self):
+        hook._document = DOCUMENT
+        self.assertEqual(hook.on_page_markdown(f"x {hook.MARKER}", page("internals/architecture.md")), f"x {hook.MARKER}")
+
+    def test_the_page_takes_the_document(self):
+        hook._document = DOCUMENT
+        out = hook.on_page_markdown(f"# Page\n\n{hook.MARKER}\n", page(hook.PAGE))
+        self.assertIn("## The analysis pipeline", out)
+        self.assertNotIn(hook.MARKER, out)
+
+    def test_an_unrendered_document_warns_so_a_strict_build_fails(self):
+        hook._document = None
+        with self.assertLogs(hook.log, logging.WARNING):
+            hook.on_page_markdown(f"{hook.MARKER}\n", page(hook.PAGE))
+
+    def test_the_committed_page_holds_the_marker_once(self):
+        text = (hook.ROOT / "docs" / hook.PAGE).read_text(encoding="utf-8")
+        self.assertEqual(text.count(hook.MARKER), 1)
+
+    def test_the_model_declares_the_document_the_hook_reads(self):
+        model = (hook.ROOT / hook.MODEL_DIR / "document.sysml").read_text(encoding="utf-8")
+        package, _, name = hook.DOCUMENT.removesuffix(".md").partition("-")
+        self.assertIn(f"package {package}", model)
+        self.assertIn(name, model)
+
+
+if __name__ == "__main__":
+    unittest.main()

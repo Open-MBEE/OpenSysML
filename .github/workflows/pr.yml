@@ -1807,6 +1807,10 @@ jobs:
       - name: Check the test-suite figures hook
         run: python3 scripts/mkdocs_suite_figures-test.py
 
+      # The architecture page is rendered from the self-model when the site is built, never committed.
+      - name: Check the architecture document hook
+        run: python3 scripts/mkdocs_self_model-test.py
+
       # Sphinx roles in the Python docstrings are rewritten when the site is built.
       - name: Check the Sphinx-role rewriting hook
         run: python3 scripts/griffe_sphinx_roles-test.py

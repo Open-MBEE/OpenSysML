@@ -104,6 +104,7 @@ hooks:
   - scripts/mkdocs_landing.py
   - scripts/mkdocs_census.py
   - scripts/mkdocs_suite_figures.py
+  - scripts/mkdocs_self_model.py
   - scripts/mkdocs_install_scripts.py
 
 markdown_extensions:
@@ -123,7 +124,12 @@ markdown_extensions:
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite
-  - pymdownx.superfences
+  # The architecture document the self-model renders states its diagrams as mermaid blocks.
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
 
@@ -362,6 +368,7 @@ nav:
       - Internals:
           - internals/README.md
           - internals/architecture.md
+          - internals/architecture-model.md
           - internals/testing.md
           - internals/performance.md
           - internals/interface-records.md
