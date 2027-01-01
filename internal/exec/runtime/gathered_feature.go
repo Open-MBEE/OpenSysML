@@ -114,14 +114,19 @@ func (ec *EvalContext) valueOf(g *gathered, feat scopedExpr, name string) (held 
 	return []Value{eitherValue(g, sure[0], fallback)}, true, nil
 }
 
-// fallbackCount is how many values the `default` of feat, named name, gives where it applies. It may
-// not, so one that cannot be evaluated fails no read: it gives as many as the feature states.
+// fallbackCount is how many values the `default` of feat, named name, gives where it applies: one that
+// cannot be evaluated may not apply, so it gives what feat states; a value feat cannot hold is an error.
 func (ec *EvalContext) fallbackCount(feat scopedExpr, name string) (semantics.Range, error) {
+	bound, ok := ec.valuedFeature(name)
+	if !ok {
+		return openRange(), nil
+	}
 	commit, rollback := ec.ctx.beginJournal()
-	val, _, err := ec.valuedFeatureValue(name)
+	val, err := ec.evaluatedFeature(bound, name)
 	if err == nil {
 		commit()
-		return countOf(val), nil
+		val, err = ec.conformFeature(bound, val)
+		return countOf(val), err
 	}
 	rollback()
 	if endsRun(err) {

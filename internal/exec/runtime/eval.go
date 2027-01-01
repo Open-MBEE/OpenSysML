@@ -142,21 +142,34 @@ func (ec *EvalContext) valuedFeatureValue(name string) (val Value, ok bool, err 
 	if !ok {
 		return Value{}, false, nil
 	}
+	val, err = ec.evaluatedFeature(bound, name)
+	if err != nil {
+		return val, true, err
+	}
+	val, err = ec.conformFeature(bound, val)
+	return val, true, err
+}
+
+// evaluatedFeature is what the expression of bound, the feature named name, evaluates to.
+func (ec *EvalContext) evaluatedFeature(bound scopedExpr, name string) (Value, error) {
 	if ec.resolving == nil {
 		ec.resolving = map[string]bool{}
 	}
 	ec.resolving[name] = true
-	val, err = ec.evalIn(bound.scope).inEnv(bound.env).Eval(bound.expr)
-	delete(ec.resolving, name)
-	if err != nil || bound.decl == nil {
-		return val, true, err
+	defer delete(ec.resolving, name)
+	return ec.evalIn(bound.scope).inEnv(bound.env).Eval(bound.expr)
+}
+
+// conformFeature holds val as the value of the feature bound declares, if any.
+func (ec *EvalContext) conformFeature(bound scopedExpr, val Value) (Value, error) {
+	if bound.decl == nil {
+		return val, nil
 	}
 	held := bound.held
 	if held == nil {
 		held = bound.decl
 	}
-	val, err = ec.conformBodyDeclared(held, val)
-	return val, true, err
+	return ec.conformBodyDeclared(held, val)
 }
 
 // conformBodyDeclared holds val as the value of a declaration a body carries: its count

@@ -1,0 +1,11 @@
+{
+  "type": "instance",
+  "instantiate": "test::p",
+  "libraries": true,
+  "slots": {
+    "overHolds": {"error": "feature value test::P::over::xs: multiplicity violation: 2 value(s) bound to a feature with multiplicity upper bound 1"},
+    "underHolds": {"error": "feature value test::P::under::mid: multiplicity violation: 2 value(s) bound to a feature with multiplicity upper bound 1"},
+    "typedHolds": {"error": "feature value test::P::typed::xs: type mismatch: cannot write \"s\" (string) to a feature typed by Integer"},
+    "replacedHolds": {"type": "Boolean", "value": true}
+  }
+}
