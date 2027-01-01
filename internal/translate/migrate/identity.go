@@ -420,7 +420,15 @@ func (m *migration) settledIdentities(notation []byte) []byte {
 // settleOwn drops the annotations of a source xmi:id that give way to another written for
 // it, and with a message's own those made beside it, noting which declaration keeps the id.
 func (m *migration) settleOwn(id string, own, others []madeLine, view bool, dropped map[string]bool) {
-	if len(own) == 0 || len(others) == 0 && !view {
+	if len(others) == 0 && !view {
+		// Only such annotations are written for it: a message's yields to a parameter's.
+		made := slices.IndexFunc(own, func(l madeLine) bool { return l.e.ID != id })
+		if made < 0 || !slices.ContainsFunc(own, func(l madeLine) bool { return l.e.ID == id }) {
+			return
+		}
+		others, own = own[made:made+1], slices.Delete(slices.Clone(own), made, made+1)
+	}
+	if len(own) == 0 {
 		return
 	}
 	holder := m.identityHolder(id, others)
@@ -428,6 +436,7 @@ func (m *migration) settleOwn(id string, own, others []madeLine, view bool, drop
 		dropped[l.line] = true
 		if l.e.ID != id {
 			m.note(l.e, noIdentityWritten+l.name+": "+id+" is the xmi:id of another element as well, the identity of "+holder)
+			m.standsWithout(id, l.e)
 			continue
 		}
 		m.note(l.e, "its xmi:id is not written as its identity: "+id+" is the xmi:id of another element as well, the identity of "+holder)
@@ -440,13 +449,24 @@ func (m *migration) settleOwn(id string, own, others []madeLine, view bool, drop
 					return false
 				}
 				dropped[beside.line] = true
-				if m.identifiedBy[made] == l.e {
-					delete(m.identifiedBy, made)
-					delete(m.besideOwn, made)
-				}
 				return true
 			})
+			m.standsWithout(made, l.e)
+			if m.identifiedBy[made] != l.e {
+				continue
+			}
+			// Another declaration written with the id keeps it, and is the one identified by it.
+			if delete(m.identifiedBy, made); len(m.madeLines[made]) > 0 {
+				m.identifiedBy[made] = m.madeLines[made][len(m.madeLines[made])-1].e
+			}
 		}
+	}
+}
+
+// standsWithout forgets that id stands only where an identity made of e's xmi:id does.
+func (m *migration) standsWithout(id string, e *sysmlv1.Element) {
+	if beside := m.besideOwn[id]; beside == e.ID || strings.HasPrefix(beside, e.ID+"-") {
+		delete(m.besideOwn, id)
 	}
 }
 

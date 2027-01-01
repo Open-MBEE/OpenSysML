@@ -234,6 +234,82 @@ func TestMessageWithoutANameGivesWayToADeclarationMadeForAnotherElement(t *testi
 	}
 }
 
+// A message written without a name gives way to the parameter another document's call binds
+// with its xmi:id, where nothing else is written for it; develop writes the id for neither.
+func TestMessageWithoutANameGivesWayToAnotherCallsParameter(t *testing.T) {
+	interaction := fixtureWith(t, "rig_interactions")
+	other := []byte(strings.NewReplacer(`"_`, `"_z`, ` _`, ` _z`, `name="Model"`, `name="Other"`).Replace(string(interaction)))
+	other = bytes.ReplaceAll(other, []byte("_zmSpinRpm"), []byte("_mSpin2"))
+	const holder = "Other::Rig::Spinup::m::spinReceived::spinCall::rpm"
+	for name, documents := range map[string][][]byte{
+		"the interaction's document first": {interaction, other},
+		"the other document first":         {other, interaction},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, err := migrate.MigrateOptions("rig.zip", xmiArchive(t, documents...), migrate.Options{ProjectID: "p"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantClean(t, "rig.sysml", r)
+			wantIdentityLine(t, r.Notation, holder, "_mSpin2")
+			if n := bytes.Count(r.Notation, []byte(`id = "_mSpin2"`)); n != 1 {
+				t.Errorf("_mSpin2 is written %d times", n)
+			}
+			wantNoMadeIdentity(t, r.Notation, "_mSpin2-call")
+			wantNoMadeIdentity(t, r.Notation, "_mSpin2Rpm")
+		})
+	}
+}
+
+// A class keeping the id of an unnamed message's parameter is still checked against the ids
+// derived of others, and keeps it where the message's own id is taken back afterwards.
+func TestClassKeepingAParametersIdOfAMessageWithoutAName(t *testing.T) {
+	class := func(id, name string) string {
+		return `<packagedElement xmi:type="uml:Class" xmi:id="` + id + `" name="` + name + `"/>`
+	}
+	rig := fixtureWith(t, "rig_interactions")
+	checked := bytes.ReplaceAll(rig, []byte("_mSpin2Rpm"), []byte("_n_om"))
+	takenBack := bytes.ReplaceAll(bytes.ReplaceAll(rig, []byte("_mSpin2Rpm"), []byte("_w9")), []byte("_mSpin2"), []byte("_q_om"))
+	for kind, c := range map[string]struct {
+		interaction, other []byte
+		written            map[string]string
+		unwritten          []string
+	}{
+		"the class's id is the owning-membership id of another": {
+			checked,
+			secondModel(class("_mSpin2", "A") + class("_n_om", "B") + class("_n", "K")),
+			map[string]string{"_mSpin2": "Second::A", "_n": "Second::K"},
+			[]string{"_n_om", "_mSpin2-call"},
+		},
+		"the message's id is taken back": {
+			takenBack,
+			secondModel(class("_w9", "B") + class("_q", "Q")),
+			map[string]string{"_w9": "Second::B", "_q": "Second::Q"},
+			[]string{"_q_om", "_q_om-call"},
+		},
+	} {
+		for name, documents := range map[string][][]byte{
+			"the interaction's document first": {c.interaction, c.other},
+			"the other document first":         {c.other, c.interaction},
+		} {
+			t.Run(kind+", "+name, func(t *testing.T) {
+				r, err := migrate.MigrateOptions("rig.zip", xmiArchive(t, documents...), migrate.Options{ProjectID: "p"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				wantClean(t, "rig.sysml", r)
+				table, idx := identityTable(t, r.Notation)
+				for id, holder := range c.written {
+					wantIdentity(t, table, idx, holder, id, "p")
+				}
+				for _, id := range c.unwritten {
+					wantNoMadeIdentity(t, r.Notation, id)
+				}
+			})
+		}
+	}
+}
+
 // A call's target pin keeps the id where the flow feeding it reaches it; read before the
 // message's document the flow reaches the message, no pin is written and the message keeps it.
 func TestMessageWithoutANameAndACallTargetPinOfItsId(t *testing.T) {
