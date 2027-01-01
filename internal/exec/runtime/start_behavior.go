@@ -6,7 +6,6 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // startEffect runs a `perform obj.beh.start`: the object named (self for a bare
@@ -22,30 +21,36 @@ func (ctx *Context) startEffect(ec *EvalContext, s lower.Effect, self *Instance)
 // startTarget is the object a start's chain names and the member of its type the
 // behavior is bound by, resolved where the statement was written.
 func (ctx *Context) startTarget(ec *EvalContext, s lower.Effect, self *Instance) (*Instance, *symbols.Symbol, error) {
+	started := s.Started
+	if started == nil {
+		return nil, nil, fmt.Errorf("%w: the start was lowered without what it begins", errNoSuchBehavior)
+	}
 	inst := self
-	if chain, ok := s.Target.(*ast.FeatureChainExpr); ok {
-		value, err := ec.Eval(chain.Operand)
+	if started.Chained {
+		value, err := ec.evalPayload(started.Performer)
 		if err != nil {
-			return nil, nil, fmt.Errorf("eval the object of %s: %w", exprText(treeOf(ec.exprs, s.TargetExprID)), err)
+			return nil, nil, fmt.Errorf("eval the object of %s.start: %w", started.Text, err)
 		}
 		value = soleElement(value)
 		if value.Kind != ValInstance {
 			return nil, nil, fmt.Errorf("%w: %s is started on %s, which is no one object",
-				errPerformerNotObject, exprText(s.Target), FormatValue(value))
+				errPerformerNotObject, started.Text, FormatValue(value))
 		}
+		var ok bool
 		if inst, ok = ctx.Instance(value.Instance); !ok {
 			return nil, nil, fmt.Errorf("%w: %s is started on object #%d, which no longer exists",
-				errPerformerNotObject, exprText(s.Target), value.Instance)
+				errPerformerNotObject, started.Text, value.Instance)
 		}
 	}
 	if inst == nil {
-		return nil, nil, fmt.Errorf("%w: no object to start %s on", errNoSuchBehavior, exprText(s.Target))
+		return nil, nil, fmt.Errorf("%w: no object to start %s on", errNoSuchBehavior, started.Text)
 	}
-	member, ok := ctx.resolveReferenceTarget(s.Scope, s.Node, s.Target)
-	if !ok || member == nil {
-		return nil, nil, fmt.Errorf("unresolved behavior reference: %s", exprText(s.Target))
+	// Lowering resolved the reference hiding the statement's own binding: a read no later context replays.
+	ctx.noteOpaqueRead()
+	if started.Member == nil {
+		return nil, nil, fmt.Errorf("unresolved behavior reference: %s", started.Text)
 	}
-	return inst, member, nil
+	return inst, started.Member, nil
 }
 
 // startBehaviorOn attaches the object's own execution of the behavior member binds and

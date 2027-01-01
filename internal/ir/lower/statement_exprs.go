@@ -46,6 +46,9 @@ func withExprs(stmt Statement, exprs *ExprTable) Statement {
 		return s
 	case Effect:
 		id(&s.TargetExprID, s.targetExpr, s.Scope)
+		if s.Kind == EffectStart && s.Started == nil {
+			s.Started = startedBehaviorOf(s.Node, s.Target, s.Scope, exprs)
+		}
 		return s
 	}
 	return stmt
