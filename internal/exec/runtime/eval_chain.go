@@ -184,6 +184,15 @@ func (ec *EvalContext) operandChainValue(operand Value, base ast.Node, parts []a
 			return Value{}, fmt.Errorf("instance ID %d not found", operand.Instance)
 		}
 	}
+	if len(elementsOf(operand)) == 0 {
+		if sym, ok := ec.chainBaseSymbol(base); ok {
+			if inst, fv, runs := ec.unheldRunsNamed(sym); len(runs) != 0 {
+				if val, ok, err := ec.runsMember(inst, fv, runs, parts); ok {
+					return val, err
+				}
+			}
+		}
+	}
 	// An undetermined value a feature holds is chained as that feature's, so its
 	// members are the ones the feature declares however the value was computed.
 	if u := operand.Undetermined(); u != nil && u.feature == nil {
@@ -438,9 +447,22 @@ func (ec *EvalContext) chainObjectMember(value Value, parts []ast.NameSegment, f
 	if slot, ok := ec.ctx.featureSlot(inst, ec.chainMember(parts)); ok {
 		name = slot
 	}
+	if run, ok := ec.ctx.runStoodFor(inst, ec.frames); ok {
+		if fv := inst.FeatureValues[name]; fv != nil {
+			ec.ctx.noteRead(inst, fv)
+		}
+		if val, ok, err := ec.runMember(run, name, parts); ok {
+			return val, err
+		}
+	}
 	fvDecl, ok := inst.FeatureValues[name]
 	if !ok {
 		return ec.chainUnheldMember(inst, name, rest, from)
+	}
+	if runs := ec.ctx.unheldRuns(inst, fvDecl); len(runs) != 0 && len(rest) != 0 {
+		if val, ok, err := ec.runsMember(inst, fvDecl, runs, rest); ok {
+			return val, err
+		}
 	}
 	// A variant named through the variation feature it belongs to is the choice
 	// itself, not a member of the variation's value.
@@ -450,6 +472,50 @@ func (ec *EvalContext) chainObjectMember(value Value, parts []ast.NameSegment, f
 		}
 	}
 	return ec.chainFeatureValue(inst, name, rest, from)
+}
+
+// runMember reads the chain parts, whose first member run holds under name, from run; false
+// where the run holds no such feature, which its object then answers as declared.
+func (ec *EvalContext) runMember(run ownedRun, name string, parts []ast.NameSegment) (Value, bool, error) {
+	if run.action != nil {
+		if _, node, err := run.action.root.subaction(name, nil); node {
+			if errors.Is(err, errNodeNotPerformed) {
+				return Value{}, false, nil
+			}
+			val, err := ec.evalSubactionPath(run.action.root, parts)
+			return val, true, err
+		}
+	}
+	data, key := run.dataFrame(name)
+	val, held, err := data.read(ec.ctx, key)
+	if err != nil || !held {
+		return Value{}, err != nil, err
+	}
+	val, err = ec.chainMemberValue(val, parts[1:], name)
+	return val, true, err
+}
+
+// runsMember reads the chain parts from each of runs, which self keeps under fv, in begin order;
+// false where none holds its first member.
+func (ec *EvalContext) runsMember(self *Instance, fv *FeatureValue, runs []ownedRun, parts []ast.NameSegment) (Value, bool, error) {
+	var collected []Value
+	ran := false
+	for _, run := range runs {
+		val, ok, err := ec.runMember(run, parts[0].Text, parts)
+		if err != nil {
+			return Value{}, true, err
+		}
+		if ok {
+			ran = true
+			collected = append(collected, elementsOf(val)...)
+		}
+	}
+	if !ran {
+		return Value{}, false, nil
+	}
+	ec.ctx.noteRead(self, fv)
+	val, _, err := ec.ctx.answerSequence(collected)
+	return val, true, err
 }
 
 // chainThroughStructured continues a chain through an array, vector, quantity or frame

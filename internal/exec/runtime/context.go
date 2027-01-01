@@ -189,6 +189,8 @@ type Context struct {
 	// coverageGaps holds the constructs this run performed in one order without
 	// a choice point, recorded once each (coverage_gap.go).
 	coverageGaps map[CoverageGap]bool
+	// unevaluated holds, by satisfaction, why one could not be evaluated at a state reached.
+	unevaluated map[*symbols.Symbol]string
 	// coverage holds the states this run entered and the transitions it took,
 	// qualified by the object running the machine, whether or not it is traced.
 	coverage map[coverageKey]CoverageEntry

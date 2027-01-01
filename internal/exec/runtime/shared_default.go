@@ -598,6 +598,10 @@ func (ctx *Context) declaredAlong(inst *Instance, path []string, sources []*Feat
 		return sources, false
 	}
 	sources = append(sources, fv)
+	// A behavior that ran holds what its run left, not what it declares.
+	if slices.ContainsFunc(inst.runs, func(run ownedRun) bool { return run.feature == fv }) {
+		return sources, false
+	}
 	if !fv.Materialized {
 		return sources, true
 	}

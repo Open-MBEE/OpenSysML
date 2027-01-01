@@ -2636,6 +2636,7 @@ schedule. The verdicts:
 |---------|-------|--------|
 | `no violation, exhaustive` | every schedule ended complete, no bound was hit and no property was false. The one verdict that is a proof — relative to the atomic step and the properties named — and the standing is *bounded over schedules*, never *proved*, because the checker's atomic step is coarser than the interpreter's; a machine's `do` behavior is stepped one token move at a time, the dispatch drawn against each move, so the fixed policies' whole round is one of the schedules searched ([the guide](../guide/06-behavior.md#a-do-behavior-under-explore-and-check)) | `0` |
 | `no violation within bounds` | no violation on the schedules searched, but a bound cut some of them, named after `bounds hit:`; the standing is *bounded* with the bound marked `(reached)` | `2` |
+| `no violation found, not every satisfaction evaluated` | no violation, but a requirement the performing object satisfies could not be evaluated at some state (a feature with no value yet, one value asked of several); the reason follows and the result is *not covered* | `2` |
 | `violation` | a `-check-property` false at a reached state, a deadlock (`ErrActionDeadlock`, `ErrAcceptDeadlock` on that schedule), or a typed error a body raised — an unbound parameter, a dangling succession, a division by zero, an `accept` whose `via` port does not resolve — each with the schedule that reaches it and a `(probability <mass>)` on its line: the share of the schedule space reaching it, `≥`-prefixed when the search was bounded, revisited a state or left a move out; a budget the executor exhausts is a bound, not a violation | `1` |
 | `divergent` | no violation, and a feature `-check-diverge` names (or, absent one, an attribute of a behavior or its performing object, a machine's `finalState`) ends with different values on different schedules; each value with one witness. The library admits the divergence; the model depends on a tool's choice | `1` |
 | `incomplete: time` | `-check-timeout` ended the plan before the search did; the states and depth it reached are named and the result is *not covered* | `2` |
@@ -2770,8 +2771,13 @@ itself — `assert constraint small { n < 3 }` in the action's body — must hol
 (SysML v2 7.20.3, 8.4.16.3), so `run`, `check` and `smt` each evaluate it at every state of the
 action's performance without `-check-property`, and the standing names it (`checking assert
 constraint small`); a state where it is false fails a plain run and is a violation of a check,
-one where it cannot be evaluated is neither. The same holds of an action declared in another's
-body, over its own performance, of a single step of a paused action, and of a state
+one where it cannot be evaluated is neither. A satisfaction of the object (below) that cannot be
+evaluated at some state is no violation either, but no clean answer: `check` reports it *not
+covered* (`no violation found, not every satisfaction evaluated`), `explore` reports the
+exploration `incomplete` (`not evaluated: satisfaction satisfy bounded: ...`), both exit 2, and a
+plain run, which claims no more than its values, completes. Over gRPC such an exploration is
+`complete: false` with no field saying why. A constraint is asserted alike by an action declared
+in another's body, over its own performance, by a single step of a paused action, and by a state
 definition, which is an action definition: its asserted constraint is evaluated at every state
 of the machine. A `satisfy` the performing object's type states with no `by`, whose subject
 is the object (SysML v2 7.21.4, 8.4.17.3), holds at all times too: it is evaluated at every
@@ -2781,8 +2787,8 @@ its own features ahead of a same-named feature of the action or machine. `-engin
 it as it does a constraint the action asserts, the subject's features read as the performing
 object holds them (`standing: holds (proved over schedules: checking satisfy bounded)`), and a
 property named with `-check-property` beside it; a feature the object's type redefines is the
-one feature an action of the general type writes. A requirement reading a feature of a part or
-of a plain action of the subject (`c.tank.level`, `c.run.x`), a feature of an object other than
+one feature an action of the general type writes. A requirement reading a feature of a part of the
+subject (`c.tank.level`) or of an action of it other than the one run, a feature of an object other than
 the subject (`peer.n`, also where an attribute of the subject or of the requirement is valued over it), a feature of the subject that
 subsets or is subset by another the object holds, read by name or through an attribute valued
 over it, or a feature of its own valued with `default` or `:=`
@@ -2800,10 +2806,14 @@ one outcome of the run (`error: performed action run of object #1: satisfaction 
 bounded: ...`, exit 1), for an action and for a machine.
 `-engine smt` still encodes that performance, so it reports a constraint the action itself
 asserts as before and leaves a satisfaction not covered, and `-engine all` then answers with
-`check`'s violation. A known
-limit: the subject reads the performance under way only of an action the object performs, so
-a requirement reading a feature of a plain `action run` of its subject (`subject.run.x`)
-reads that feature as declared, not as the run assigns it. A
+`check`'s violation. An action the subject declares without `perform` (`action run`) is read
+the same way once it is run on the object: `subject.run.x` is what the run under way holds and,
+after it, what the latest run left, for a plain run, `check`, `explore` and `smt` alike, and an
+attribute of the object valued over it follows. One run
+of `action run [0..*]` is read so too, but while such a feature holds several values at once
+(several runs under way, or another action subsetting it) a condition comparing it as one value
+cannot be evaluated, and is reported as above; `smt` leaves a feature of several values, and one
+another subsets, *not covered*. A
 requirement the object only carries, a satisfaction naming another object with `by`, and an
 `assert constraint` of the object's type are asserted of no state of the run: `-validate`
 reports them of the object as the run left it. Two behaviors checked together that assert a constraint of one name have each

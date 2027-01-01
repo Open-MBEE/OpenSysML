@@ -98,6 +98,7 @@ type imagedObject struct {
 	keptAnon     []keptAnonymous
 	keptConn     []keptConnector
 	nested       []pendingRedefinition
+	runs         []imagedOwnedRun
 }
 
 // imagedFeature is one feature value by value, with every name the object reads it under.
@@ -416,6 +417,11 @@ func (t *imaging) object(inst *Instance) error {
 		}
 	}
 	slices.SortStableFunc(obj.keptConn, func(a, b keptConnector) int { return a.feature - b.feature })
+	runs, err := t.ownedRuns(inst)
+	if err != nil {
+		return err
+	}
+	obj.runs = runs
 	t.img.objects = append(t.img.objects, obj)
 	for _, b := range inst.behaviors {
 		if err := t.behavior(b); err != nil {
@@ -870,6 +876,11 @@ func (m *materializing) run() error {
 	for _, b := range img.behaviors {
 		if err := m.behavior(b); err != nil {
 			return &HeldImageError{ID: b.object, Type: m.made[b.object].Type, What: fmt.Sprintf("materialize %s %s", b.kind, b.name), Err: err}
+		}
+	}
+	for _, obj := range img.objects {
+		if err := m.ownedRuns(obj); err != nil {
+			return &HeldImageError{ID: obj.id, Type: obj.typ, What: "materialize the runs", Err: err}
 		}
 	}
 	messages := make([]Message, 0, len(img.messages))

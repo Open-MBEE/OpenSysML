@@ -527,6 +527,7 @@ func (s *stateSpeller) objects() {
 			}
 			fmt.Fprintf(&b, " end %s = %s", name, s.value(end.Value))
 		}
+		b.WriteString(s.ownedRuns(inst))
 		lines[s.paths[id]] = b.String()
 	}
 	paths := make([]string, 0, len(lines))
@@ -538,6 +539,36 @@ func (s *stateSpeller) objects() {
 		s.out.WriteString(lines[path])
 		s.out.WriteByte('\n')
 	}
+}
+
+// ownedRuns spells the runs inst keeps as values of its features, by feature and then in begin
+// order: one the form spells by its name, any other by what it still holds.
+func (s *stateSpeller) ownedRuns(inst *Instance) string {
+	var b strings.Builder
+	runs := slices.Clone(inst.runs)
+	slices.SortStableFunc(runs, func(a, b ownedRun) int {
+		return strings.Compare(a.feature.Feature.Name, b.feature.Feature.Name)
+	})
+	for _, run := range runs {
+		fmt.Fprintf(&b, " run %s{", run.feature.Feature.Name)
+		switch name, spelled := s.names[run.executor()]; {
+		case spelled:
+			b.WriteString(name)
+		case run.state != nil:
+			fmt.Fprintf(&b, "data{%s}", s.bodyValues(run.state.stateData, run.state.stateCells))
+		default:
+			leave := s.enter(run.action)
+			for i, perf := range s.frames {
+				if i > 0 {
+					b.WriteString("; ")
+				}
+				b.WriteString(s.frame(perf))
+			}
+			leave()
+		}
+		b.WriteString("}")
+	}
+	return b.String()
 }
 
 // labelFrames names every reachable performance by its path, numbering the

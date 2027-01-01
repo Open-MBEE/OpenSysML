@@ -97,5 +97,8 @@ func (ctx *Context) satisfactionHoldsIn(sym *symbols.Symbol, self *Instance, fra
 	defer ctx.beginCheckObjects(false)()
 	reached := carrier{instance: self, root: self}
 	result, err := ctx.checkSatisfactionOn(a, sym, reached, satisfier{}, frames...)
+	if err != nil && violationOf(err) == nil {
+		ctx.noteUnevaluated(sym, err)
+	}
 	return result.Holds, err
 }

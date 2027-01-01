@@ -873,7 +873,8 @@ tried. `complete` is a claim about the model, not the budget: were the runtime t
 construct in one order without offering the alternatives as a choice point (no construct does
 today), the status would read `incomplete after N runs; not enumerated: …` naming the
 construct, the standing *observed* rather than *proved*, and the gRPC and client results list
-it under `unenumerated`. Under `explore` an action step is one token advancing one node — not, as under the fixed
+it under `unenumerated`. It reads `incomplete after N runs; not evaluated: …` where a requirement
+the performing object satisfies could not be evaluated at a state a run reached. Under `explore` an action step is one token advancing one node — not, as under the fixed
 policies, every steppable token moving once — so the picks fall in consecutive steps and a branch
 of several nodes can run ahead of, or be overtaken by, a concurrent one at each of them. A
 `complete` exploration therefore covers every interleaving of the nodes the library leaves

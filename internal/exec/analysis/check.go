@@ -184,6 +184,9 @@ func (e checkEngine) Run(ctx context.Context, model *Model, q Question, budget B
 		}
 		result.Witness = divergenceWitness(report.Divergent[0], written, 0)
 		result.Contrast = divergenceWitness(report.Divergent[0], written, 1)
+	case report.Verdict == runtime.CheckUnevaluated:
+		result.Strength = NotCovered
+		result.Reason = strings.Join(report.Unevaluated, "; ")
 	case q.Kind == Holds, q.Kind == Sensitive:
 		result.Claim = ClaimHolds
 		result.Strength = Bounded
