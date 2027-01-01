@@ -73,7 +73,7 @@ func (g *ActionGraph) pathNodes(node ast.Node, path []ast.Node) []FlowNode {
 	out := make([]FlowNode, len(path))
 	current, in := node, g
 	for i, step := range path {
-		next, flow := in.nestedNode(current, func(candidate ast.Node) bool { return candidate == step })
+		next, flow := in.nestedNode(current, func(_ *ActionGraph, candidate ast.Node) bool { return candidate == step })
 		if flow == nil {
 			break
 		}
@@ -278,6 +278,30 @@ func (g *ActionGraph) BlockNodeOf(id program.NodeID, node ast.Node) (FlowNode, b
 		return FlowNode{}, false
 	}
 	return FlowNode{Graph: flow, ID: flow.ids[node]}, true
+}
+
+// NodeAt is the id of the node of the graph declared at the place at names; false for none.
+func (g *ActionGraph) NodeAt(at program.Origin) (program.NodeID, bool) {
+	if g == nil {
+		return 0, false
+	}
+	for i := 1; i < len(g.Origins); i++ {
+		if g.Origins[i].SameDeclaration(at) {
+			return program.NodeID(tableIndex(i)), true
+		}
+	}
+	return 0, false
+}
+
+// BlockNodeAt is BlockNodeOf for the node declared at the place at names.
+func (g *ActionGraph) BlockNodeAt(id program.NodeID, at program.Origin) (FlowNode, bool) {
+	for _, node := range g.node(id).blockNodes {
+		flow := nestedFlow(g, id, node)
+		if flow != nil && flow.OriginOf(node).SameDeclaration(at) {
+			return FlowNode{Graph: flow, ID: flow.ids[node]}, true
+		}
+	}
+	return FlowNode{}, false
 }
 
 // MachineID is the id of the machine state, which the state table leaves out: one
