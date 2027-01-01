@@ -140,38 +140,42 @@ func TestCallOfNoOperationWithoutANameTakesItsXMIID(t *testing.T) {
 	}
 }
 
-// A message written without a name gives its xmi:id up to an element of another document of
-// the archive that writes it, which keeps it; noted where the report's entry is the message's.
+// A message written without a name, into a gate too, gives its xmi:id up to an element of another
+// document of the archive that writes it, which keeps it; noted where the entry is the message's.
 func TestMessageWithoutANameGivesWayToAnotherDocumentsElement(t *testing.T) {
-	rig := fixtureWith(t, "rig_interactions")
-	second := secondModel(`
-    <packagedElement xmi:type="uml:Class" xmi:id="_mSpin2" name="Clash"/>`)
-	const note = "its xmi:id is not written as its identity: _mSpin2 is the xmi:id of another element as well"
-	for name, c := range map[string]struct {
-		documents [][]byte
-		noted     bool
-	}{
-		// One entry is kept for an xmi:id: the class's where its document is read last.
-		"the interaction's document first": {[][]byte{rig, second}, false},
-		"the other document first":         {[][]byte{second, rig}, true},
+	for id, interaction := range map[string][]byte{
+		"_mSpin2": fixtureWith(t, "rig_interactions"),
+		"_ryCmd":  fixtureWith(t, "interaction_use", `xmi:id="_ryCmd" name="cmd"`, `xmi:id="_ryCmd"`),
 	} {
-		t.Run(name, func(t *testing.T) {
-			r, err := migrate.MigrateOptions("rig.zip", xmiArchive(t, c.documents...), migrate.Options{ProjectID: "p"})
-			if err != nil {
-				t.Fatal(err)
-			}
-			wantClean(t, "rig.sysml", r)
-			table, idx := identityTable(t, r.Notation)
-			wantIdentity(t, table, idx, "Second::Clash", "_mSpin2", "p")
-			if n := bytes.Count(r.Notation, []byte(`id = "_mSpin2"`)); n != 1 {
-				t.Errorf("_mSpin2 is written %d times", n)
-			}
-			wantNoMadeIdentity(t, r.Notation, "_mSpin2-call")
-			entries := entriesFor(r, "_mSpin2")
-			if len(entries) != 1 || strings.Contains(entries[0].Note, note) != c.noted {
-				t.Errorf("entries = %+v, want the note %q: %v", entries, note, c.noted)
-			}
-		})
+		second := secondModel(`
+    <packagedElement xmi:type="uml:Class" xmi:id="` + id + `" name="Clash"/>`)
+		note := "its xmi:id is not written as its identity: " + id + " is the xmi:id of another element as well"
+		for name, c := range map[string]struct {
+			documents [][]byte
+			noted     bool
+		}{
+			// One entry is kept for an xmi:id: the class's where its document is read last.
+			"the interaction's document first": {[][]byte{interaction, second}, false},
+			"the other document first":         {[][]byte{second, interaction}, true},
+		} {
+			t.Run(id+", "+name, func(t *testing.T) {
+				r, err := migrate.MigrateOptions("rig.zip", xmiArchive(t, c.documents...), migrate.Options{ProjectID: "p"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				wantClean(t, "rig.sysml", r)
+				table, idx := identityTable(t, r.Notation)
+				wantIdentity(t, table, idx, "Second::Clash", id, "p")
+				if n := bytes.Count(r.Notation, []byte(`id = "`+id+`"`)); n != 1 {
+					t.Errorf("%s is written %d times", id, n)
+				}
+				wantNoMadeIdentity(t, r.Notation, id+"-call")
+				entries := entriesFor(r, id)
+				if len(entries) != 1 || strings.Contains(entries[0].Note, note) != c.noted {
+					t.Errorf("entries = %+v, want the note %q: %v", entries, note, c.noted)
+				}
+			})
+		}
 	}
 }
 
