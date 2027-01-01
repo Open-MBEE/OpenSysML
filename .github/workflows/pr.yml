@@ -150,6 +150,49 @@ jobs:
       - name: Check the extension libraries requirement
         run: make extension-libraries-check
 
+  # A change to a package, a pass, an RPC or a public surface updates the architecture self-model in the same
+  # pull request: the facts the model enumerates are taken at the merge base and at the head, and a difference
+  # with nothing changed under examples/self-model fails. A change that moves none of them needs no model edit.
+  self-model-change:
+    name: Self-model follows the change
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+
+      # A stalled fetch hangs rather than fails, so the action's own retries never see it.
+      - name: Check out repository again
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Test the gate
+        run: scripts/self-model-change-gate-test.sh
+
+      # Diffed as the changed-areas filter diffs: from the merge base with the base branch.
+      - name: Check the self-model follows the facts the change moves
+        env:
+          DIFF_BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_ref || format('origin/{0}', github.base_ref) }}
+          DIFF_HEAD: ${{ github.event_name == 'merge_group' && github.event.merge_group.head_sha || 'HEAD' }}
+        run: scripts/self-model-change-gate.sh "$DIFF_BASE" "$DIFF_HEAD"
+
   go-tests:
     # The name carries the tier: scripts/ci-verified-tree.py reads `Go race tests (…)` as full-tier,
     # `Go queue tests (…)` as queue-tier, and never counts `Go tests (…)` (quick).
