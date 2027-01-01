@@ -343,14 +343,20 @@ func payloadParameterDefiner(payload *ast.Usage) func(*Scope) {
 		return nil
 	}
 	return func(scope *Scope) {
-		scope.Define(name, &Symbol{
+		sym := &Symbol{
 			Name:       name,
 			Kind:       SymbolItemUsage,
 			Decl:       payload,
 			DeclSpan:   payload.Span(),
 			NameSpan:   nameSpan,
 			OwnerScope: scope,
-		})
+		}
+		// A payload declaring both names is read by either, as any declaration is.
+		if id := payload.Ident; id.HasName() && id.ShortName != "" {
+			sym.ShortName = id.ShortName
+			scope.Define(id.ShortName, sym)
+		}
+		scope.Define(name, sym)
 	}
 }
 

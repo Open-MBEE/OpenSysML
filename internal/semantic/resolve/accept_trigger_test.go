@@ -154,6 +154,21 @@ func TestAcceptTriggerReferences(t *testing.T) {
 			wantTransition: "unresolved reference: Engage",
 		},
 		{
+			name:       "payload named by a short name alone is visible to the guard",
+			decls:      "item def Start;",
+			transition: "accept <s> : Start if s != null",
+		},
+		{
+			name:       "payload with both names is visible to the guard under either",
+			decls:      "item def Start;",
+			transition: "accept <s> start : Start if s != null and start != null",
+		},
+		{
+			name:       "payload with both names is visible to the effect under its short name",
+			decls:      "item def Start; attribute seen;",
+			transition: "accept <s> start : Start do assign seen := s",
+		},
+		{
 			name:       "when name remains injected signal",
 			transition: "when Name",
 		},
