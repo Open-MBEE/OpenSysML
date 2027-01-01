@@ -63,8 +63,11 @@ func TestRuntimeRobustnessGatheredFeatureDefaultMakesNoObject(t *testing.T) {
 			constraint under { ref xs : A[0..*]; ref mid : A[1] subsets xs default = (new A(), new A()); in a : A[0..1] subsets mid; true }
 			constraint typed { ref xs : A[1] default = new B(); in a : A[0..1] subsets xs; true }
 			constraint fits { ref xs : A[1] default = new A(); in a : A[0..1] subsets xs; true }
+			constraint between { ref xs : A[0..*]; ref mid : A[1] subsets xs default = new A(); in a : A[0..1] subsets mid; true }
 		}
-		part p : P; }`
+		part p : P;
+		constraint def Fits { size(p.fits.xs) == 1 and size(all A) == 0 }
+		constraint def Between { size(p.between.xs) == 1 and size(all A) == 0 } }`
 	for _, tc := range []struct {
 		check string
 		want  error
@@ -73,6 +76,7 @@ func TestRuntimeRobustnessGatheredFeatureDefaultMakesNoObject(t *testing.T) {
 		{"under", ErrMultiplicityViolation},
 		{"typed", ErrTypeMismatch},
 		{"fits", nil},
+		{"between", nil},
 	} {
 		t.Run(tc.check, inParallel(func(t *testing.T) {
 			idx, _, ctx := buildRuntimeWithLibraries(t, "objects.sysml", parseAndBuild(t, src))
@@ -82,6 +86,15 @@ func TestRuntimeRobustnessGatheredFeatureDefaultMakesNoObject(t *testing.T) {
 			}
 			if val, err := evalIn(t, ctx, scope, "size(all A) + size(all B)"); err != nil || FormatValue(val) != "0" {
 				t.Fatalf("objects after the read = %v, error = %v, want none", val, err)
+			}
+		}))
+	}
+	for _, name := range []string{"Fits", "Between"} {
+		t.Run(name, inParallel(func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "objects.sysml", parseAndBuild(t, src))
+			check := oneSymbol(t, idx, "test::"+name)
+			if held, err := ctx.EvaluateConstraint(check, check.OwnerScope); err != nil || !held {
+				t.Fatalf("satisfied = %v, error = %v, want it to hold", held, err)
 			}
 		}))
 	}
