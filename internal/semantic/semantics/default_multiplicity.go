@@ -115,8 +115,7 @@ func (m *Model) DeclaredMultiplicityMember(sym *symbols.Symbol) *symbols.Symbol 
 	if m == nil || sym == nil || sym.Implicit != nil || sym.Chain != nil || sym.Expr != nil {
 		return nil
 	}
-	if _, transition := sym.Decl.(*ast.TransitionMember); !transition &&
-		!sym.DeclaresUsage() && !DeclaresEndFeature(sym) && sym.Kind != symbols.SymbolCrossFeature {
+	if !sym.DeclaresTransition() && !sym.DeclaresUsage() && !DeclaresEndFeature(sym) && sym.Kind != symbols.SymbolCrossFeature {
 		return nil
 	}
 	mult := UsageMultiplicityOf(sym)

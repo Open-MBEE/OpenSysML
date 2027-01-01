@@ -21,6 +21,9 @@ func TestTransitionDeclarationMultiplicityIsRead(t *testing.T) {
 		if !flags.isOrdered || flags.isUnique {
 			t.Errorf("recorded=%t: ordered = %t unique = %t, want ordered and nonunique", sym.Recorded(), flags.isOrdered, flags.isUnique)
 		}
+		if fixture.model.DeclaredMultiplicityMember(sym) == nil {
+			t.Errorf("recorded=%t: the transition owns no multiplicity range for its [2]", sym.Recorded())
+		}
 		if sym.Recorded() {
 			continue
 		}
