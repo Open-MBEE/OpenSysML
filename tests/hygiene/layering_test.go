@@ -26,10 +26,13 @@ type conformance struct {
 	lines     []string
 }
 
-// evaluateConformance loads the design, the requirements and the as-built package
-// generated from pkgs, and evaluates every conformance requirement.
-func evaluateConformance(t *testing.T, pkgs []asbuilt.GoPackage) map[string]conformance {
+// evaluateConformance loads the design (layers.sysml unless another file is given), the
+// requirements and the as-built package of pkgs, and evaluates every conformance requirement.
+func evaluateConformance(t *testing.T, design string, pkgs []asbuilt.GoPackage) map[string]conformance {
 	t.Helper()
+	if design == "" {
+		design = filepath.Join(selfModelDir, "layers.sysml")
+	}
 
 	built := filepath.Join(t.TempDir(), "as-built.sysml")
 	if err := os.WriteFile(built, asbuilt.Render(pkgs), 0o644); err != nil {
@@ -37,7 +40,7 @@ func evaluateConformance(t *testing.T, pkgs []asbuilt.GoPackage) map[string]conf
 	}
 	session := repl.NewSession()
 	report, err := session.LoadPathsReport([]string{
-		filepath.Join(selfModelDir, "layers.sysml"),
+		design,
 		filepath.Join(selfModelDir, "conformance.sysml"),
 		built,
 	})
@@ -76,7 +79,7 @@ func TestPackageLayering(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	outcomes := evaluateConformance(t, pkgs)
+	outcomes := evaluateConformance(t, "", pkgs)
 	for _, req := range asbuilt.Requirements() {
 		if outcome := outcomes[req.Definition]; !outcome.holds {
 			t.Errorf("OpenSysMLConformance::%s is violated by %s\n  %s\n  edit examples/self-model/layers.sysml or the import: %s",
@@ -85,8 +88,8 @@ func TestPackageLayering(t *testing.T) {
 	}
 }
 
-// TestPackageLayeringDetectsDrift changes the import graph one way per requirement and
-// checks that requirement, and no other, names what drifted.
+// TestPackageLayeringDetectsDrift drifts the import graph or the design once per requirement
+// and checks that requirement, and no other, names what drifted.
 func TestPackageLayeringDetectsDrift(t *testing.T) {
 	pkgs, err := asbuilt.List("../..")
 	if err != nil {
@@ -120,13 +123,31 @@ func TestPackageLayeringDetectsDrift(t *testing.T) {
 		return out
 	}
 
+	// twoLayers is the design with a package of the syntax layer named in the semantic layer too.
+	twoLayers := filepath.Join(t.TempDir(), "layers.sysml")
+	semantic := "part semanticLayer :> layers {\n"
+	layers := readSelfModel(t, "layers.sysml")
+	if strings.Count(layers, semantic) != 1 {
+		t.Fatalf("layers.sysml does not declare %q once", strings.TrimSpace(semantic))
+	}
+	duplicated := strings.Replace(layers, semantic,
+		semantic+`part 'internal/syntax/semtok' :> packages { :>> path = "internal/syntax/semtok"; }`+"\n", 1)
+	if err := os.WriteFile(twoLayers, []byte(duplicated), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
 	cases := []struct {
 		name, violated, offender string
+		design                   string
 		pkgs                     []asbuilt.GoPackage
 	}{
 		{
 			name: "a package no layer names", violated: "EveryBuiltPackageHasALayer", offender: "internal/syntax/unmodelled",
 			pkgs: append(append([]asbuilt.GoPackage(nil), pkgs...), asbuilt.GoPackage{Path: "internal/syntax/unmodelled"}),
+		},
+		{
+			name: "a package two layers name", violated: "NoPackageHasTwoLayers", offender: "internal/syntax/semtok",
+			design: twoLayers, pkgs: pkgs,
 		},
 		{
 			name: "a named package that is gone", violated: "EveryDesignedPackageIsBuilt", offender: "internal/syntax/semtok",
@@ -155,7 +176,7 @@ func TestPackageLayeringDetectsDrift(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			for definition, outcome := range evaluateConformance(t, tc.pkgs) {
+			for definition, outcome := range evaluateConformance(t, tc.design, tc.pkgs) {
 				switch {
 				case definition != tc.violated && !outcome.holds:
 					t.Errorf("%s is violated too, by %s", definition, outcome.offenders)

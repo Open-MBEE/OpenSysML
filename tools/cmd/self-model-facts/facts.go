@@ -19,10 +19,8 @@ import (
 // an environment variable, as internal/frontend/usage writes them.
 var manOption = regexp.MustCompile(`\\-[A-Za-z][A-Za-z0-9\\-]*|\bOPENSYSML_[A-Z0-9_]+`)
 
-// facts lists what the self-model enumerates of the implementation, one fact a line
-// and sorted: the packages, the validation passes with their tier, the RPCs, the MCP
-// tools, and the flags and environment variables of each command's manual page. Two
-// trees that print the same lines differ in nothing the model has to follow.
+// facts lists what the self-model enumerates of the checkout this command is built from, one
+// sorted fact a line: its packages, passes, RPCs, MCP tools, and each command's flags and variables.
 func facts(module string) ([]string, error) {
 	var out []string
 

@@ -1,6 +1,5 @@
 // The only copy of the layer table: the layers, the layers each may import, the layer of every Go
-// package under internal/ and cmd/ and of those they import from api/ and client/, and the imports
-// excepted from the rule. conformance.sysml holds the as-built import graph to it.
+// package, and the imports excepted from the rule. conformance.sysml holds the built import graph to it.
 package OpenSysMLLayers {
     private import ScalarValues::*;
 

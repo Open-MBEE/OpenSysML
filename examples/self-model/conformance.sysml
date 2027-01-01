@@ -1,7 +1,5 @@
-// What is built, and the requirements that hold it to what layers.sysml designs. The as-built
-// tree is generated from `go list` (`make self-model-facts`) and is not committed; each
-// requirement is that a calculation listing its offenders returns none.
-// ../../tests/hygiene/layering_test.go evaluates them.
+// What is built, and the requirements that hold it to what layers.sysml designs. The as-built tree is
+// generated from `go list` (`make self-model-facts`); ../../tests/hygiene/layering_test.go evaluates them.
 package OpenSysMLConformance {
     private import ScalarValues::*;
     private import ControlFunctions::*;

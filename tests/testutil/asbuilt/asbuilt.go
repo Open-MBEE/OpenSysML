@@ -1,6 +1,5 @@
-// Package asbuilt generates the as-built half of the architecture self-model: what
-// the module builds, written as the SysML package the conformance requirements of
-// examples/self-model/conformance.sysml are evaluated over.
+// Package asbuilt generates the as-built half of the architecture self-model: what the module
+// builds, as the SysML package examples/self-model/conformance.sysml is evaluated over.
 package asbuilt
 
 import (
@@ -21,14 +20,12 @@ const Tree = Package + "::tree"
 // modulePath prefixes the import path of every package of the root module.
 const modulePath = "github.com/Open-MBEE/OpenSysML/"
 
-// patterns lists the packages the layers cover: production code, the commands, the
-// generated wire contract and the Go client. client/ is named by directory because
-// the other clients under it hold dependency trees with Go packages in them.
+// patterns lists the packages the layers cover. client/ is named by directory because the
+// other clients under it hold dependency trees with Go packages in them.
 var patterns = []string{"./internal/...", "./cmd/...", "./api/...", "./client/opensysml/..."}
 
-// requirements pairs each requirement definition of OpenSysMLConformance the
-// generated package holds the built tree to with the calculation that lists what
-// violates it, in the order they are reported.
+// requirements pairs each requirement definition of OpenSysMLConformance with the
+// calculation that lists what violates it, in the order they are reported.
 var requirements = [][2]string{
 	{"EveryBuiltPackageHasALayer", "UnallocatedPackages"},
 	{"NoPackageHasTwoLayers", "PackagesInSeveralLayers"},
@@ -68,10 +65,8 @@ func Requirements() []Requirement {
 	return out
 }
 
-// pinned fixes the build the graph is read for, so the as-built package is the same
-// on every host and under any ambient tags: the default build of linux/amd64. An
-// empty GOFLAGS falls back to the flags saved with `go env -w`, so the tags are
-// emptied on the command line as well, where they override both.
+// pinned fixes the build the graph is read for: the default build of linux/amd64. An empty
+// GOFLAGS falls back to the flags saved with `go env -w`, so List empties the tags by flag too.
 var pinned = []string{"GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0", "GOFLAGS="}
 
 // List reads the import graph of the module rooted at dir from `go list`, in path order.
@@ -107,9 +102,8 @@ func List(dir string) ([]GoPackage, error) {
 	return pkgs, nil
 }
 
-// Render writes the packages as the OpenSysMLAsBuilt package: one part per package
-// with its path and imports, and one usage of each conformance requirement whose
-// subject is that tree and whose design is OpenSysMLLayers::codebase.
+// Render writes the packages as the OpenSysMLAsBuilt package: one part per package, and one
+// usage of each conformance requirement over that tree and OpenSysMLLayers::codebase.
 func Render(pkgs []GoPackage) []byte {
 	var b bytes.Buffer
 	b.WriteString("// Generated from `go list` by `make self-model-facts`; not committed. What the module builds,\n")

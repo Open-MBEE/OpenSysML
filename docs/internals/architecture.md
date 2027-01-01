@@ -151,7 +151,7 @@ The layering test (`tests/hygiene/layering_test.go`) generates the package `Open
 | `workspace` | every layer below it, `check` included |
 | `frontend` | every layer |
 
-Two edges cross the order by design and stay pinned: `translate/export` imports `syntax/parser`, because the graph → notation decoder parses by nature, and `exec/runtime` receives its expression parser and argument typer from the caller (`SetExpressionParser`, `SetArgumentTyper`) rather than importing `check`. The remaining upward edges the test tolerates are listed in its `tolerated` table with the package that carries each.
+Two edges cross the order by design and stay pinned: `translate/export` imports `syntax/parser`, because the graph → notation decoder parses by nature, and `exec/runtime` receives its expression parser and argument typer from the caller (`SetExpressionParser`, `SetArgumentTyper`) rather than importing `check`. The remaining upward edges the layering tolerates are listed in `examples/self-model/layers.sysml` (`LayeredCodebase::tolerated`), each written `importer -> imported`.
 
 `internal/translate/codegen`, the native compilation backend behind `sysml -compile`, is confined the other way round: `tests/hygiene/codegen_boundary_test.go` lists its importers, tests included — `cmd/sysml` and the black-box suite `tests/codegen` — so no core package's build or tests pay for it. Its own tests pin the compiler's typed refusals; the differential contract against the interpreter, which needs a REPL session and a C compiler, is `tests/codegen`.
 

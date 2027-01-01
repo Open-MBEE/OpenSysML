@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"sort"
 	"strings"
 	"testing"
@@ -47,5 +48,19 @@ func TestFactsListEveryKind(t *testing.T) {
 		if !seen[want] {
 			t.Errorf("%q is not listed", want)
 		}
+	}
+}
+
+// The passes, RPCs and MCP tools are the ones linked into the command, so -facts of
+// another module would mix two trees and is refused.
+func TestFactsOfAnotherModuleAreRefused(t *testing.T) {
+	if _, _, _, err := parse([]string{"-facts", "-module", "../../.."}); !errors.Is(err, errFactsOfAnotherModule) {
+		t.Errorf("-facts -module: got %v, want %v", err, errFactsOfAnotherModule)
+	}
+	if module, _, list, err := parse([]string{"-facts"}); err != nil || !list || module != ".." {
+		t.Errorf("-facts: got module %q, facts %v, %v", module, list, err)
+	}
+	if module, _, list, err := parse([]string{"-module", "elsewhere"}); err != nil || list || module != "elsewhere" {
+		t.Errorf("-module: got module %q, facts %v, %v", module, list, err)
 	}
 }

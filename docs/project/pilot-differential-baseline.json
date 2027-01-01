@@ -69,7 +69,7 @@
         "dir": "examples",
         "origin": "ours",
         "files": 86,
-        "digest": "sha256:1a08251bd6c6fc667dfa11d767e5a9b4bad996787a4a7e23979b4c53a5a7d464"
+        "digest": "sha256:5cefa0cd7310e0d2b844d9f49dd3ef27007f6518774d0b592cce4198cd16d006"
       },
       {
         "name": "probes",
@@ -18205,13 +18205,7 @@
           "openSysMLOnly": [],
           "pilotOnly": [
             {
-              "line": 268,
-              "severity": "warning",
-              "category": "kind-mismatch",
-              "count": 1
-            },
-            {
-              "line": 274,
+              "line": 275,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
@@ -18223,25 +18217,25 @@
               "count": 1
             },
             {
-              "line": 303,
+              "line": 288,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 323,
+              "line": 310,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 329,
+              "line": 330,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 346,
+              "line": 336,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
@@ -18253,109 +18247,109 @@
               "count": 1
             },
             {
-              "line": 374,
+              "line": 360,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 380,
+              "line": 381,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 385,
+              "line": 387,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 403,
+              "line": 392,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 409,
+              "line": 410,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 430,
+              "line": 416,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 436,
+              "line": 437,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 452,
+              "line": 443,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 468,
+              "line": 459,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 486,
+              "line": 475,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 492,
+              "line": 493,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 498,
+              "line": 499,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 533,
+              "line": 505,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 539,
+              "line": 540,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 564,
+              "line": 546,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 586,
+              "line": 571,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 592,
+              "line": 593,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 598,
+              "line": 599,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
@@ -18367,67 +18361,67 @@
               "count": 1
             },
             {
-              "line": 647,
+              "line": 612,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 653,
+              "line": 654,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 667,
+              "line": 660,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 681,
+              "line": 674,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 681,
+              "line": 688,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 688,
               "severity": "warning",
               "category": "unmapped",
               "count": 18
             },
             {
-              "line": 687,
+              "line": 694,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 724,
+              "line": 731,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 729,
+              "line": 736,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 735,
+              "line": 742,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 747,
-              "severity": "warning",
-              "category": "kind-mismatch",
-              "count": 1
-            },
-            {
-              "line": 759,
+              "line": 754,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
@@ -18439,7 +18433,13 @@
               "count": 1
             },
             {
-              "line": 767,
+              "line": 773,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 774,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
