@@ -330,8 +330,8 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 		run(t, 0, "x = 5", "-instantiate", "P::obj", "-action", "P::Counter::run P::obj", model)
 	})
 
-	// smt reports the constraint the action asserts; its violated satisfaction is not replayed
-	// on the ended performance and stays not covered, and all keeps check's violation.
+	// smt reports the constraint the action asserts; a satisfaction reading the action's own
+	// feature through the subject stays not covered, and all keeps check's violation.
 	t.Run("OtherEnginesOnTheBehaviorThatFailedWhileTheObjectWasCreated", func(t *testing.T) {
 		needsSolver(t)
 		asserted := write(t, assertedStartModel)
@@ -340,7 +340,7 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 		run(t, 1, "all: check violated (witnessed), smt not covered",
 			"-engine", "all", "-action", "P::Counter::run P::obj", "-check-property", "P::Counter::nonNeg", asserted)
 		satisfied := write(t, satisfiedStartModel)
-		run(t, 2, "not covered (the solver claims a violation at move 0; the interpreter passed step 0 without a violation)",
+		run(t, 2, "satisfaction sat: it reads P::Counter::run.x, a feature the action does not carry",
 			"-engine", "smt", "-action", "P::Counter::run P::obj", satisfied)
 		run(t, 1, "all: check violated (witnessed), smt not covered",
 			"-engine", "all", "-action", "P::Counter::run P::obj", "-check-property", "P::Counter::nonNeg", satisfied)
@@ -407,6 +407,24 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 					}
 					run(t, 1, violated(tc.reads), "-engine", "smt", "-action", action, model)
 				}
+			})
+		}
+	})
+
+	t.Run("SMTLeavesAFeatureOfAPartTheObjectHoldsNotCovered", func(t *testing.T) {
+		needsSolver(t)
+		for _, tc := range []struct{ name, declares string }{
+			{"Redefined", "attribute :>> n : Integer; part other : Base;"},
+			{"Inherited", "part other : Base;"},
+			{"OfTheSameType", "attribute :>> n : Integer; part other : Sub;"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				model := write(t, strings.Replace(fmt.Sprintf(generalActionModel, tc.declares, "n", "Sub"),
+					"c.n <= 3", "c.other.n == c.n", 1))
+				run(t, 1, "violation: satisfy sat is false after 2 moves",
+					"-engine", "check", "-action", "P::Base::run P::obj", model)
+				run(t, 2, "satisfaction sat: it reads P::Sub::other.n, a feature the action does not carry",
+					"-engine", "smt", "-action", "P::Base::run P::obj", model)
 			})
 		}
 	})

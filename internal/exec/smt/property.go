@@ -298,7 +298,7 @@ func (a *adoption) visit(v *solve.Var) *solve.Term {
 func (a *adoption) unheld(v, held *solve.Var) *solve.Term {
 	e := a.e
 	f, binds := a.bound[v.Symbol]
-	if _, _, owned := e.held.PerformerValue(v.Symbol); a.carry && !binds && owned {
+	if _, _, owned := e.held.PerformerValue(v.Symbol); a.carry && !binds && owned && !e.heldObjects(v) {
 		e.features[held.Name], e.canonical[e.held.PerformerFeature(v.Symbol)] = held, held
 		return nil
 	}

@@ -764,8 +764,7 @@ func (e *Encoding) variable(name string, scope *symbols.Scope, within, label str
 	if held, ok := e.features[v.Name]; ok {
 		return held, nil
 	}
-	if v.Symbol != nil {
-		key := e.held.PerformerFeature(v.Symbol)
+	if key := e.canonicalKey(v); key != nil {
 		if held, ok := e.canonical[key]; ok {
 			e.aliases[v.Name] = held
 			return held, nil
@@ -776,19 +775,18 @@ func (e *Encoding) variable(name string, scope *symbols.Scope, within, label str
 	return v, nil
 }
 
-// resolve is the variable standing for the feature v reads: the one its symbol
-// declares when a chain named it otherwise, else v itself.
-func (e *Encoding) resolve(v *solve.Var) *solve.Var {
-	if held, ok := e.features[v.Name]; ok {
-		return held
+// canonicalKey is the feature v shares a variable by; nil for a feature of an
+// object the performing object holds, which is that object's own value.
+func (e *Encoding) canonicalKey(v *solve.Var) *symbols.Symbol {
+	if v.Symbol == nil || e.heldObjects(v) {
+		return nil
 	}
-	if v.Symbol != nil {
-		if held, ok := e.canonical[e.held.PerformerFeature(v.Symbol)]; ok {
-			e.aliases[v.Name] = held
-			return held
-		}
-	}
-	return v
+	return e.held.PerformerFeature(v.Symbol)
+}
+
+// heldObjects reports whether v reads through a feature of the performing object.
+func (e *Encoding) heldObjects(v *solve.Var) bool {
+	return len(v.Steps) > 1 && e.held.PerformerMember(v.Steps[0].Name) == v.Steps[0]
 }
 
 // written is the variable the states carry for the feature name resolves to in scope.
@@ -798,6 +796,21 @@ func (e *Encoding) written(name string, scope *symbols.Scope) *solve.Var {
 		return v
 	}
 	return e.aliases[translated]
+}
+
+// resolve is the variable standing for the feature v reads: the one its symbol
+// declares when a chain named it otherwise, else v itself.
+func (e *Encoding) resolve(v *solve.Var) *solve.Var {
+	if held, ok := e.features[v.Name]; ok {
+		return held
+	}
+	if key := e.canonicalKey(v); key != nil {
+		if held, ok := e.canonical[key]; ok {
+			e.aliases[v.Name] = held
+			return held
+		}
+	}
+	return v
 }
 
 // expression translates node once, in scope, registering the features it reads.
