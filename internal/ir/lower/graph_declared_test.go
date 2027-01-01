@@ -79,9 +79,15 @@ func TestActionRecordsAnswerForTheirDeclarations(t *testing.T) {
 		t.Fatal("the flow has no bindings")
 	}
 	for _, b := range graph.Bindings {
-		if b.Declared() != b.Decl || !b.AtNode() || !b.OtherAtNode() || b.NodeID == 0 || b.OtherNodeID == 0 {
-			t.Errorf("binding: Declared own %v, AtNode %v, OtherAtNode %v, ids %d, %d",
-				b.Declared() == b.Decl, b.AtNode(), b.OtherAtNode(), b.NodeID, b.OtherNodeID)
+		if b.Origin.Kind != "binding" || !b.AtNode() || !b.OtherAtNode() || b.NodeID == 0 || b.OtherNodeID == 0 {
+			t.Errorf("binding: origin %+v, AtNode %v, OtherAtNode %v, ids %d, %d",
+				b.Origin, b.AtNode(), b.OtherAtNode(), b.NodeID, b.OtherNodeID)
+		}
+		if written, ok := usageDeclaredBy(b.Sym); !ok || written.Kind != ast.UsageBinding || written.Span() != b.Origin.Span {
+			t.Errorf("binding at %v names the element %v, want the one its declaration declares", b.Origin.Span, b.Sym)
+		}
+		if b.PinSym != nil {
+			t.Errorf("a binding no pin's value states names the pin %v", b.PinSym)
 		}
 		if len(b.PathDecls()) != 0 || len(b.OtherPathDecls()) != 0 {
 			t.Errorf("binding between nodes of the flow steps through %d and %d declarations", len(b.PathDecls()), len(b.OtherPathDecls()))

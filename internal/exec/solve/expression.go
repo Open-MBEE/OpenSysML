@@ -53,6 +53,32 @@ func NewTranslator(ctx *runtime.Context, subject Subject) (*Translator, error) {
 	return &Translator{t: t}, nil
 }
 
+// PerformerSatisfaction translates a satisfaction the performing object's type states with no
+// `by` (SysML v2 §7.21.4): a read through the subject names the feature held holds of it.
+func PerformerSatisfaction(ctx *runtime.Context, assertion *runtime.SatisfyAssertion, held runtime.Held) (*Translator, []runtime.Condition, error) {
+	if assertion == nil || assertion.Symbol == nil {
+		return nil, nil, fmt.Errorf("satisfaction: %w", runtime.ErrNoRequirement)
+	}
+	x, err := NewTranslator(ctx, Subject{Kind: "satisfaction", Name: assertion.Text(), Symbol: assertion.Symbol, Negated: assertion.Negated})
+	if err != nil {
+		return nil, nil, err
+	}
+	conds, err := satisfiedConditions(ctx, assertion)
+	if err != nil {
+		return nil, nil, err
+	}
+	target := assertion.Requirement
+	if target == nil {
+		target = assertion.Symbol
+	}
+	x.t.performer, x.t.subsetting = held.PerformerMember, held.PerformerSubsetting
+	x.t.subjects = map[*symbols.Symbol][]*symbols.Symbol{}
+	for _, member := range ctx.SubjectMembersOf(target) {
+		x.t.subjects[member] = []*symbols.Symbol{}
+	}
+	return x, conds, nil
+}
+
 // Expression translates one expression written in scope. within names the
 // statement or guard the expression belongs to, which a refusal reports as the
 // condition it appeared in. A construct outside the subset refuses with

@@ -1141,9 +1141,9 @@ func (f *actionFrame) repeatedBindError(end boundEnd) error {
 	} else {
 		graph = &lower.ActionGraph{}
 	}
-	return fmt.Errorf("%w: %w", errActionStepMultiplicity, graph.StepError(f.decl(), model,
+	return fmt.Errorf("%w: %w", errActionStepMultiplicity, graph.BindingStepError(f.decl(), model,
 		lower.StepMultiplicityUnsupportedCode,
-		"a binding distributes a multi-valued end over the performances in an assignment the model leaves open", end.Decl))
+		"a binding distributes a multi-valued end over the performances in an assignment the model leaves open", end.PinBinding))
 }
 
 // repeatedPin reads a pin across every performance of a repeated step: the
@@ -1640,9 +1640,7 @@ func pinSymbol(end boundEnd) *symbols.Symbol {
 		return nil
 	}
 	if end.FromValue {
-		if sym := holder.MemberDeclaring(end.Decl); sym != nil {
-			return sym
-		}
+		return end.PinSym
 	}
 	if node := end.flow.Provenance.Node(end.NodeID); holder.Node() != node {
 		holder = holder.ChildFor(node)
@@ -1655,9 +1653,6 @@ func pinSymbol(end boundEnd) *symbols.Symbol {
 	}
 	if holder == nil {
 		return nil
-	}
-	if end.FromValue {
-		return holder.MemberDeclaring(end.Decl)
 	}
 	sym, _ := holder.LookupLocal(end.Pin)
 	return sym
