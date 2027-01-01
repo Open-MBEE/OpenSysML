@@ -449,6 +449,8 @@ func RelationshipsOf(sym *symbols.Symbol) []*ast.Relationship {
 		return d.Relationships
 	case *ast.ConnectorEnd:
 		return d.Relationships
+	case *ast.TransitionMember:
+		return d.Relationships
 	case *ast.CrossFeatureMember:
 		return d.Relationships
 	case *ast.BodyExpr:

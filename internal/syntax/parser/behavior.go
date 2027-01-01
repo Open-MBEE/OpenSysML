@@ -3033,6 +3033,17 @@ func (p *Parser) atPayloadSpecialization() bool {
 	return false
 }
 
+// atNamedTriggerPayload reports whether a payload parameter names itself and takes its value
+// from a trigger, `Engage when key` (SysML v2 8.2.2.17.4 PayloadParameter): the name types nothing.
+func (p *Parser) atNamedTriggerPayload() bool {
+	end := p.pastIdentification(0)
+	if end == 0 {
+		return false
+	}
+	tok := p.peekN(end)
+	return tok.Kind == lexer.Keyword && isTriggerKeyword(tok.KeywordID)
+}
+
 // parsePayloadParameter parses the payload parameter of an accept — the feature
 // the accepted occurrence binds to (SysML.xtext `PayloadParameter`). Its
 // specialization part says what is accepted: a typing (`: Data`) accepts
@@ -3064,6 +3075,15 @@ func (p *Parser) parsePayloadParameter() *ast.Usage {
 		if p.atPayloadOperator() {
 			rels := p.parseRelationships(declFeature)
 			param.Relationships = append(param.Relationships, rels...)
+			// The multiplicity part stands once among the specializations, its flags after it:
+			// `accept msg : M[1]` (SysML v2 8.2.2.16 PayloadFeatureSpecializationPart).
+			if len(rels) > 0 && p.at(lexer.LBracket) {
+				param.Multiplicity = p.parseMultiplicity()
+				p.parsePayloadFlags(param)
+				if p.atPayloadOperator() {
+					param.Relationships = append(param.Relationships, p.parseRelationships(declFeature)...)
+				}
+			}
 		}
 		if p.atTriggerKeyword() {
 			param.Value = p.parseTriggerExpression()
@@ -3183,7 +3203,7 @@ func (p *Parser) parseTriggerEvent() ast.Node {
 	// A payload parameter declared with a specialization: `accept msg : Data`,
 	// `accept :> shutDown`, `accept p :> shutDown` (SysML.xtext
 	// `PayloadParameter` → `Payload` → `PayloadFeatureSpecializationPart`).
-	if p.atPayloadSpecialization() {
+	if p.atPayloadSpecialization() || p.atNamedTriggerPayload() {
 		return p.parsePayloadParameter()
 	}
 
@@ -3454,10 +3474,15 @@ func (p *Parser) parseTransitionMember(start int) ast.Node {
 	var id ast.Identification
 	var source *ast.QualifiedName
 
-	// An identification of the transition's own, stated before the `first`
-	// marking the source (SysML.xtext TransitionUsage, UsageDeclaration).
-	if end := p.pastIdentification(0); end > 0 && p.peekIsKeyword(end, "first") {
+	// The transition's own declaration, before the `first` marking its source:
+	// `transition t : T first a then b;` (SysML v2 8.2.2.18.3 `( UsageDeclaration 'first' )?`).
+	var decl ast.Usage
+	if end := p.pastTransitionDeclaration(0); end > 0 && p.peekIsKeyword(end, "first") {
 		id = p.parseIdentification()
+		if !p.atKeyword("first") {
+			decl = ast.Usage{Kind: ast.UsageTransition, Keyword: "transition"}
+			p.parseFeatureSpecializationPart(&decl)
+		}
 	}
 
 	switch {
@@ -3484,7 +3509,14 @@ func (p *Parser) parseTransitionMember(start int) ast.Node {
 		}
 	}
 
-	return p.parseTransitionTail(start, id, source)
+	node := p.parseTransitionTail(start, id, source)
+	if tm, ok := node.(*ast.TransitionMember); ok {
+		tm.Relationships = decl.Relationships
+		tm.Multiplicity = decl.Multiplicity
+		tm.IsOrdered = decl.IsOrdered
+		tm.IsNonunique = decl.IsNonunique
+	}
+	return node
 }
 
 // atTransitionClause reports whether the parser is at a clause a transition
@@ -3754,22 +3786,25 @@ func (p *Parser) atNamePathBeforeBody() bool {
 	}
 }
 
-// parseTerminateStatement parses: terminate [<target>];
+// parseTerminateStatement parses: terminate [<target>] ending in ';' or a body
+// (SysML v2 8.2.2.17.6 TerminateNode: `'terminate' NodeParameterMember? ActionBody`).
 func (p *Parser) parseTerminateStatement(tok lexer.Token) ast.Node {
 	start := tok.Span.Offset
 
 	// The occurrence to terminate is optional (SysML.xtext TerminateActionUsage:
 	// a `terminate` with no parameter terminates the performing occurrence).
 	var target ast.Node
-	if !p.at(lexer.Semicolon) && !p.at(lexer.RBrace) &&
+	if !p.at(lexer.Semicolon) && !p.at(lexer.LBrace) && !p.at(lexer.RBrace) &&
 		!p.atKeyword("then") && !p.atKeyword("if") && !p.atKeyword("do") {
 		target = p.ParseExpression()
 	}
 
-	p.expectStatementEnd(start, "terminate statement")
+	members, hasBody := p.parseNodeBody(start, "terminate statement")
 
 	node := &ast.TerminateStatement{
-		Target: target,
+		Target:  target,
+		Members: members,
+		HasBody: hasBody,
 	}
 	node.NodeSpan = p.spanFrom(start)
 	return node

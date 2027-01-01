@@ -229,6 +229,8 @@ func (w ExprWalker) Decl(scope *Scope, decl ast.Node) {
 	case *ast.StateRegion:
 		w.Members(nodeBodyScope(scope, d), d.States)
 	case *ast.TransitionMember:
+		w.relationships(scope, d.Relationships)
+		w.multiplicity(scope, d.Multiplicity)
 		w.Trigger(scope, d.Trigger)
 		// The parameters a trigger declares are visible to the transition's own
 		// guard, effect and body, and nowhere else.
@@ -245,6 +247,7 @@ func (w ExprWalker) Decl(scope *Scope, decl ast.Node) {
 		w.Members(nodeBodyScope(scope, d), d.Members)
 	case *ast.TerminateStatement:
 		w.Expr(scope, d.Target)
+		w.Members(nodeBodyScope(scope, d), d.Members)
 	case *ast.AssignmentActionNode:
 		w.Expr(scope, d.Target)
 		w.Expr(scope, d.Value)

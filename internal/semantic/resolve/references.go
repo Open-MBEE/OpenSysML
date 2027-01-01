@@ -444,6 +444,8 @@ func (c *refCollector) behaviorDecl(scope *symbols.Scope, decl ast.Node) bool {
 		return true
 	case *ast.TransitionMember:
 		// Ends, trigger and guard scopes as in resolveBehaviorDecl.
+		c.relationships(scope, d, d.Relationships)
+		c.multiplicity(scope, d.Multiplicity)
 		if d.Source != nil {
 			c.push(Reference{Scope: scope, QN: d.Source, Endpoint: true, AccepterSource: d.Trigger != nil})
 		}
@@ -489,6 +491,7 @@ func (c *refCollector) behaviorDecl(scope *symbols.Scope, decl ast.Node) bool {
 		return true
 	case *ast.TerminateStatement:
 		c.expr(scope, d.Target)
+		c.walkMembers(c.bodyScope(scope, d), d.Members)
 		return true
 	case *ast.AssignmentActionNode:
 		c.expr(scope, d.Target)

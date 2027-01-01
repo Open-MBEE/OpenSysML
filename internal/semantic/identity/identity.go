@@ -579,6 +579,8 @@ func newMemberPositions(scope *symbols.Scope) *memberPositions {
 		positions.members = n.Members
 	case *ast.AssignmentActionNode:
 		positions.members = n.Members
+	case *ast.TerminateStatement:
+		positions.members = n.Members
 	}
 	return positions
 }

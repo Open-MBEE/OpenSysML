@@ -3892,13 +3892,7 @@ func (h *usageHeadWriter) multiplicity() error {
 	// specialization; with no type it follows the name (`x[2] redefines y`) or
 	// the reference (`event m.start[1] redefines e`), and with neither it closes
 	// the head (`:>> y[2]`).
-	h.multPart = d.multiplicityText(el)
-	if d.boolOf(el, rdf.SysML+"isOrdered") {
-		h.multPart += " ordered"
-	}
-	if d.nonunique(el) {
-		h.multPart += " nonunique"
-	}
+	h.multPart = d.multiplicityPart(el)
 	h.typed, err = d.typingNames(el)
 	if err != nil {
 		return err
@@ -4299,7 +4293,8 @@ func (d *decoder) acceptParam(el *element) *element {
 // payloadWords writes the payload parameter an accept declares, after `accept`.
 func (d *decoder) payloadWords(accept *element) ([]string, error) {
 	words := d.identWords(accept)
-	relationships, err := d.relationshipWords(accept, "")
+	// The payload's multiplicity part follows its typing (SysML v2 8.2.2.16 PayloadFeatureSpecializationPart).
+	relationships, err := d.relationshipWords(accept, d.multiplicityPart(accept))
 	if err != nil {
 		return nil, err
 	}
@@ -5854,6 +5849,18 @@ func (d *decoder) multiplicityText(el *element) string {
 	lower, hasLower := d.stringOf(el, rdf.SysML+pLowerBound)
 	upper, hasUpper := d.stringOf(el, rdf.SysML+pUpperBound)
 	return multiplicityNotation(lower, upper, hasLower, hasUpper)
+}
+
+// multiplicityPart writes the MultiplicityPart el states: its bounds, then `ordered` and `nonunique`.
+func (d *decoder) multiplicityPart(el *element) string {
+	part := d.multiplicityText(el)
+	if d.boolOf(el, rdf.SysML+"isOrdered") {
+		part += " ordered"
+	}
+	if d.nonunique(el) {
+		part += " nonunique"
+	}
+	return part
 }
 
 // statesMultiplicityPart reports whether el states any of a MultiplicityPart:
