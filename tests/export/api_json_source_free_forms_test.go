@@ -422,6 +422,8 @@ func TestRepeatedFirstAndFirstDoneReadBackFromInterchange(t *testing.T) {
 		{"then declaration after a first of an undeclared name", `package T { action s { first a; first b; then action a; } }`, both},
 		{"then declaring done after a first of an undeclared name", `package T { action s { first done; first b; then action done; } }`, both},
 		{"then declaring done beside an outer action named done", `package T { action done; action s { first done; first b; then action done; } }`, both},
+		{"first done then a after perform done in a typed action", `package T { action def Base; action s : Base { first start; perform done; first start; first done then a; } }`, both},
+		{"first a then done ahead of perform done in a subsetting action", `package T { action base; action a; action b; action s :> base { first a then done; perform done; first c; } }`, both},
 	} {
 		for _, id := range tc.ids {
 			t.Run(fmt.Sprintf("%s with %v", tc.name, id), func(t *testing.T) {

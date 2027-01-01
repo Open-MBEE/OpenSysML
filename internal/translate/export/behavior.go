@@ -1868,11 +1868,13 @@ func (d *decoder) endPastNamesake(el *element, end rdf.Term) error {
 		}
 		return nil
 	}
+	// A place is no name: a relationship of the body can hold the same one.
+	placed := isPositionalName(strings.TrimPrefix(target.qname, target.owner.qname))
 	for _, member := range target.owner.children {
 		if member == target {
 			return nil
 		}
-		if member.qname == target.qname && !member.positional {
+		if member.qname == target.qname && !member.positional && !placed {
 			return &UnsupportedError{
 				What: fmt.Sprintf("the succession <%s>", el.iri),
 				Note: fmt.Sprintf("its end names <%s> by a name <%s>, written ahead of it in the same body, has too, so the name reaches that member instead", end.Value, member.iri),
