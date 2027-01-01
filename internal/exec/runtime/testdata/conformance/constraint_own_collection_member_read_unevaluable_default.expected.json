@@ -7,7 +7,10 @@
     "underHolds": {"type": "Undetermined", "value": "[1]"},
     "validValue": {"type": "Undetermined", "value": "[1]"},
     "validHolds": {"type": "Undetermined", "value": "[1]"},
-    "singleSize": {"type": "Integer", "value": 1},
+    "singleSize": {"type": "Undetermined", "value": "[1]"},
+    "oneSize": {"type": "Undetermined", "value": "[1]"},
+    "oneHolds": {"type": "Undetermined", "value": "[1]"},
+    "aboveHolds": {"type": "Undetermined", "value": "[1]"},
     "unstatedValue": {"type": "Undetermined", "value": "[1..*]"},
     "besideValue": {"type": "Undetermined", "value": "[1..*]"},
     "besideHolds": {"type": "Undetermined", "value": "[1]"}

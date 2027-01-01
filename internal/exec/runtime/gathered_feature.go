@@ -25,6 +25,9 @@ type gathered struct {
 	read map[*symbols.Symbol][]Value
 	// shared is the surest value subsetters another path added hold, if any.
 	shared []Value
+	// uncounted reports a `default` that may apply and cannot be evaluated: no multiplicity says how
+	// many values there are.
+	uncounted bool
 }
 
 // surest is the one of vals that says most surely that there is a value, if any.
@@ -58,7 +61,7 @@ func (ec *EvalContext) gatheredValue(name string) (val Value, ok bool, err error
 	if !ok || err != nil {
 		return Value{}, err != nil, err
 	}
-	val, err = in.holdGathered(held, feat.held, name)
+	val, err = in.holdGathered(held, feat.held, name, g.uncounted)
 	return val, true, err
 }
 
@@ -107,35 +110,33 @@ func (ec *EvalContext) valueOf(g *gathered, feat scopedExpr, name string) (held 
 	if !feat.valued || certainlyNonEmpty(sure[0]) {
 		return g.held, true, nil
 	}
-	fallback, err := ec.fallbackCount(feat, name)
+	fallback, counted, err := ec.fallbackCount(feat, name)
 	if err != nil {
 		return nil, false, err
 	}
+	g.uncounted = g.uncounted || !counted
 	return []Value{eitherValue(g, sure[0], fallback)}, true, nil
 }
 
-// fallbackCount is how many values the `default` of feat, named name, gives where it applies: one that
-// cannot be evaluated may not apply, so it gives what feat states; a value feat cannot hold is an error.
-func (ec *EvalContext) fallbackCount(feat scopedExpr, name string) (semantics.Range, error) {
+// fallbackCount is how many values the `default` of feat, named name, gives where it applies; counted
+// is false for one that cannot be evaluated, which may not apply. A value feat cannot hold is an error.
+func (ec *EvalContext) fallbackCount(feat scopedExpr, name string) (count semantics.Range, counted bool, err error) {
 	bound, ok := ec.valuedFeature(name)
 	if !ok {
-		return openRange(), nil
+		return openRange(), false, nil
 	}
 	commit, rollback := ec.ctx.beginJournal()
 	val, err := ec.evaluatedFeature(bound, name)
-	if err == nil {
-		commit()
-		val, err = ec.conformFeature(bound, val)
-		return countOf(val), err
+	if err != nil {
+		rollback()
+		if endsRun(err) {
+			return semantics.Range{}, false, err
+		}
+		return openRange(), false, nil
 	}
-	rollback()
-	if endsRun(err) {
-		return semantics.Range{}, err
-	}
-	if stated, ok := ec.ctx.statedMultiplicity(feat.held); ok {
-		return stated, nil
-	}
-	return openRange(), nil
+	commit()
+	val, err = ec.conformFeature(bound, val)
+	return countOf(val), true, err
 }
 
 // eitherValue is the undetermined value of a feature whose subsetters may hold none, open as they
@@ -185,6 +186,7 @@ func (ec *EvalContext) gather(owner *symbols.Symbol, name string, read map[*symb
 		maps.Copy(g.read, part.read)
 		g.read[sub.Symbol] = surest(slices.Concat(part.held, part.shared)...)
 		g.shared = surest(slices.Concat(g.shared, part.shared)...)
+		g.uncounted = g.uncounted || part.uncounted
 	}
 	return g, nil
 }
@@ -271,8 +273,8 @@ func (ec *EvalContext) gatheredFrom(val Value, err error) (*gathered, error) {
 }
 
 // holdGathered holds the values gathered as those of sym: a unique feature holds each once, and
-// values its lower bound asks for beyond them are undetermined, at no position the model fixes.
-func (ec *EvalContext) holdGathered(held []Value, sym *symbols.Symbol, name string) (Value, error) {
+// values its lower bound asks for beyond them are undetermined, unless uncounted, at no fixed position.
+func (ec *EvalContext) holdGathered(held []Value, sym *symbols.Symbol, name string, uncounted bool) (Value, error) {
 	unique := ec.ctx.model.semantics.IsUnique(sym)
 	if unique {
 		held = ec.ctx.distinctValues(held)
@@ -289,7 +291,7 @@ func (ec *EvalContext) holdGathered(held []Value, sym *symbols.Symbol, name stri
 		count.Lower = ec.ctx.fewestDistinct(held)
 	}
 	mult := ec.ctx.featureMultiplicity(sym, ec.ctx.findOwnerType(sym))
-	short := count.Lower.Value < fewestOf(mult)
+	short := !uncounted && count.Lower.Value < fewestOf(mult)
 	if !open && !short {
 		return ec.conformBodyDeclared(sym, sequenceOf(held))
 	}
@@ -301,7 +303,7 @@ func (ec *EvalContext) holdGathered(held []Value, sym *symbols.Symbol, name stri
 		if msg := stated.HeldViolation(count); msg != "" {
 			return Value{}, fmt.Errorf("feature value %s: %w: %s", ec.ctx.QualifiedName(sym), ErrMultiplicityViolation, msg)
 		}
-		if upper := stated.Upper; upper.Known && !upper.Infinite && (count.Upper.Infinite || count.Upper.Value > upper.Value) {
+		if upper := stated.Upper; !uncounted && upper.Known && !upper.Infinite && (count.Upper.Infinite || count.Upper.Value > upper.Value) {
 			count.Upper = upper
 		}
 	}
