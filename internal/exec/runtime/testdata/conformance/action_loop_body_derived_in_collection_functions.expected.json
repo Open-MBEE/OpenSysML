@@ -1,0 +1,24 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"selectQualified": {"type": "Integer", "value": 1},
+		"selectUnqualified": {"type": "Integer", "value": 2},
+		"selectOneQualified": {"type": "Integer", "value": 1},
+		"selectOneUnqualified": {"type": "Integer", "value": 2},
+		"rejectQualified": {"type": "Integer", "value": 2},
+		"rejectUnqualified": {"type": "Integer", "value": 1},
+		"collectQualified": {"type": "Integer", "value": 8},
+		"collectUnqualified": {"type": "Integer", "value": 9},
+		"reduceQualified": {"type": "Integer", "value": 15},
+		"reduceUnqualified": {"type": "Integer", "value": 16},
+		"minimizeQualified": {"type": "Integer", "value": 8},
+		"minimizeUnqualified": {"type": "Integer", "value": 9},
+		"maximizeQualified": {"type": "Integer", "value": 9},
+		"maximizeUnqualified": {"type": "Integer", "value": 10},
+		"existsQualified": {"type": "Integer", "value": 1},
+		"existsUnqualified": {"type": "Integer", "value": 2},
+		"forAllQualified": {"type": "Integer", "value": 1},
+		"forAllUnqualified": {"type": "Integer", "value": 2}
+	}
+}

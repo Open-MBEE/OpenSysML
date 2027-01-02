@@ -1,0 +1,14 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"matched": {"type": "Integer", "value": 2},
+		"picked": {"type": "Integer", "value": 2},
+		"chained": {"type": "Integer", "value": 2},
+		"stated": {"type": "Integer", "value": 3},
+		"found": {"type": "Boolean", "value": true},
+		"qualified": {"type": "Integer", "value": 2},
+		"unqualified": {"type": "Integer", "value": 2},
+		"v": {"type": "Integer", "value": 100}
+	}
+}
