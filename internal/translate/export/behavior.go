@@ -254,7 +254,15 @@ func (e *encoder) encodeBehavior(node ast.Node, head func(rdf.Term), subject rdf
 
 	case *ast.TerminateStatement:
 		head(rdf.SysMLTerm(mTerminate))
-		return true, e.expression(subject, e.sysx(xExpression), xExpression, owner, n.Target)
+		if err := e.expression(subject, e.sysx(xExpression), xExpression, owner, n.Target); err != nil {
+			return true, err
+		}
+		// The body TerminateNode ends in declares the terminate's own members, after its parameter.
+		if n.HasBody {
+			e.graph.Add(subject, e.sysx(xHasBody), rdf.Bool(true))
+			e.graph.Add(subject, e.sysx(xDeclaredKeyword), rdf.String("terminate"))
+		}
+		return true, e.encode(n.Members, fqn, subject)
 
 	case *ast.SuccessionEdge:
 		if e.names.TargetTransitions[n] {
@@ -720,6 +728,13 @@ func (e *encoder) markPerformed(members []ast.Node) {
 func (e *encoder) encodeTransition(n *ast.TransitionMember, head func(rdf.Term), subject rdf.Term, fqn, owner string) error {
 	head(rdf.SysMLTerm(mTransition))
 	e.ident(subject, n.Identification())
+	// The specializations and multiplicity of the transition's own declaration (`transition t : T first …`).
+	e.relationships(subject, owner, n.Relationships)
+	if err := e.multiplicity(subject, fqn, n.Multiplicity); err != nil {
+		return err
+	}
+	e.flags(subject, []boolProperty{{"isOrdered", n.IsOrdered}})
+	e.nonunique(subject, n.IsNonunique)
 	e.graph.Add(subject, e.sysx(xTransitionSyntax), rdf.String(e.transitionSyntax(n)))
 	e.transitionKeyword(subject, n)
 	// The members ahead of the trigger come first, in the grammar's order.
@@ -1654,9 +1669,10 @@ func (d *decoder) behaviorHead(el *element) (string, bool, error) {
 		return head, true, err
 
 	case mTerminate:
-		// A declared `action a terminate;` is a usage head, not a statement; it keeps its
-		// name through usageHead. A name alone declares too: no statement carries one.
-		if d.declaresUsage(el) || len(d.identWords(el)) > 0 {
+		// A declared `action a terminate;` is a usage head, not a statement, as a name alone says;
+		// a body alone does not, since a terminate node written by its keyword may end in one.
+		keyword, _ := d.stringOf(el, rdf.OpenSysML+xDeclaredKeyword)
+		if (d.declaresUsage(el) && keyword != "terminate") || len(d.identWords(el)) > 0 {
 			return "", false, nil
 		}
 		words, err := d.prefixWords(el)
@@ -3215,6 +3231,21 @@ func (d *decoder) transitionHead(el *element, syntax string) ([]string, error) {
 		words = append(words, keyword)
 	}
 	words = append(words, ident...)
+	// A declared transition states its specializations, the multiplicity part after its typing;
+	// a `via` an earlier release recorded on it is its trigger's.
+	part := d.multiplicityPart(el)
+	if typed, err := d.typingNames(el); err != nil {
+		return nil, err
+	} else if placed, _ := d.multiplicityPlacement(el); !placed && len(typed) == 0 && part != "" {
+		// With no typing to follow, the part follows the name.
+		words = append(words, strings.TrimSpace(part))
+		part = ""
+	}
+	relationships, err := d.relationshipWords(el, part, ast.RelVia)
+	if err != nil {
+		return nil, err
+	}
+	words = append(words, relationships...)
 	// The grammar admits a bare source only on a nameless `transition`.
 	if syntax == "first" || len(ident) > 0 || keyword == "succession" {
 		words = append(words, "first")

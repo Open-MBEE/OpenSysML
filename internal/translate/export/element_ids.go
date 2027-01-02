@@ -1093,6 +1093,8 @@ func headClauses(node ast.Node) []*ast.Relationship {
 		return conditionClauses(n.Relationships, n.Expression)
 	case *ast.CrossFeatureMember:
 		return n.Relationships
+	case *ast.TransitionMember:
+		return n.Relationships
 	case *ast.MultiplicityDecl:
 		if n.Subsets == nil {
 			return nil

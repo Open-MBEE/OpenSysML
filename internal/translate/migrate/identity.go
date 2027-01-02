@@ -455,25 +455,31 @@ func (m *migration) settleOwn(id string, own, others []madeLine, view bool, drop
 			continue
 		}
 		m.gaveWay = append(m.gaveWay, gaveWay{l.e, id, "its xmi:id is not written as its identity", holder, several})
-		for made, lines := range m.madeLines {
-			if made == id {
-				continue
+		m.dropBeside(id, l.e, dropped)
+	}
+}
+
+// dropBeside drops the annotations made for e under every xmi:id but id, passing each such
+// id on to the declaration still written with it.
+func (m *migration) dropBeside(id string, e *sysmlv1.Element, dropped map[string]bool) {
+	for made, lines := range m.madeLines {
+		if made == id {
+			continue
+		}
+		m.madeLines[made] = slices.DeleteFunc(lines, func(beside madeLine) bool {
+			if beside.e != e {
+				return false
 			}
-			m.madeLines[made] = slices.DeleteFunc(lines, func(beside madeLine) bool {
-				if beside.e != l.e {
-					return false
-				}
-				dropped[beside.line] = true
-				return true
-			})
-			m.standsWithout(made, l.e)
-			if m.identifiedBy[made] != l.e {
-				continue
-			}
-			// Another declaration written with the id keeps it, and is the one identified by it.
-			if delete(m.identifiedBy, made); len(m.madeLines[made]) > 0 {
-				m.identifiedBy[made] = m.madeLines[made][len(m.madeLines[made])-1].e
-			}
+			dropped[beside.line] = true
+			return true
+		})
+		m.standsWithout(made, e)
+		if m.identifiedBy[made] != e {
+			continue
+		}
+		// Another declaration written with the id keeps it, and is the one identified by it.
+		if delete(m.identifiedBy, made); len(m.madeLines[made]) > 0 {
+			m.identifiedBy[made] = m.madeLines[made][len(m.madeLines[made])-1].e
 		}
 	}
 }

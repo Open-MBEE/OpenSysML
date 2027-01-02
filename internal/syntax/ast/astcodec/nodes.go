@@ -1069,6 +1069,8 @@ func (e *Encoder) encodeFields(node ast.Node) {
 	case *ast.TerminateStatement:
 		e.base(&n.NodeBase)
 		e.node(n.Target)
+		e.nodes(n.Members)
+		e.w.Bool(n.HasBody)
 		e.prefixes(n.Prefixes)
 	case *ast.TextualRepresentation:
 		e.base(&n.NodeBase)
@@ -1104,6 +1106,10 @@ func (e *Encoder) encodeFields(node ast.Node) {
 		e.nodes(n.Members)
 		e.w.Bool(n.HasBody)
 		e.w.Bool(n.IsSuccession)
+		e.rels(n.Relationships)
+		e.node(n.Multiplicity)
+		e.w.Bool(n.IsOrdered)
+		e.w.Bool(n.IsNonunique)
 	case *ast.Usage:
 		e.base(&n.NodeBase)
 		e.prefixes(n.Prefixes)
@@ -1599,6 +1605,8 @@ func (d *Decoder) decodeFields(node ast.Node) {
 	case *ast.TerminateStatement:
 		d.base(&n.NodeBase)
 		n.Target = d.node()
+		n.Members = d.nodes()
+		n.HasBody = d.r.Bool()
 		n.Prefixes = d.prefixes()
 	case *ast.TextualRepresentation:
 		d.base(&n.NodeBase)
@@ -1634,6 +1642,10 @@ func (d *Decoder) decodeFields(node ast.Node) {
 		n.Members = d.nodes()
 		n.HasBody = d.r.Bool()
 		n.IsSuccession = d.r.Bool()
+		n.Relationships = d.rels()
+		n.Multiplicity = typed[*ast.Multiplicity](d)
+		n.IsOrdered = d.r.Bool()
+		n.IsNonunique = d.r.Bool()
 	case *ast.Usage:
 		d.base(&n.NodeBase)
 		n.Prefixes = d.prefixes()
