@@ -42,7 +42,10 @@ was produced by it.
     back with document queries
 11. [Importing data into a model](importing-data.md) — setting feature values
     from CSV, TSV, JSON or JSON Lines files
-12. [Limitations and troubleshooting](troubleshooting.md) — the typed error
+12. [Running external programs from a model](running-external-programs.md) —
+    registering a program in a tool manifest, running a case it performs, and
+    recording and tabulating the run with its tool provenance
+13. [Limitations and troubleshooting](troubleshooting.md) — the typed error
     catalog and the current limitations
 
 The document-query vocabulary is a **non-normative OpenSysML extension** — it
