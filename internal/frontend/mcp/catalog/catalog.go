@@ -148,6 +148,8 @@ var Tools = []Entry{
 		Summary: "Report every diagnostic of a parsed model, as sysml -validate does."},
 	{Name: "explain_diagnostic", Group: GroupRuntime, Scope: ScopeRead, Flags: []string{"explain"},
 		Summary: "Explain a diagnostic code, or list every code with its summary."},
+	{Name: "edit_elements", Group: GroupRuntime, Scope: ScopeRead, RPCs: []string{"EditElements"},
+		Summary: "Set, create and remove elements of a model as one transaction, checked or committed all or none."},
 	{Name: "evaluate", Group: GroupRuntime, Scope: ScopeRead, RPCs: []string{"Evaluate"}, Flags: []string{"eval", "unit-system"},
 		Summary: "Evaluate an expression against a parsed model."},
 	{Name: "evaluate_calc", Group: GroupRuntime, Scope: ScopeRead, RPCs: []string{"EvaluateCalc"}, Flags: []string{"calc"},

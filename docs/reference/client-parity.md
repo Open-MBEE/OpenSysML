@@ -17,12 +17,19 @@ client methods, not in the service. The service has no streaming RPC.
 |---|---|---|
 | Go | None | Not needed |
 | Python | None | Not needed |
-| Node/TypeScript (Connect) | None | `connection.rpc.getInstance` |
-| Java | None | None |
-| Rust | None | `Connection::call` |
-| .NET | None | `Connection.CallAsync` |
-| Julia | None | `OpenSysML.call` |
-| MATLAB/Octave | None | `opensysml.call` or `opensysml.callRaw` |
+| Node/TypeScript (Connect) | `EditElements` | `connection.rpc.getInstance` |
+| Java | `EditElements` | None |
+| Rust | `EditElements` | `Connection::call` |
+| .NET | `EditElements` | `Connection.CallAsync` |
+| Julia | `EditElements` | `OpenSysML.call` |
+| MATLAB/Octave | `EditElements` | `opensysml.call` or `opensysml.callRaw` |
+
+`EditElements` makes a transaction of element changes (set, create and remove, checked or
+committed all together). Go wraps it as `Client.EditElements`, which answers an `ElementEdit`
+with `Set`, `Create`, `Remove`, `Check`, `Commit` and `Abort`; Python as
+`Model.edit_elements()`, which answers an `ElementEdit` with the same methods in snake case.
+The other clients reach it through their low-level path until they wrap it
+(see [Open gaps](#open-gaps)).
 
 `GetInstance` fetches a held object by ID or path and returns its graph. Go exposes it as
 `Client.GetInstance`, Python as `Model.get_instance()`, Node as `Model.getInstance()`,
@@ -141,6 +148,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `symbol_lookup_kind` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `export_graphs` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `import_data` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `element_edits` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
 | `import_diagram` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `import_diagram_structure` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `compare_results` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -235,6 +243,7 @@ optional rather than expecting the engine to match the service there.
 | Gap | Where | Estimate |
 | --- | --- | --- |
 | In-process engine without a service | MATLAB | large; needs a wasm host |
+| Typed `EditElements` transaction (`element_edits`) | Node, Java, Rust, Julia, MATLAB, .NET | small each; a collector of changes over one unary call |
 
 The Node client follows capabilities announced by the backend. Its WebAssembly engine
 does not expose held-instance fetch, result-view queries, user-library diagnostics, or

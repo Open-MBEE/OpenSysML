@@ -1022,8 +1022,35 @@ func (c *client) ApplyDocumentEdits(ctx context.Context, model *Model, document 
 	for _, doc := range resp.Documents {
 		result.Documents = append(result.Documents, EditedDocument{Name: doc.Name, Content: doc.Content})
 	}
-	for _, applied := range resp.Applied {
-		result.Applied = append(result.Applied, AppliedEdit{
+	result.Applied = appliedFromProto(resp.Applied)
+	return result, nil
+}
+
+// addMemberToProto states a member as the wire does.
+func addMemberToProto(operation AddMember) *pb.AddMemberEdit {
+	return &pb.AddMemberEdit{
+		Owner:            operation.Owner,
+		Kind:             operation.Kind,
+		Name:             operation.Name,
+		Type:             operation.Type,
+		Multiplicity:     operation.Multiplicity,
+		Value:            operation.Value,
+		Specializes:      append([]string(nil), operation.Specializes...),
+		IsAbstract:       operation.IsAbstract,
+		Redefines:        append([]string(nil), operation.Redefines...),
+		IsDefault:        operation.IsDefault,
+		Direction:        operation.Direction,
+		MetadataPrefixes: append([]string(nil), operation.MetadataPrefixes...),
+		BodyExpression:   operation.BodyExpression,
+		Doc:              operation.Doc,
+	}
+}
+
+// appliedFromProto reports what each edit replaced.
+func appliedFromProto(edits []*pb.AppliedEdit) []AppliedEdit {
+	var out []AppliedEdit
+	for _, applied := range edits {
+		out = append(out, AppliedEdit{
 			Index:    int(applied.OperationIndex),
 			Target:   applied.Target,
 			Document: applied.Document,
@@ -1033,7 +1060,7 @@ func (c *client) ApplyDocumentEdits(ctx context.Context, model *Model, document 
 			NewText:  applied.NewText,
 		})
 	}
-	return result, nil
+	return out
 }
 
 // requiredCapabilities names the capabilities the edits need the service to
@@ -1149,22 +1176,7 @@ func editToProto(edit Edit) (*pb.EditOperation, error) {
 			NewName: operation.NewName,
 		}}}, nil
 	case AddMember:
-		return &pb.EditOperation{Operation: &pb.EditOperation_AddMember{AddMember: &pb.AddMemberEdit{
-			Owner:            operation.Owner,
-			Kind:             operation.Kind,
-			Name:             operation.Name,
-			Type:             operation.Type,
-			Multiplicity:     operation.Multiplicity,
-			Value:            operation.Value,
-			Specializes:      append([]string(nil), operation.Specializes...),
-			IsAbstract:       operation.IsAbstract,
-			Redefines:        append([]string(nil), operation.Redefines...),
-			IsDefault:        operation.IsDefault,
-			Direction:        operation.Direction,
-			MetadataPrefixes: append([]string(nil), operation.MetadataPrefixes...),
-			BodyExpression:   operation.BodyExpression,
-			Doc:              operation.Doc,
-		}}}, nil
+		return &pb.EditOperation{Operation: &pb.EditOperation_AddMember{AddMember: addMemberToProto(operation)}}, nil
 	case AddSatisfy:
 		return &pb.EditOperation{Operation: &pb.EditOperation_AddSatisfy{
 			AddSatisfy: &pb.AddSatisfyEdit{

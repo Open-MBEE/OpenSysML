@@ -241,6 +241,13 @@ type conformanceCase struct {
 	ExpectedTypeInfo        *expectedTypeInfo        `json:"expected_type_info,omitempty"`
 	ExpectedSpecializations []expectedSpecialization `json:"expected_specializations,omitempty"`
 
+	// EditElements: the changes as protojson ElementChange and whether they are only checked;
+	// the created qualified names in order, and the change a refusal names.
+	Changes             []json.RawMessage `json:"changes,omitempty"`
+	Check               bool              `json:"check,omitempty"`
+	ExpectedCreated     []string          `json:"expected_created,omitempty"`
+	ExpectedChangeIndex int32             `json:"expected_change_index,omitempty"`
+
 	// ImportData: the imports, in order.
 	Imports      []conformanceImport `json:"imports,omitempty"`
 	ImportDryRun bool                `json:"import_dry_run,omitempty"`
@@ -513,6 +520,8 @@ func runGRPCConformanceCase(t *testing.T, dir, caseName string) {
 		runQueryCase(t, srv, ctx, parseResp.ModelHash, tc)
 	case "RecordRun":
 		runRecordRunCase(t, srv, ctx, parseResp.ModelHash, tc)
+	case "EditElements":
+		runEditElementsCase(t, srv, ctx, parseResp.ModelHash, tc)
 	case "ImportData":
 		runImportDataCase(t, srv, ctx, parseResp.ModelHash, tc)
 	case "ImportDiagram":

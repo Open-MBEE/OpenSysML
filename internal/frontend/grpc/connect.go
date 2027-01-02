@@ -216,6 +216,11 @@ func (a *ConnectAdapter) ImportDiagram(ctx context.Context, req *connect.Request
 	return connectCall(ctx, req, a.svc.ImportDiagram)
 }
 
+// EditElements sets, creates and removes elements as one transaction.
+func (a *ConnectAdapter) EditElements(ctx context.Context, req *connect.Request[pb.EditElementsRequest]) (*connect.Response[pb.EditElementsResponse], error) {
+	return connectCall(ctx, req, a.svc.EditElements)
+}
+
 // ImportData sets the feature values data files assign, as `sysml -import` does.
 func (a *ConnectAdapter) ImportData(ctx context.Context, req *connect.Request[pb.ImportDataRequest]) (*connect.Response[pb.ImportDataResponse], error) {
 	return connectCall(ctx, req, a.svc.ImportData)

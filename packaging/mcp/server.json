@@ -43,7 +43,7 @@
   "_meta": {
     "io.modelcontextprotocol.registry/publisher-provided": {
       "toolGroups": ["lsp", "runtime", "session"],
-      "tools": 91
+      "tools": 92
     }
   }
 }

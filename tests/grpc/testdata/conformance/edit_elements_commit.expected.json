@@ -1,0 +1,11 @@
+{
+  "rpc": "EditElements",
+  "changes": [
+    {"set": {"element": {"qualifiedName": "V::Vehicle::mass"}, "property": "value", "value": "2.5"}},
+    {"create": {"handle": "seat", "owner": {"qualifiedName": "V::Vehicle"}, "member": {"kind": "part", "name": "seat"}}},
+    {"set": {"element": {"created": "seat"}, "property": "declaredName", "value": "bench"}},
+    {"remove": {"element": {"qualifiedName": "V::Vehicle::engine"}}}
+  ],
+  "expected_created": ["V::Vehicle::bench"],
+  "expected_content": "package V {\n\tprivate import ScalarValues::*;\n\tpart def Vehicle {\n\t\tattribute mass : Real = 2.5;\n\t\tpart bench;\n\t}\n\tpart car : Vehicle;\n}\n"
+}

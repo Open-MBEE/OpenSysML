@@ -16,6 +16,7 @@ CAPABILITY_CONVERT_CHECK_DIAGNOSTICS
 CAPABILITY_CONVERT_COMPACT
 CAPABILITY_CONVERT_DOCUMENTS
 CAPABILITY_CONVERT_PROJECTION
+CAPABILITY_ELEMENT_EDITS
 CAPABILITY_ELEMENT_PROPERTIES
 CAPABILITY_IMPORT_DATA
 CAPABILITY_IMPORT_DIAGRAM
@@ -56,6 +57,8 @@ CoordinateFrame
 CoordinateTransformation
 Coverage
 CoverageEntry
+CreatedElement
+CreatedRef
 DEFAULT_CALL_TIMEOUT
 DEFAULT_PORT
 DeleteReferencedError
@@ -78,6 +81,9 @@ EditResultError
 EditTargetError
 EditedDocument
 Editor
+ElementEdit
+ElementEditReport
+ElementId
 ElementIdentity
 ElementProperties
 ElementProperty

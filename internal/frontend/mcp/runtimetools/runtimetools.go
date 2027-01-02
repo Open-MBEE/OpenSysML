@@ -62,6 +62,7 @@ func Register(s *mcp.Server, svc *sysmlgrpc.Service, root string) error {
 	g.registerQueries(s)
 	g.registerConversion(s)
 	g.registerImportData(s)
+	g.registerEditElements(s)
 	g.registerImportDiagram(s)
 	g.registerCompareResults(s)
 	return nil

@@ -50,6 +50,7 @@ from opensysml.capabilities import (
     CAPABILITY_RECORD_RUN,
     CAPABILITY_RUNS,
     CAPABILITY_SELF_CHECK,
+    CAPABILITY_ELEMENT_EDITS,
     CAPABILITY_IMPORT_DATA,
     CAPABILITY_IMPORT_DIAGRAM,
     CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,
@@ -117,6 +118,7 @@ from opensysml.conversion import (
     Projection, format_of_path, is_experimental, is_v1,
 )
 from opensysml.edit import AppliedEdit, Body, EditedDocument, EditResult, Editor
+from opensysml.elementedit import CreatedElement, CreatedRef, ElementEdit, ElementEditReport, ElementId
 from opensysml.errors import (
     OpenSysMLError, AnalysisRunError, AuthenticationError, ChecksumMismatchError, ConnectionError, ConversionError,
     EditError, EditResultError, EditTargetError, ExecutionError, MigrationError,
@@ -171,6 +173,7 @@ __all__ = [
     "format_of_path",
     "ExperimentalFeatureWarning", "is_experimental",
     "Migration", "MigrationEntry", "MigrationReport", "is_v1",
+    "ElementEdit", "ElementEditReport", "ElementId", "CreatedElement", "CreatedRef",
     "Editor", "Body", "EditResult", "AppliedEdit", "EditedDocument", "Referrer",
     "Verdict", "CalcResult", "AnalysisResult", "CaseEvaluation", "SweepRow", "SweepTable",
     "ToolDryRun",
@@ -189,7 +192,7 @@ __all__ = [
     "CaseStatistic", "CaseStatistics", "ComparedDistribution", "Comparison", "ConfigurationComparison",
     "ImportResult", "ImportedFile", "ImportedValue", "ObservableComparison", "StatisticDifference",
     "DiagramEdit", "DiagramImportResult",
-    "CAPABILITY_IMPORT_DATA", "CAPABILITY_IMPORT_DIAGRAM", "CAPABILITY_IMPORT_DIAGRAM_STRUCTURE",
+    "CAPABILITY_ELEMENT_EDITS", "CAPABILITY_IMPORT_DATA", "CAPABILITY_IMPORT_DIAGRAM", "CAPABILITY_IMPORT_DIAGRAM_STRUCTURE",
     "CAPABILITY_COMPARE_RESULTS",
     "OpenSysMLError", "AnalysisRunError", "AuthenticationError", "ChecksumMismatchError", "ConnectionError",
     "ConversionError", "ExecutionError", "FeatureValueError", "MigrationError",

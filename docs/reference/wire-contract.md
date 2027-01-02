@@ -3074,6 +3074,55 @@ holds; unset on a dry run), `diagnostics` and `error`. A request with no `import
 `content` and `model_hash` unset and the model unchanged. The service advertises this method as
 the `import_data` capability, and one without it refuses the call with `UNIMPLEMENTED`.
 
+## `EditElements`: a transaction of element changes
+
+`EditElements` changes elements rather than text: where `ApplyEdits` takes edit operations on
+the notation, `EditElements` takes an ordered transaction of `set`, `create` and `remove`
+changes on elements and makes all of them or none. `EditElementsRequest` carries `model_hash`,
+`changes` (repeated `ElementChange`), `check` and `accept_documents`. Each `ElementChange` has
+one arm:
+
+- `set` (`SetElementProperty`): `element`, `property` and `value`. The properties set are
+  `declaredName` (the element is renamed and every reference to it respelled), `value` (a
+  feature's value expression, in notation) and `documentation` (plain text).
+- `create` (`CreateElement`): `member`, the `AddMemberEdit` stating the element with its
+  `owner` unset; `owner`, the element to own it, or `document` for an element in the root of
+  a document (optional for a one-document model); and `handle`, a name unique in the
+  transaction that later changes refer to the element by.
+- `remove` (`RemoveElement`): `element`, removed with everything it owns.
+
+An `EditElementRef` names an element by `qualified_name`, by `element_id` (the id `GetSymbol`
+reports) or by `created`, the handle of an earlier `create` of the same transaction. A
+`qualified_name` and an `element_id` are read against the model `model_hash` names for the whole
+transaction: an element an earlier change renamed is still named as that model names it, and
+the service follows the rename.
+
+The changes are made in order on the source the service parsed, so every byte outside what
+they rewrite is kept, and the edited model is parsed and validated again. With `check` unset
+the transaction is committed: the edited model is cached and `EditElementsResponse` carries
+its `model_hash`, the rewritten `documents` (`EditedDocument`) and, for a one-document model,
+`content`. With `check` set the same report is answered and nothing is kept: `model_hash`,
+`documents` and `content` are unset, and the model is as it was. Either way the report carries
+`text_edits` (`AppliedEdit`, `operation_index` being the index of the change in `changes`),
+`created` (one `CreatedElement` per element the transaction left in the model: `handle`,
+`qualified_name` and `element_id`, the last two empty for an unnamed element), `removed` (the
+ids of the model's elements the transaction removed) and `findings` (every diagnostic of the
+edited model). To abort a transaction, a client sends nothing: the service holds no
+transaction between calls.
+
+A transaction the model refuses is answered in band and changes nothing: `error` says why,
+`failure` is the `EditFailure` (`UNKNOWN_TARGET` for an element the model lacks, one a library
+declares or one an earlier change removed; `DELETE_REFERENCED` with `referrers` for a removal
+that would leave a reference from an element that stays; `RESULT_INVALID` with `diagnostics`
+for changes that leave the model with new errors; the others as `ApplyEdits` reports them),
+and `change_index` is the index of the change refused, or -1 when the transaction was refused
+as a whole. A malformed request (no `changes`, a change with no arm, a `property` that is not
+one of the three, a `created` naming no earlier handle, a repeated `handle`) is
+`INVALID_ARGUMENT`; an evicted `model_hash` is `NOT_FOUND`; a model of several documents
+without `accept_documents` is refused as `ApplyEdits` refuses it. The service advertises this
+method as the `element_edits` capability, and one without it refuses the call with
+`UNIMPLEMENTED`.
+
 ## `ImportDiagram`
 
 `ImportDiagram` writes the edits of a draw.io file back into the model: what

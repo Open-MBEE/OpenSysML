@@ -34,90 +34,8 @@ func (s *Service) ApplyEdits(ctx context.Context, req *pb.ApplyEditsRequest) (*p
 	if err := s.requireCapability(CapabilityApplyEdits); err != nil {
 		return nil, err
 	}
-	if requestsAuthoring(req.Operations) {
-		if err := s.requireCapability(CapabilityAuthoring); err != nil {
-			return nil, err
-		}
-	}
-	if requestsConnectionAuthoring(req.Operations) {
-		if err := s.requireCapability(CapabilityConnectionAuthoring); err != nil {
-			return nil, err
-		}
-	}
-	if requestsSatisfyAuthoring(req.Operations) {
-		if err := s.requireCapability(CapabilitySatisfyAuthoring); err != nil {
-			return nil, err
-		}
-	}
-	if requestsRequirementConstraintAuthoring(req.Operations) {
-		if err := s.requireCapability(CapabilityRequirementConstraintAuthoring); err != nil {
-			return nil, err
-		}
-	}
-	if requestsTransitionAuthoring(req.Operations) {
-		if err := s.requireCapability(CapabilityTransitionAuthoring); err != nil {
-			return nil, err
-		}
-	}
-	if requestsVerificationObjectiveAuthoring(req.Operations) {
-		if err := s.requireCapability(CapabilityVerificationObjectiveAuthoring); err != nil {
-			return nil, err
-		}
-	}
-	if requestsMetadataAuthoring(req.Operations) {
-		if err := s.requireCapability(CapabilityMetadataAuthoring); err != nil {
-			return nil, err
-		}
-	}
-	if requestsMetadataPrefixAuthoring(req.Operations) {
-		if err := s.requireCapability(CapabilityMetadataPrefixAuthoring); err != nil {
-			return nil, err
-		}
-	}
-	if requestsSequenceAuthoring(req.Operations) {
-		if err := s.requireCapability(CapabilitySequenceAuthoring); err != nil {
-			return nil, err
-		}
-	}
-	if requestsActionBodyStatementAuthoring(req.Operations) {
-		if err := s.requireCapability(CapabilityActionBodyStatementAuthoring); err != nil {
-			return nil, err
-		}
-	}
-	if requestsImportAuthoring(req.Operations) {
-		if err := s.requireCapability(CapabilityImportAuthoring); err != nil {
-			return nil, err
-		}
-	}
-	if requestsMemberModifiers(req.Operations) {
-		if err := s.requireCapability(CapabilityMemberModifiers); err != nil {
-			return nil, err
-		}
-	}
-	if requestsImplicitParameters(req.Operations) {
-		if err := s.requireCapability(CapabilityImplicitParameters); err != nil {
-			return nil, err
-		}
-	}
-	if requestsConstraintBodyAuthoring(req.Operations) {
-		if err := s.requireCapability(CapabilityConstraintBodyAuthoring); err != nil {
-			return nil, err
-		}
-	}
-	if requestsStateActionAuthoring(req.Operations) {
-		if err := s.requireCapability(CapabilityStateActionAuthoring); err != nil {
-			return nil, err
-		}
-	}
-	if requestsDocumentationAuthoring(req.Operations) {
-		if err := s.requireCapability(CapabilityDocumentationAuthoring); err != nil {
-			return nil, err
-		}
-	}
-	if requestsCommentAuthoring(req.Operations) {
-		if err := s.requireCapability(CapabilityCommentAuthoring); err != nil {
-			return nil, err
-		}
+	if err := s.requireEditCapabilities(req.Operations); err != nil {
+		return nil, err
 	}
 	documents := s.capabilities.has(CapabilityEditDocuments)
 	if req.Document != "" && !documents {
@@ -159,6 +77,97 @@ func (s *Service) ApplyEdits(ctx context.Context, req *pb.ApplyEditsRequest) (*p
 	}
 	resp := editResultToProto(result, edited.Source.Name(), len(cached.Documents) == 1)
 	return withoutDocuments(resp, documents), nil
+}
+
+// requireEditCapabilities refuses operations the service was started without the
+// capability for: each authoring form is advertised on its own.
+func (s *Service) requireEditCapabilities(operations []*pb.EditOperation) error {
+	if requestsAuthoring(operations) {
+		if err := s.requireCapability(CapabilityAuthoring); err != nil {
+			return err
+		}
+	}
+	if requestsConnectionAuthoring(operations) {
+		if err := s.requireCapability(CapabilityConnectionAuthoring); err != nil {
+			return err
+		}
+	}
+	if requestsSatisfyAuthoring(operations) {
+		if err := s.requireCapability(CapabilitySatisfyAuthoring); err != nil {
+			return err
+		}
+	}
+	if requestsRequirementConstraintAuthoring(operations) {
+		if err := s.requireCapability(CapabilityRequirementConstraintAuthoring); err != nil {
+			return err
+		}
+	}
+	if requestsTransitionAuthoring(operations) {
+		if err := s.requireCapability(CapabilityTransitionAuthoring); err != nil {
+			return err
+		}
+	}
+	if requestsVerificationObjectiveAuthoring(operations) {
+		if err := s.requireCapability(CapabilityVerificationObjectiveAuthoring); err != nil {
+			return err
+		}
+	}
+	if requestsMetadataAuthoring(operations) {
+		if err := s.requireCapability(CapabilityMetadataAuthoring); err != nil {
+			return err
+		}
+	}
+	if requestsMetadataPrefixAuthoring(operations) {
+		if err := s.requireCapability(CapabilityMetadataPrefixAuthoring); err != nil {
+			return err
+		}
+	}
+	if requestsSequenceAuthoring(operations) {
+		if err := s.requireCapability(CapabilitySequenceAuthoring); err != nil {
+			return err
+		}
+	}
+	if requestsActionBodyStatementAuthoring(operations) {
+		if err := s.requireCapability(CapabilityActionBodyStatementAuthoring); err != nil {
+			return err
+		}
+	}
+	if requestsImportAuthoring(operations) {
+		if err := s.requireCapability(CapabilityImportAuthoring); err != nil {
+			return err
+		}
+	}
+	if requestsMemberModifiers(operations) {
+		if err := s.requireCapability(CapabilityMemberModifiers); err != nil {
+			return err
+		}
+	}
+	if requestsImplicitParameters(operations) {
+		if err := s.requireCapability(CapabilityImplicitParameters); err != nil {
+			return err
+		}
+	}
+	if requestsConstraintBodyAuthoring(operations) {
+		if err := s.requireCapability(CapabilityConstraintBodyAuthoring); err != nil {
+			return err
+		}
+	}
+	if requestsStateActionAuthoring(operations) {
+		if err := s.requireCapability(CapabilityStateActionAuthoring); err != nil {
+			return err
+		}
+	}
+	if requestsDocumentationAuthoring(operations) {
+		if err := s.requireCapability(CapabilityDocumentationAuthoring); err != nil {
+			return err
+		}
+	}
+	if requestsCommentAuthoring(operations) {
+		if err := s.requireCapability(CapabilityCommentAuthoring); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // withoutDocuments strips the fields the edit_documents capability advertises
@@ -493,20 +502,7 @@ func editOperations(pbOps []*pb.EditOperation) ([]edit.Operation, error) {
 		case *pb.EditOperation_Rename:
 			ops = append(ops, edit.Rename(op.Rename.GetTarget(), op.Rename.GetNewName()))
 		case *pb.EditOperation_AddMember:
-			add := op.AddMember
-			member := edit.AddMember(add.GetOwner(), add.GetKind(), add.GetName())
-			member.Type = add.GetType()
-			member.Multiplicity = add.GetMultiplicity()
-			member.Value = add.GetValue()
-			member.Specializes = append([]string(nil), add.GetSpecializes()...)
-			member.IsAbstract = add.GetIsAbstract()
-			member.Redefines = append([]string(nil), add.GetRedefines()...)
-			member.IsDefault = add.GetIsDefault()
-			member.Direction = add.GetDirection()
-			member.MetadataPrefixes = append([]string(nil), add.GetMetadataPrefixes()...)
-			member.BodyExpression = add.GetBodyExpression()
-			member.Doc = add.GetDoc()
-			ops = append(ops, member)
+			ops = append(ops, addMemberOperation(op.AddMember.GetOwner(), op.AddMember))
 		case *pb.EditOperation_AddConnection:
 			add := op.AddConnection
 			connection := edit.AddConnection(
@@ -617,6 +613,23 @@ func editSequenceOperation(add *pb.AddSequenceEdit, depth int) (edit.Operation, 
 		sequence.SequenceElse = append(sequence.SequenceElse, child)
 	}
 	return sequence, nil
+}
+
+// addMemberOperation is the member add states, declared in owner.
+func addMemberOperation(owner string, add *pb.AddMemberEdit) edit.Operation {
+	member := edit.AddMember(owner, add.GetKind(), add.GetName())
+	member.Type = add.GetType()
+	member.Multiplicity = add.GetMultiplicity()
+	member.Value = add.GetValue()
+	member.Specializes = append([]string(nil), add.GetSpecializes()...)
+	member.IsAbstract = add.GetIsAbstract()
+	member.Redefines = append([]string(nil), add.GetRedefines()...)
+	member.IsDefault = add.GetIsDefault()
+	member.Direction = add.GetDirection()
+	member.MetadataPrefixes = append([]string(nil), add.GetMetadataPrefixes()...)
+	member.BodyExpression = add.GetBodyExpression()
+	member.Doc = add.GetDoc()
+	return member
 }
 
 // editRefusal reports a refused edit as a response rather than a call failure:

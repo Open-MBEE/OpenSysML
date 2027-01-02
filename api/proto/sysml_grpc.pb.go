@@ -33,6 +33,7 @@ const (
 	SysMLService_Convert_FullMethodName              = "/sysml.SysMLService/Convert"
 	SysMLService_Migrate_FullMethodName              = "/sysml.SysMLService/Migrate"
 	SysMLService_ApplyEdits_FullMethodName           = "/sysml.SysMLService/ApplyEdits"
+	SysMLService_EditElements_FullMethodName         = "/sysml.SysMLService/EditElements"
 	SysMLService_VerifyConstraint_FullMethodName     = "/sysml.SysMLService/VerifyConstraint"
 	SysMLService_VerifyRequirement_FullMethodName    = "/sysml.SysMLService/VerifyRequirement"
 	SysMLService_VerifySatisfaction_FullMethodName   = "/sysml.SysMLService/VerifySatisfaction"
@@ -106,6 +107,9 @@ type SysMLServiceClient interface {
 	// spans, and the result is re-parsed and validated before it is returned.
 	// Reported as the "apply_edits" capability.
 	ApplyEdits(ctx context.Context, in *ApplyEditsRequest, opts ...grpc.CallOption) (*ApplyEditsResponse, error)
+	// Edit a parsed model element by element: set, create and remove changes made in order, all or none.
+	// `check` reports and changes nothing; a commit caches the edited model. The "element_edits" capability.
+	EditElements(ctx context.Context, in *EditElementsRequest, opts ...grpc.CallOption) (*EditElementsResponse, error)
 	// Verification: the answers the REPL's %constraint, %requirement, %satisfy,
 	// %calc and %analysis give, so "does this model satisfy its requirements?"
 	// can be asked by a script. Each evaluates the same runtime paths the prompt
@@ -335,6 +339,16 @@ func (c *sysMLServiceClient) ApplyEdits(ctx context.Context, in *ApplyEditsReque
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ApplyEditsResponse)
 	err := c.cc.Invoke(ctx, SysMLService_ApplyEdits_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sysMLServiceClient) EditElements(ctx context.Context, in *EditElementsRequest, opts ...grpc.CallOption) (*EditElementsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EditElementsResponse)
+	err := c.cc.Invoke(ctx, SysMLService_EditElements_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -601,6 +615,9 @@ type SysMLServiceServer interface {
 	// spans, and the result is re-parsed and validated before it is returned.
 	// Reported as the "apply_edits" capability.
 	ApplyEdits(context.Context, *ApplyEditsRequest) (*ApplyEditsResponse, error)
+	// Edit a parsed model element by element: set, create and remove changes made in order, all or none.
+	// `check` reports and changes nothing; a commit caches the edited model. The "element_edits" capability.
+	EditElements(context.Context, *EditElementsRequest) (*EditElementsResponse, error)
 	// Verification: the answers the REPL's %constraint, %requirement, %satisfy,
 	// %calc and %analysis give, so "does this model satisfy its requirements?"
 	// can be asked by a script. Each evaluates the same runtime paths the prompt
@@ -737,6 +754,9 @@ func (UnimplementedSysMLServiceServer) Migrate(context.Context, *MigrateRequest)
 }
 func (UnimplementedSysMLServiceServer) ApplyEdits(context.Context, *ApplyEditsRequest) (*ApplyEditsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ApplyEdits not implemented")
+}
+func (UnimplementedSysMLServiceServer) EditElements(context.Context, *EditElementsRequest) (*EditElementsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EditElements not implemented")
 }
 func (UnimplementedSysMLServiceServer) VerifyConstraint(context.Context, *VerifyConstraintRequest) (*VerifyConstraintResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method VerifyConstraint not implemented")
@@ -1070,6 +1090,24 @@ func _SysMLService_ApplyEdits_Handler(srv interface{}, ctx context.Context, dec 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(SysMLServiceServer).ApplyEdits(ctx, req.(*ApplyEditsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SysMLService_EditElements_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EditElementsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SysMLServiceServer).EditElements(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SysMLService_EditElements_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SysMLServiceServer).EditElements(ctx, req.(*EditElementsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1514,6 +1552,10 @@ var SysMLService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ApplyEdits",
 			Handler:    _SysMLService_ApplyEdits_Handler,
+		},
+		{
+			MethodName: "EditElements",
+			Handler:    _SysMLService_EditElements_Handler,
 		},
 		{
 			MethodName: "VerifyConstraint",

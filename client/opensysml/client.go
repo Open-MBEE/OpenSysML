@@ -238,6 +238,9 @@ type Client interface {
 	// and of every behavior it performs, as the canonical graphs:1 JSON an
 	// external analysis engine is sent. Requires the export_graphs capability.
 	ExportGraphs(ctx context.Context, model *Model, subject string) (*Graphs, error)
+	// EditElements begins a transaction of element changes on the model, to Check,
+	// Commit (all or none) or Abort (element_edits capability).
+	EditElements(model *Model) *ElementEdit
 	// ImportData sets the feature values data files assign, one edit of the
 	// model per file (import_data capability).
 	ImportData(ctx context.Context, model *Model, imports []DataImport, opts ...ImportOption) (*ImportResult, error)
@@ -435,6 +438,7 @@ type caller interface {
 	renderView(ctx context.Context, req *pb.RenderViewRequest) (*pb.RenderViewResponse, error)
 	exportGraphs(ctx context.Context, req *pb.ExportGraphsRequest) (*pb.ExportGraphsResponse, error)
 	importData(ctx context.Context, req *pb.ImportDataRequest) (*pb.ImportDataResponse, error)
+	editElements(ctx context.Context, req *pb.EditElementsRequest) (*pb.EditElementsResponse, error)
 	importDiagram(ctx context.Context, req *pb.ImportDiagramRequest) (*pb.ImportDiagramResponse, error)
 	compareResults(ctx context.Context, req *pb.CompareResultsRequest) (*pb.CompareResultsResponse, error)
 	checkBehavior(ctx context.Context, req *pb.CheckBehaviorRequest) (*pb.CheckBehaviorResponse, error)

@@ -105,6 +105,10 @@ namespace OpenMBEE.OpenSysML.Wire {
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.ApplyEditsResponse> __Marshaller_sysml_ApplyEditsResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.ApplyEditsResponse.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.EditElementsRequest> __Marshaller_sysml_EditElementsRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.EditElementsRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.EditElementsResponse> __Marshaller_sysml_EditElementsResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.EditElementsResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.VerifyConstraintRequest> __Marshaller_sysml_VerifyConstraintRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.VerifyConstraintRequest.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.VerifyConstraintResponse> __Marshaller_sysml_VerifyConstraintResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.VerifyConstraintResponse.Parser));
@@ -300,6 +304,14 @@ namespace OpenMBEE.OpenSysML.Wire {
         "ApplyEdits",
         __Marshaller_sysml_ApplyEditsRequest,
         __Marshaller_sysml_ApplyEditsResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::OpenMBEE.OpenSysML.Wire.EditElementsRequest, global::OpenMBEE.OpenSysML.Wire.EditElementsResponse> __Method_EditElements = new grpc::Method<global::OpenMBEE.OpenSysML.Wire.EditElementsRequest, global::OpenMBEE.OpenSysML.Wire.EditElementsResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "EditElements",
+        __Marshaller_sysml_EditElementsRequest,
+        __Marshaller_sysml_EditElementsResponse);
 
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Method<global::OpenMBEE.OpenSysML.Wire.VerifyConstraintRequest, global::OpenMBEE.OpenSysML.Wire.VerifyConstraintResponse> __Method_VerifyConstraint = new grpc::Method<global::OpenMBEE.OpenSysML.Wire.VerifyConstraintRequest, global::OpenMBEE.OpenSysML.Wire.VerifyConstraintResponse>(
@@ -1165,6 +1177,58 @@ namespace OpenMBEE.OpenSysML.Wire {
       public virtual grpc::AsyncUnaryCall<global::OpenMBEE.OpenSysML.Wire.ApplyEditsResponse> ApplyEditsAsync(global::OpenMBEE.OpenSysML.Wire.ApplyEditsRequest request, grpc::CallOptions options)
       {
         return CallInvoker.AsyncUnaryCall(__Method_ApplyEdits, null, options, request);
+      }
+      /// <summary>
+      /// Edit a parsed model element by element: set, create and remove changes made in order, all or none.
+      /// `check` reports and changes nothing; a commit caches the edited model. The "element_edits" capability.
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="headers">The initial metadata to send with the call. This parameter is optional.</param>
+      /// <param name="deadline">An optional deadline for the call. The call will be cancelled if deadline is hit.</param>
+      /// <param name="cancellationToken">An optional token for canceling the call.</param>
+      /// <returns>The response received from the server.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::OpenMBEE.OpenSysML.Wire.EditElementsResponse EditElements(global::OpenMBEE.OpenSysML.Wire.EditElementsRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return EditElements(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      /// <summary>
+      /// Edit a parsed model element by element: set, create and remove changes made in order, all or none.
+      /// `check` reports and changes nothing; a commit caches the edited model. The "element_edits" capability.
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="options">The options for the call.</param>
+      /// <returns>The response received from the server.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::OpenMBEE.OpenSysML.Wire.EditElementsResponse EditElements(global::OpenMBEE.OpenSysML.Wire.EditElementsRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_EditElements, null, options, request);
+      }
+      /// <summary>
+      /// Edit a parsed model element by element: set, create and remove changes made in order, all or none.
+      /// `check` reports and changes nothing; a commit caches the edited model. The "element_edits" capability.
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="headers">The initial metadata to send with the call. This parameter is optional.</param>
+      /// <param name="deadline">An optional deadline for the call. The call will be cancelled if deadline is hit.</param>
+      /// <param name="cancellationToken">An optional token for canceling the call.</param>
+      /// <returns>The call object.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::OpenMBEE.OpenSysML.Wire.EditElementsResponse> EditElementsAsync(global::OpenMBEE.OpenSysML.Wire.EditElementsRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return EditElementsAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      /// <summary>
+      /// Edit a parsed model element by element: set, create and remove changes made in order, all or none.
+      /// `check` reports and changes nothing; a commit caches the edited model. The "element_edits" capability.
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="options">The options for the call.</param>
+      /// <returns>The call object.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::OpenMBEE.OpenSysML.Wire.EditElementsResponse> EditElementsAsync(global::OpenMBEE.OpenSysML.Wire.EditElementsRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_EditElements, null, options, request);
       }
       /// <summary>
       /// Verification: the answers the REPL's %constraint, %requirement, %satisfy,

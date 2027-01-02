@@ -1,0 +1,9 @@
+{
+  "rpc": "EditElements",
+  "changes": [
+    {"set": {"element": {"qualifiedName": "V::Vehicle::mass"}, "property": "value", "value": "2.5"}},
+    {"remove": {"element": {"qualifiedName": "V::Vehicle"}}}
+  ],
+  "expected_error": "V::car",
+  "expected_change_index": 1
+}
