@@ -1320,7 +1320,7 @@ func (e *ActionExecutor) acceptMatch(frame *actionFrame, accept lower.Accept, at
 			if !e.ctx.messageMatches(m, accept.SignalType, accept.Scope) {
 				return false
 			}
-		} else if !ec.carriesEvent(m, treeOf(frame.graph.Exprs, accept.SubsetsID)) {
+		} else if !ec.carriesEvent(m, frame.graph.Exprs, accept.SubsetsID, accept.SubsetsHolderID) {
 			return false
 		}
 		holder, port, ok, err := ec.acceptHolder(accept.ViaPort, accept.ViaSelf, e.self)
