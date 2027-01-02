@@ -1616,7 +1616,7 @@ func (e *StateExecutor) dispatchInOrder(
 ) (bool, error) {
 	chosen := make(map[program.PseudoID]map[program.TransID]bool)
 	for _, candidate := range candidates {
-		if join := candidate.chosen.TargetRef.Pseudo(); join != 0 && e.pseudoKind(join) == ast.PseudostateJoin {
+		if join := candidate.chosen.TargetRef.Pseudo(); join != 0 && e.pseudoKind(join) == program.PseudostateJoin {
 			if chosen[join] == nil {
 				chosen[join] = make(map[program.TransID]bool)
 			}
@@ -1674,7 +1674,7 @@ func (e *StateExecutor) dispatchInOrder(
 				label: e.exitLabel(candidate.leaf), at: candidate.leaf, span: e.graph.StateSpan(candidate.leaf), void: func() bool { return void(candidate) },
 				silent: e.exitIsUnit(candidate.leaf) && e.silentExit(candidate.leaf),
 			}
-			if join := candidate.chosen.TargetRef.Pseudo(); join != 0 && e.pseudoKind(join) == ast.PseudostateJoin {
+			if join := candidate.chosen.TargetRef.Pseudo(); join != 0 && e.pseudoKind(join) == program.PseudostateJoin {
 				head.label, head.at, head.span, head.silent = e.pseudoName(join)+"(join)", 0, e.vertexSpan(program.PseudoVertex(join)), false
 			}
 			f.spawnAt(head, unit{run: func() error { return firing(candidate) }, footprint: e.graph.TransitionFootprints()[candidate.chosen]})
@@ -1693,7 +1693,7 @@ func (e *StateExecutor) joinFirings(candidates []dispatchCandidate) []dispatchCa
 	firings := make([]dispatchCandidate, 0, len(candidates))
 	joins := make(map[program.PseudoID]bool)
 	for _, candidate := range candidates {
-		if join := candidate.chosen.TargetRef.Pseudo(); join != 0 && e.pseudoKind(join) == ast.PseudostateJoin {
+		if join := candidate.chosen.TargetRef.Pseudo(); join != 0 && e.pseudoKind(join) == program.PseudostateJoin {
 			if joins[join] {
 				continue
 			}
@@ -2700,10 +2700,10 @@ func (e *StateExecutor) fireTransition(trans *lower.Transition, r route) (fired 
 	// to a single state, so they are fired whole; a join decides itself once ready.
 	if ps := trans.TargetRef.Pseudo(); ps != 0 && e.isSynchronizationTarget(program.PseudoVertex(ps)) {
 		switch e.pseudoKind(ps) {
-		case ast.PseudostateFork:
+		case program.PseudostateFork:
 			e.transitionDecided(r)
 			return true, e.fireForkTransition(trans, ps)
-		case ast.PseudostateJoin:
+		case program.PseudostateJoin:
 			return e.fireJoinTransition(trans, ps, r)
 		default:
 			return true, e.fireHistoryTransition(trans, ps, e.transitionDecided(r))
@@ -3111,8 +3111,8 @@ func (e *StateExecutor) isSynchronizationTarget(target program.VertexRef) bool {
 		return false
 	}
 	switch e.pseudoKind(ps) {
-	case ast.PseudostateFork, ast.PseudostateJoin,
-		ast.PseudostateShallowHistory, ast.PseudostateDeepHistory:
+	case program.PseudostateFork, program.PseudostateJoin,
+		program.PseudostateShallowHistory, program.PseudostateDeepHistory:
 		return true
 	}
 	return false
@@ -3385,7 +3385,7 @@ func (e *StateExecutor) historyEntry(hist program.PseudoID, owner program.StateI
 	}
 
 	record := e.history[owner]
-	deep := e.pseudoKind(hist) == ast.PseudostateDeepHistory
+	deep := e.pseudoKind(hist) == program.PseudostateDeepHistory
 	branches := make(map[program.RegionID]program.StateID)
 
 	if len(record.regions) > 0 {
@@ -3861,7 +3861,7 @@ func cloneJoinArrivals(arrived map[program.PseudoID][]program.TransID) map[progr
 func (e *StateExecutor) joinFiringNow(trans *lower.Transition, event *Event) ([]*lower.Transition, bool, error) {
 	join := trans.TargetRef.Pseudo()
 	ok := join != 0
-	if !ok || e.pseudoKind(join) != ast.PseudostateJoin {
+	if !ok || e.pseudoKind(join) != program.PseudostateJoin {
 		return []*lower.Transition{trans}, false, nil
 	}
 	if _, err := e.joinSources(join); err != nil {
@@ -4910,13 +4910,13 @@ func (e *StateExecutor) exitedInRegion(region program.RegionID, trans *lower.Tra
 // history exits, as fireTransition exits them; a join counts only segments firing now.
 func (e *StateExecutor) exitedBySynchronization(trans *lower.Transition, ps program.PseudoID, r route, event *Event) ([]program.StateID, bool) {
 	switch e.pseudoKind(ps) {
-	case ast.PseudostateFork:
+	case program.PseudostateFork:
 		plan, err := e.forkPlan(ps)
 		if err != nil {
 			return nil, false
 		}
 		return e.exitedForFork(trans, e.graph.ForkOwner(plan))
-	case ast.PseudostateJoin:
+	case program.PseudostateJoin:
 		if !r.settled() {
 			return nil, true
 		}

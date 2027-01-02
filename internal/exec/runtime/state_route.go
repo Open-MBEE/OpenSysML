@@ -8,15 +8,14 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // transientPseudostate reports whether a pseudostate merely routes a transition
 // onwards — choice and junction — as opposed to fork, join and history, which
 // rewrite the whole active configuration.
-func transientPseudostate(kind ast.PseudostateKind) bool {
+func transientPseudostate(kind program.PseudostateKind) bool {
 	switch kind {
-	case ast.PseudostateChoice, ast.PseudostateJunction:
+	case program.PseudostateChoice, program.PseudostateJunction:
 		return true
 	}
 	return false
@@ -131,9 +130,9 @@ func (e *StateExecutor) resolveRoute(trans *lower.Transition, event *Event) (rou
 	case program.VertexPseudostate:
 		target := ref.Pseudo()
 		switch e.pseudoKind(target) {
-		case ast.PseudostateFork, ast.PseudostateShallowHistory, ast.PseudostateDeepHistory:
+		case program.PseudostateFork, program.PseudostateShallowHistory, program.PseudostateDeepHistory:
 			return r, nil
-		case ast.PseudostateJoin:
+		case program.PseudostateJoin:
 			_, completes, err := e.joinFiringNow(trans, event)
 			if err != nil {
 				return route{}, err
@@ -167,7 +166,7 @@ func (e *StateExecutor) followOut(ps program.PseudoID, r route) (route, error) {
 		return r, fmt.Errorf("%s %s: outgoing transitions form a cycle between pseudostates", e.pseudoKind(ps), e.pseudoName(ps))
 	}
 	r.crossed = append(r.crossed, ps)
-	if e.pseudoKind(ps) == ast.PseudostateChoice {
+	if e.pseudoKind(ps) == program.PseudostateChoice {
 		r.choice = ps
 		return r, nil
 	}
@@ -229,7 +228,7 @@ func (e *StateExecutor) routeAvailable(trans *lower.Transition, event *Event) (b
 		}
 		hist := trans.TargetRef.Pseudo()
 		ok := hist != 0
-		if !ok || e.pseudoKind(hist) != ast.PseudostateShallowHistory && e.pseudoKind(hist) != ast.PseudostateDeepHistory {
+		if !ok || e.pseudoKind(hist) != program.PseudostateShallowHistory && e.pseudoKind(hist) != program.PseudostateDeepHistory {
 			return
 		}
 		owner, err := e.historyOwner(hist)
