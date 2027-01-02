@@ -96,6 +96,11 @@ func TestEndPastNamesakeReadsBackFromTurtle(t *testing.T) {
 		`package T { action def Base { action a; action b; action <b> d; } action s : Base { first a; then b; } }`,
 		`package T { action b; attribute b; action a; action s { first a then b; } }`,
 	}, []string{""})
+	// Its related lists left out change nothing: the literal is what names an end that relates no element.
+	turtleReadsBackWithout(t, []string{
+		`package T { action b; part def b; action s { action c; succession l first c then b; } }`,
+		`package T { action def Base { action a; part b; action b; } action s : Base { succession l first a then b; } }`,
+	}, []string{"relatedFeature relatedElement", "relatedFeature relatedElement source target"})
 }
 
 // The same holds with derived ends left out, also beside a `first` of the end's name and an undeclared end.
@@ -151,6 +156,37 @@ func TestEndPastNamesakeReadsBackFromInterchangeWithoutRelatedLists(t *testing.T
 		"source", "source relatedFeature", "source relatedElement", "source sourceFeature targetFeature",
 		"relatedFeature relatedElement", "relatedFeature relatedElement target sourceFeature",
 	})
+	// As the source it reads back with every derived end but its target feature left out too: written with a
+	// qualified name reaching both members, its ends would own a multiplicity.
+	readsBackWithout(t, []string{
+		`package T { action b; part b; action s { first b then x; } }`,
+		`package T { action def Base { action b; part b; } action s : Base { first b then x; } }`,
+	}, "Succession", []string{"source target sourceFeature relatedFeature relatedElement"})
+}
+
+// After a source naming nothing declared no end owns a multiplicity, so with the target and both lists left out
+// the document of `first x then b;` is the one of `first x then T::b;`, whose name reaches both members: refused.
+func TestEndAfterUndeclaredSourceIsRefusedFromInterchangeWithoutRelatedLists(t *testing.T) {
+	t.Parallel()
+	const drop = "target targetFeature relatedFeature relatedElement"
+	for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
+		related, _ := withoutSuccessionProperties(t, id, `package T { action b; part b; action s { first x then b; } }`, drop)
+		unrelated, _ := withoutSuccessionProperties(t, id, `package T { action b; part b; action s { first x then T::b; } }`, drop)
+		var left, right any
+		if err := json.Unmarshal(related, &left); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(unrelated, &right); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(left, right) {
+			t.Errorf("first x then b (%v) without %q is not the document of first x then T::b", id, drop)
+		}
+		_, _, err := convert.ModelNotation("m.json", related, convert.FormatAPIJSON, nil)
+		if err == nil || !strings.Contains(err.Error(), "does not show whether one of its ends relates an element") {
+			t.Errorf("first x then b (%v) without %q: want the refusal of a document that does not show the end, got %v", id, drop, err)
+		}
+	}
 }
 
 // A flow or message end named as a `first` of its body names its member relates no element: written with

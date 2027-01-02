@@ -1882,11 +1882,12 @@ func (d *decoder) endPastNamesake(el *element, end rdf.Term, index int) error {
 		unlisted := false
 		if !document.unrelated[index] || document.besideUndeclared[index].Value != "" && index == 0 && !d.endsOwnMultiplicity(el) {
 			listed, stated := d.endListed(el, end)
-			// One that lists neither does not show it. A name reaching more than one element is written qualified,
-			// which gives the ends a multiplicity; without one the end relates its element where the document states
-			// that element or its source feature, or the other end names something declared.
-			if listed || !stated && !d.endsOwnMultiplicity(el) &&
-				(!document.noElement[index] || index == 0 && document.sourceFeature || !document.otherUndeclared[index]) {
+			// One that lists neither does not show it, unless it is a graph of this mapping. A name reaching more than
+			// one element is written qualified, which gives the ends a multiplicity except after a source naming nothing
+			// declared; without one the end relates its element where it is the source, where the document states that
+			// element, or where the other end names something declared.
+			if listed || !stated && (document.mapping || !d.endsOwnMultiplicity(el) &&
+				(index == 0 || !document.noElement[index] || !document.otherUndeclared[index])) {
 				return nil
 			}
 			unlisted = !stated

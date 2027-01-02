@@ -416,9 +416,10 @@ type documentEnds struct {
 	relatedElement []rdf.Term
 	// sourceMember holds a succession the document itself states the member it sequences from for.
 	sourceMember bool
-	// sourceFeature reports a stated `sourceFeature`; otherUndeclared that the other end of each names nothing declared.
-	sourceFeature   bool
+	// otherUndeclared reports that the other end of each names nothing declared.
 	otherUndeclared [2]bool
+	// mapping reports a graph of this mapping's own form, which names an end that relates no element by a literal.
+	mapping bool
 }
 
 // documentEndsOf returns what a graph states of the ends of its successions and flows, before it is normalized.
@@ -479,7 +480,7 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 		lists(subject, &ends)
 		ends.sourceMember = graph.HasProperty(subject, rdf.OpenSysML+xSourceMember)
 		ends.noElement = [2]bool{!element[0], !element[1]}
-		ends.sourceFeature = feature[0]
+		ends.mapping = !elementForm
 		ends.otherUndeclared = [2]bool{references[1].Value != "" && metaclasses[references[1]] == "", references[0].Value != "" && metaclasses[references[0]] == ""}
 		stated[subject.Value] = ends
 	}
