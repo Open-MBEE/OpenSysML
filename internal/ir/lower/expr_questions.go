@@ -65,6 +65,46 @@ func (e *ExprEntry) UnitTerm(m *semantics.Model, scope *symbols.Scope) (semantic
 	return m.UnitTermOfExpr(scope, written)
 }
 
+// UnitProduct reads the expression as the product of the named units it multiplies, divides and
+// raises, its names read in scope; it accepts and rejects exactly what UnitTerm does.
+func (e *ExprEntry) UnitProduct(m *semantics.Model, scope *symbols.Scope) (semantics.UnitProduct, error) {
+	var written ast.Node
+	if e != nil {
+		written = e.Tree
+	}
+	return m.UnitProductOfExpr(scope, written)
+}
+
+// UnitText is the expression as a unit is written, "" for no expression.
+func (e *ExprEntry) UnitText() string {
+	if e == nil {
+		return ""
+	}
+	return semantics.UnitExprText(e.Tree)
+}
+
+// FrameType is the type of the expression read as a coordinate frame times or over a
+// measurement unit, its names read in scope; nil for any other expression.
+func (e *ExprEntry) FrameType(m *semantics.Model, scope *symbols.Scope) *symbols.Symbol {
+	if e == nil {
+		return nil
+	}
+	written, ok := e.Tree.(*ast.OperatorExpr)
+	if !ok {
+		return nil
+	}
+	return m.CoordinateFrameExprType(scope, written)
+}
+
+// ConformsToLibrary is whether the declarations the expression reads in scope fix its value
+// as conforming to the library type named by fqn, unknown where that library is not loaded.
+func (e *ExprEntry) ConformsToLibrary(m *semantics.Model, scope *symbols.Scope, fqn string) semantics.Conformance {
+	if e == nil {
+		return semantics.Conformance{}
+	}
+	return m.ExprConformsToLibrary(scope, e.Tree, fqn)
+}
+
 // Written names the syntax the expression was lowered from, for a message refusing a
 // form the expression records carry no kind for.
 func (e *ExprEntry) Written() string {
