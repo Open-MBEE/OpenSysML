@@ -1232,8 +1232,8 @@ func TestReplayRefusedChoiceMoveChangesNothing(t *testing.T) {
 			t.Errorf("%s is %s after the refusal, want %s: the move is undone whole", name, got, want)
 		}
 	}
-	if state, ok := exec.CurrentState().(*ast.StateNode); !ok || state.Name != "idle" {
-		t.Errorf("the machine is in %v after the refusal, want idle", exec.CurrentState())
+	if state := exec.StateName(exec.CurrentStateID()); state != "idle" {
+		t.Errorf("the machine is in %v after the refusal, want idle", state)
 	}
 	if len(exec.doActions) != 1 || exec.doActions[0].run != paused {
 		t.Errorf("do actions %v after the refusal, want idle's do behavior paused as it was", exec.doActions)
@@ -1305,8 +1305,8 @@ func TestReplayRefusedChoiceUndoesTheHistoryDefaultsJunctionDraw(t *testing.T) {
 			t.Errorf("%s is %s after the refusal, want %s: the move is undone whole", name, got, want)
 		}
 	}
-	if state, ok := exec.CurrentState().(*ast.StateNode); !ok || state.Name != "idle" {
-		t.Errorf("the machine is in %v after the refusal, want idle", exec.CurrentState())
+	if state := exec.StateName(exec.CurrentStateID()); state != "idle" {
+		t.Errorf("the machine is in %v after the refusal, want idle", state)
 	}
 	for _, n := range ctx.Notes() {
 		if _, ok := n.(ChoicePoint); ok {

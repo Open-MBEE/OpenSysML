@@ -115,11 +115,11 @@ func testJunctionOfTheLeftStateWhoseEveryBranchIsClosed(t *testing.T) {
 		t.Fatalf("RunToCompletion: %v", err)
 	}
 	activeA := false
-	for _, state := range exec.ActiveStates() {
-		activeA = activeA || state.Name == "A"
+	for _, state := range exec.ActiveStateIDs() {
+		activeA = activeA || exec.StateName(state) == "A"
 	}
 	if !activeA {
-		t.Errorf("active states = %v, want A to remain active", exec.ActiveStates())
+		t.Errorf("active states = %v, want A to remain active", exec.ActiveStateIDs())
 	}
 	if log := FormatValue(exec.StateData()["log"]); log != `""` {
 		t.Errorf("log is %s, want empty: disabled transition runs no exit or effect", log)

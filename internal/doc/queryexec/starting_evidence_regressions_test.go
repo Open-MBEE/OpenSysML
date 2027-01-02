@@ -181,7 +181,7 @@ func TestShadowEvidenceOnAStateRowDoesNotBuildTheActivityIndex(t *testing.T) {
 		t.Fatalf("Instantiate controller: %v", err)
 	}
 	machines := stateMachinesOf(controller)
-	if len(machines) == 0 || len(machines[0].State.ActiveStates()) == 0 {
+	if len(machines) == 0 || len(machines[0].State.ActiveStateIDs()) == 0 {
 		t.Fatal("controller has no active state to read")
 	}
 	row := StateValue(activeState(controller, "controller", machines[0], machines[0].State.ActiveStateIDs()[0]))

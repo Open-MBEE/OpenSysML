@@ -496,9 +496,9 @@ func testSignalNoLevelOfACompositeStateAccepts(t *testing.T) {
 	if err := exec.RunToCompletion(); err != nil {
 		t.Fatalf("run to completion: %v", err)
 	}
-	current, ok := exec.CurrentState().(*ast.StateNode)
-	if !ok || current.Name != "inner" {
-		t.Errorf("expected the unaccepted signal to leave the machine in inner, got %v", exec.CurrentState())
+	current := exec.StateName(exec.CurrentStateID())
+	if current != "inner" {
+		t.Errorf("expected the unaccepted signal to leave the machine in inner, got %v", current)
 	}
 }
 
@@ -521,9 +521,9 @@ func testCompositeSelfTransitionWithNoSubstateToReEnter(t *testing.T) {
 	if err := exec.RunToCompletion(); err != nil {
 		t.Fatalf("run to completion: %v", err)
 	}
-	current, ok := exec.CurrentState().(*ast.StateNode)
-	if !ok || current.Name != "Working" {
-		t.Errorf("expected the re-entered composite state to be active, got %v", exec.CurrentState())
+	current := exec.StateName(exec.CurrentStateID())
+	if current != "Working" {
+		t.Errorf("expected the re-entered composite state to be active, got %v", current)
 	}
 }
 
@@ -563,8 +563,8 @@ func testStaleCompositeTimerInARegion(t *testing.T) {
 		t.Fatalf("run to completion: %v", err)
 	}
 	active := make(map[string]bool)
-	for _, state := range exec.ActiveStates() {
-		active[state.Name] = true
+	for _, state := range exec.ActiveStateIDs() {
+		active[exec.StateName(state)] = true
 	}
 	if !active["moved"] || !active["watching"] || active["late"] {
 		t.Errorf("expected the stale composite timer to leave moved and watching active, got %v", active)
@@ -616,8 +616,8 @@ func testExitOfNestedRegionsWithAHistoryPseudostate(t *testing.T) {
 		}
 	}
 	active := make(map[string]bool)
-	for _, state := range exec.ActiveStates() {
-		active[state.Name] = true
+	for _, state := range exec.ActiveStateIDs() {
+		active[exec.StateName(state)] = true
 	}
 	if !active["g2"] || !active["watching"] {
 		t.Errorf("expected the deep history to restore g2 and watching, got %v", active)
@@ -731,7 +731,8 @@ func testRegionPseudostateWithoutSatisfiedGuard(t *testing.T) {
 		t.Fatalf("run to completion: %v", err)
 	}
 	var a *ast.StateNode
-	for _, state := range exec.stateDecls(exec.graph.StateIDs()) {
+	for _, id := range exec.graph.StateIDs() {
+		state := exec.stateDecl(id)
 		if state.Name == "a" {
 			a = state
 			break

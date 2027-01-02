@@ -489,8 +489,8 @@ func TestChangeTriggerArmsAWatchReenteredDuringThePoll(t *testing.T) {
 // activeStates is the executor's active configuration, by state name.
 func activeStates(exec *StateExecutor) map[string]bool {
 	active := make(map[string]bool)
-	for _, state := range exec.ActiveStates() {
-		active[state.Name] = true
+	for _, state := range exec.ActiveStateIDs() {
+		active[exec.StateName(state)] = true
 	}
 	return active
 }

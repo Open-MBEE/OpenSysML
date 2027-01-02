@@ -82,7 +82,7 @@ func TestRuntimeRobustnessTransitionGuardUnvalued(t *testing.T) {
 			if exec.State() != StateSuspended {
 				t.Fatalf("step %d: state = %v, want suspended", i, exec.State())
 			}
-			states = append(states, StateVertexName(exec.CurrentState()))
+			states = append(states, exec.StateName(exec.CurrentStateID()))
 		}
 		return strings.Join(states, " ")
 	}

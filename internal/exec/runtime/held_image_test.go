@@ -596,8 +596,8 @@ func runTo(t *testing.T, root *symbols.Scope, ctx *Context, bulb *Instance, sign
 func TestHeldImageCarriesAPausedStateMachine(t *testing.T) {
 	root, src, bulb := lampBulb(t)
 	machine := lampMachine(t, bulb)
-	dimmed := stateNamed(t, machine, "dimmed")
-	machine.SetBreakpointAt(dimmed)
+	dimmed := machine.vertexRef(stateNamed(t, machine, "dimmed"))
+	machine.SetBreakpointOn(dimmed)
 	machine.KeepFired(true)
 	level := map[string]Value{"level": integerValue(7)}
 
@@ -605,13 +605,13 @@ func TestHeldImageCarriesAPausedStateMachine(t *testing.T) {
 	earlyCopy, _ := early.Instance(bulb.ID)
 	runTo(t, root, early, earlyCopy, "go", nil)
 	runTo(t, root, early, earlyCopy, "Dim", level)
-	if got := lampMachine(t, earlyCopy).PausedAt(); got != dimmed {
+	if got := lampMachine(t, earlyCopy).PausedVertex(); got != dimmed {
 		t.Errorf("the copy imaged before the breakpoint paused at %v, want dimmed: the breakpoint was not carried", got)
 	}
 
 	runTo(t, root, src, bulb, "go", nil)
 	runTo(t, root, src, bulb, "Dim", level)
-	if got := machine.PausedAt(); got != dimmed || machine.State() != StateSuspended {
+	if got := machine.PausedVertex(); got != dimmed || machine.State() != StateSuspended {
 		t.Fatalf("the source paused at %v in state %v, want dimmed, suspended", got, machine.State())
 	}
 	fired := machine.FiredTransitions()
@@ -619,8 +619,8 @@ func TestHeldImageCarriesAPausedStateMachine(t *testing.T) {
 	dst := imageInto(t, src, bulb)
 	copied, _ := dst.Instance(bulb.ID)
 	imaged := lampMachine(t, copied)
-	if imaged.State() != StateSuspended || imaged.PausedAt() != dimmed {
-		t.Errorf("the copy is %v paused at %v, want suspended at dimmed as imaged", imaged.State(), imaged.PausedAt())
+	if imaged.State() != StateSuspended || imaged.PausedVertex() != dimmed {
+		t.Errorf("the copy is %v paused at %v, want suspended at dimmed as imaged", imaged.State(), imaged.PausedVertex())
 	}
 	if got := imaged.FiredTransitions(); !slices.Equal(got, fired) || imaged.FiredCount() != len(fired) {
 		t.Errorf("the copy fired %v, want the source's %v", got, fired)
@@ -644,23 +644,23 @@ func TestHeldImageCarriesAPausedStateMachine(t *testing.T) {
 	if got := lampLeaf(t, copied); got != "off" {
 		t.Errorf("the resumed copy is at %s, want off after 5 s", got)
 	}
-	if imaged.PausedAt() != nil {
-		t.Errorf("the resumed copy still reads paused at %v", imaged.PausedAt())
+	if !imaged.PausedVertex().IsZero() {
+		t.Errorf("the resumed copy still reads paused at %v", imaged.PausedVertex())
 	}
 	if imaged.FiredCount() != len(fired)+1 {
 		t.Errorf("the copy fired %d transitions, want the imaged %d and dim_out", imaged.FiredCount(), len(fired))
 	}
 
 	// The copy resumed from the breakpoint it was imaged at; the source holds it still.
-	if got := lampLeaf(t, bulb); got != "dimmed" || machine.PausedAt() != dimmed {
-		t.Errorf("the source is at %s paused at %v, want dimmed, paused at dimmed", got, machine.PausedAt())
+	if got := lampLeaf(t, bulb); got != "dimmed" || machine.PausedVertex() != dimmed {
+		t.Errorf("the source is at %s paused at %v, want dimmed, paused at dimmed", got, machine.PausedVertex())
 	}
 	if machine.FiredCount() != len(fired) {
 		t.Errorf("the source fired %d transitions after the copy resumed, want %d", machine.FiredCount(), len(fired))
 	}
 	runTo(t, root, dst, copied, "go", nil)
 	runTo(t, root, dst, copied, "Dim", level)
-	if imaged.PausedAt() != dimmed {
+	if imaged.PausedVertex() != dimmed {
 		t.Errorf("the copy reached dimmed again without pausing: the breakpoint was not carried")
 	}
 }
@@ -1569,8 +1569,8 @@ func heldDigest(ctx *Context, held func(id int64) bool) string {
 			}
 			if exec := behavior.State; exec != nil {
 				var active []string
-				for _, state := range exec.ActiveStates() {
-					active = append(active, StateVertexName(state))
+				for _, state := range exec.ActiveStateIDs() {
+					active = append(active, exec.StateName(state))
 				}
 				fmt.Fprintf(&b, "    state=%v active=%v queue=%d data=%s\n",
 					exec.State(), active, exec.eventQueue.Len(), formatValues(exec.StateData()))

@@ -4,8 +4,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // TestRuntimeRobustnessOperations covers operation calls: unhandled operations, arguments of
@@ -33,9 +31,9 @@ func testCallOfUnhandledOperation(t *testing.T) {
 	if err := exec.RunToCompletion(); err != nil {
 		t.Fatalf("run to completion: %v", err)
 	}
-	current, ok := exec.CurrentState().(*ast.StateNode)
-	if !ok || current.Name != "waiting" {
-		t.Errorf("expected the unhandled call to leave the machine in waiting, got %v", exec.CurrentState())
+	current := exec.StateName(exec.CurrentStateID())
+	if current != "waiting" {
+		t.Errorf("expected the unhandled call to leave the machine in waiting, got %v", current)
 	}
 }
 

@@ -95,9 +95,9 @@ func testEmptyAnonymousActionBody(t *testing.T) {
 	if err := exec.RunToCompletion(); err != nil {
 		t.Fatalf("run to completion: %v", err)
 	}
-	current, ok := exec.CurrentState().(*ast.StateNode)
-	if !ok || current.Name != "done" {
-		t.Errorf("expected the empty bodies to leave the machine in done, got %v", exec.CurrentState())
+	current := exec.StateName(exec.CurrentStateID())
+	if current != "done" {
+		t.Errorf("expected the empty bodies to leave the machine in done, got %v", current)
 	}
 }
 

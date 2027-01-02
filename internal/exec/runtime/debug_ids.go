@@ -8,24 +8,26 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 )
 
-// What a debugger reads of a run by declaration, by the ids of the graph's identity tables.
+// What a debugger reads of a run, by the ids of the graph's identity tables.
 
 // CurrentStateID is the single active state, 0 when regions are active or none is.
 func (e *StateExecutor) CurrentStateID() program.StateID {
 	return e.activeConfig.simpleState
 }
 
-// ActiveStateIDs is ActiveStates by id.
+// ActiveStateIDs is the machine's active state configuration: the single active
+// state, or one state per orthogonal region, in declaration order.
 func (e *StateExecutor) ActiveStateIDs() []program.StateID {
 	return e.activeStates()
 }
 
-// ActiveLeafIDs is ActiveLeaves by id.
+// ActiveLeafIDs is the innermost active states, one per active region, in region
+// order; the composite states enclosing them are active too.
 func (e *StateExecutor) ActiveLeafIDs() []program.StateID {
 	return e.activeLeaves()
 }
 
-// StateStackIDs is StateStack by id.
+// StateStackIDs is a copy of the state stack (active configuration).
 func (e *StateExecutor) StateStackIDs() []program.StateID {
 	return slices.Clone(e.stateStack)
 }
@@ -40,7 +42,8 @@ func (e *StateExecutor) VertexName(ref program.VertexRef) string {
 	return e.nameOfVertex(ref)
 }
 
-// PausedVertex is PausedAt by reference, the zero reference when no run paused.
+// PausedVertex is the breakpoint state or pseudostate the last run paused at, the
+// zero reference when none did.
 func (e *StateExecutor) PausedVertex() program.VertexRef {
 	return e.pausedAt
 }

@@ -301,8 +301,8 @@ func TestGuardBlockedChangeConditionDoesNotSilenceTheOtherRegions(t *testing.T) 
 	}
 
 	active := make(map[string]bool)
-	for _, state := range exec.ActiveStates() {
-		active[state.Name] = true
+	for _, state := range exec.ActiveStateIDs() {
+		active[exec.StateName(state)] = true
 	}
 	if !active["l1"] || !active["rmoved"] {
 		t.Errorf("expected the blocked left region to stay in l1 and the right one to reach rmoved, got %v", active)
@@ -313,8 +313,8 @@ func TestGuardBlockedChangeConditionDoesNotSilenceTheOtherRegions(t *testing.T) 
 		t.Fatalf("poll: %v", err)
 	}
 	active = make(map[string]bool)
-	for _, state := range exec.ActiveStates() {
-		active[state.Name] = true
+	for _, state := range exec.ActiveStateIDs() {
+		active[exec.StateName(state)] = true
 	}
 	if !active["lmoved"] {
 		t.Errorf("expected the left region to move once its guard holds, got %v", active)
@@ -361,8 +361,8 @@ func TestChangeConditionTakesTheInnermostTransitionOnly(t *testing.T) {
 	}
 
 	active := make(map[string]bool)
-	for _, state := range exec.ActiveStates() {
-		active[state.Name] = true
+	for _, state := range exec.ActiveStateIDs() {
+		active[exec.StateName(state)] = true
 	}
 	if active["Done"] || !active["l2"] || !active["r1"] {
 		t.Errorf("expected the inner transition to win and Working to stay active in l2 | r1, got %v", active)
@@ -519,15 +519,16 @@ func TestTimedSelfTransitionFiresEveryPeriod(t *testing.T) {
 
 func assertCurrentState(t *testing.T, exec *StateExecutor, want string) {
 	t.Helper()
-	current, _ := exec.CurrentState().(*ast.StateNode)
-	if current == nil || current.Name != want {
-		t.Errorf("expected the machine in %s, got %v", want, exec.CurrentState())
+	current := exec.StateName(exec.CurrentStateID())
+	if current != want {
+		t.Errorf("expected the machine in %s, got %v", want, current)
 	}
 }
 
 func stateNamed(t *testing.T, exec *StateExecutor, name string) *ast.StateNode {
 	t.Helper()
-	for _, state := range exec.stateDecls(exec.graph.StateIDs()) {
+	for _, id := range exec.graph.StateIDs() {
+		state := exec.stateDecl(id)
 		if state.Name == name {
 			return state
 		}
@@ -608,8 +609,8 @@ func TestExitedNestedRegionDoesNotReactToTheSameEvent(t *testing.T) {
 	if len(exec.activeConfig.regionStates) != 0 {
 		t.Errorf("regions are still active after leaving co: %v", exec.activeConfig.regionStates)
 	}
-	current, _ := exec.CurrentState().(*ast.StateNode)
-	if current == nil || current.Name != "out" {
-		t.Errorf("expected the machine in out, got %v", exec.CurrentState())
+	current := exec.StateName(exec.CurrentStateID())
+	if current != "out" {
+		t.Errorf("expected the machine in out, got %v", current)
 	}
 }

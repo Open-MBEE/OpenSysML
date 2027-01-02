@@ -194,9 +194,9 @@ func testExitParametersNotTakenFallback(t *testing.T) {
 
 // activeLeafName is the machine's single active leaf, "" when none is.
 func activeLeafName(exec *StateExecutor) string {
-	leaves := exec.ActiveLeaves()
+	leaves := exec.ActiveLeafIDs()
 	if len(leaves) != 1 {
 		return ""
 	}
-	return leaves[0].Name
+	return exec.StateName(leaves[0])
 }

@@ -155,8 +155,8 @@ func TestRuntimeRobustnessChangeTriggerWrites(t *testing.T) {
 		if err := exec.RunToCompletion(); err != nil {
 			t.Fatalf("RunToCompletion after failed store: %v", err)
 		}
-		for _, state := range exec.ActiveStates() {
-			if state.Name == "done" {
+		for _, state := range exec.ActiveStateIDs() {
+			if exec.StateName(state) == "done" {
 				t.Fatal("machine reached done after failed store")
 			}
 		}

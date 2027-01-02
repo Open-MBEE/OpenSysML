@@ -228,8 +228,8 @@ func testOwnEntryTransitionsReplaceInheritedOnes(t *testing.T) {
 			private import ScalarValues::*;`+base+tc.machine+`
 		}`)
 		var got []string
-		for _, state := range exec.ActiveStates() {
-			got = append(got, state.Name)
+		for _, state := range exec.ActiveStateIDs() {
+			got = append(got, exec.StateName(state))
 		}
 		if fmt.Sprint(got) != fmt.Sprint(tc.want) {
 			t.Errorf("%s: started in %v, want %v", name, got, tc.want)
@@ -407,8 +407,8 @@ func testRegionStartDescendsThroughEntryTransitions(t *testing.T) {
 	}`)
 	activeNames := func() map[string]bool {
 		active := make(map[string]bool)
-		for _, state := range exec.ActiveStates() {
-			active[state.Name] = true
+		for _, state := range exec.ActiveStateIDs() {
+			active[exec.StateName(state)] = true
 		}
 		return active
 	}
@@ -464,8 +464,8 @@ func testRegionEntryGuardsReadTheRegionStateAttributes(t *testing.T) {
 	for name, src := range machines {
 		exec := stateExecutorForSource(t, "Machine", src)
 		active := make(map[string]string)
-		for _, state := range exec.ActiveStates() {
-			active[exec.stateDecl(exec.graph.ParentOf(exec.stateID(state))).Name] = state.Name
+		for _, state := range exec.ActiveStateIDs() {
+			active[exec.StateName(exec.graph.ParentOf(state))] = exec.StateName(state)
 		}
 		if active["left"] != "off" || active["right"] != "on" {
 			t.Errorf("%s: expected left in off and right in on after their entry behaviors, got %v", name, active)

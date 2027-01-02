@@ -42,14 +42,14 @@ func testTerminatedMachineNoActiveState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("performStateWithEvents: %v", err)
 	}
-	if got := exec.ActiveStates(); len(got) != 0 {
+	if got := exec.ActiveStateIDs(); len(got) != 0 {
 		t.Fatalf("ActiveStates of a terminated machine = %d, want none", len(got))
 	}
-	if got := exec.ActiveLeaves(); len(got) != 0 {
+	if got := exec.ActiveLeafIDs(); len(got) != 0 {
 		t.Fatalf("ActiveLeaves of a terminated machine = %d, want none", len(got))
 	}
-	if got := exec.CurrentState(); got != nil {
-		t.Fatalf("CurrentState of a terminated machine = %v, want nil", got)
+	if got := exec.CurrentStateID(); got != 0 {
+		t.Fatalf("CurrentState of a terminated machine = %v, want none", got)
 	}
 }
 
@@ -60,11 +60,11 @@ func testCompletedMachineFinalState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("performStateWithEvents: %v", err)
 	}
-	leaves := exec.ActiveLeaves()
-	if len(leaves) != 1 || leaves[0].Name != "done" {
+	leaves := exec.ActiveLeafIDs()
+	if len(leaves) != 1 || exec.StateName(leaves[0]) != "done" {
 		t.Fatalf("ActiveLeaves of a completed machine = %v, want [done]", leaves)
 	}
-	if exec.CurrentState() == nil {
+	if exec.CurrentStateID() == 0 {
 		t.Fatalf("CurrentState of a completed machine = nil, want done")
 	}
 }

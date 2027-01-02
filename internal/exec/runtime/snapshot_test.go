@@ -124,8 +124,8 @@ func (r *steppedRun) digest() string {
 	}
 	for _, exec := range r.states {
 		var active []string
-		for _, state := range exec.ActiveStates() {
-			active = append(active, StateVertexName(state))
+		for _, state := range exec.ActiveStateIDs() {
+			active = append(active, exec.StateName(state))
 		}
 		fmt.Fprintf(&b, "state %s state=%v active=%v stack=%d queue=%d data=%s\n",
 			SymbolText(exec.stateMachine), exec.State(), active, len(exec.stateStack), exec.eventQueue.Len(), formatValues(exec.StateData()))

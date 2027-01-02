@@ -543,7 +543,7 @@ func TestTimerUnderFalseGuardIsNotReportedFired(t *testing.T) {
 				t.Fatalf("ProcessNextEvent(timer): %v", err)
 			}
 			if !exec.isActive(exec.stateID(stateNamed(t, exec, "waiting"))) {
-				t.Fatalf("waiting left on a timer whose guard is false; active: %v", exec.ActiveStates())
+				t.Fatalf("waiting left on a timer whose guard is false; active: %v", exec.ActiveStateIDs())
 			}
 			d, ok := exec.LastDispatch()
 			if !ok || d.Event.Type != eventTime {
@@ -1776,11 +1776,11 @@ func TestExhibitedStatesOf(t *testing.T) {
 
 // activeLeaf names the innermost active state.
 func activeLeaf(exec *StateExecutor) string {
-	states := exec.ActiveStates()
+	states := exec.ActiveStateIDs()
 	if len(states) == 0 {
 		return ""
 	}
-	return states[len(states)-1].Name
+	return exec.StateName(states[len(states)-1])
 }
 
 // A message built from outside the model is taken by the accept a performed

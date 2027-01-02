@@ -1185,7 +1185,7 @@ func TestStateExecutorDebugAccessors(t *testing.T) {
 		t.Error("EventQueue() is empty, want the initial completion event")
 	}
 	if got := activeStateNames(exec); got != "init" {
-		t.Errorf("ActiveStates() = %s, want init", got)
+		t.Errorf("ActiveStateIDs() = %s, want init", got)
 	}
 	if exec.StateData() == nil {
 		t.Error("StateData() = nil")
@@ -1202,10 +1202,10 @@ func TestStateExecutorDebugAccessors(t *testing.T) {
 		t.Errorf("CurrentTime() = %v, want 15", got)
 	}
 	if got := activeStateNames(exec); got != "done" {
-		t.Errorf("ActiveStates() = %s, want done", got)
+		t.Errorf("ActiveStateIDs() = %s, want done", got)
 	}
-	if len(exec.StateStack()) == 0 {
-		t.Error("StateStack() is empty")
+	if len(exec.StateStackIDs()) == 0 {
+		t.Error("StateStackIDs() is empty")
 	}
 	if got := exec.State(); got != StateCompleted {
 		t.Errorf("State() = %v, want %v", got, StateCompleted)
@@ -1274,19 +1274,19 @@ func TestActiveStatesCoversOrthogonalRegions(t *testing.T) {
 		}
 	}`)
 
-	if exec.CurrentState() != nil {
-		t.Error("CurrentState() should have no single answer for an orthogonal machine")
+	if exec.CurrentStateID() != 0 {
+		t.Error("CurrentStateID() should have no single answer for an orthogonal machine")
 	}
-	if got := len(exec.ActiveStates()); got != 2 {
-		t.Fatalf("ActiveStates() returned %d states, want one per region", got)
+	if got := len(exec.ActiveStateIDs()); got != 2 {
+		t.Fatalf("ActiveStateIDs() returned %d states, want one per region", got)
 	}
 }
 
 // activeStateNames joins the machine's active configuration for comparison.
 func activeStateNames(exec *StateExecutor) string {
 	names := make([]string, 0, 2)
-	for _, state := range exec.ActiveStates() {
-		names = append(names, state.Name)
+	for _, state := range exec.ActiveStateIDs() {
+		names = append(names, exec.StateName(state))
 	}
 	return strings.Join(names, "|")
 }
@@ -1297,7 +1297,7 @@ func firedNames(exec *StateExecutor) []string {
 	out := make([]string, 0, exec.FiredCount())
 	for _, fired := range exec.FiredTransitions() {
 		_, from, to, _ := exec.FiredNodes(fired)
-		out = append(out, StateVertexName(from)+"->"+StateVertexName(to))
+		out = append(out, exec.VertexName(exec.vertexRef(from))+"->"+exec.VertexName(exec.vertexRef(to)))
 	}
 	return out
 }
@@ -1362,7 +1362,7 @@ func TestFiredSinceReleasesTheFiringsRead(t *testing.T) {
 	if got := exec.FiredSince(0); len(got) != 2 || got[0].Target != exec.FiredTransitions()[0].Target {
 		t.Errorf("FiredSince(0) = %v, want the two kept firings, the released one gone", got)
 	}
-	if got := exec.FiredSince(2); len(got) != 1 || StateVertexName(exec.vertexDecl(got[0].Target)) != "working" {
+	if got := exec.FiredSince(2); len(got) != 1 || exec.VertexName(got[0].Target) != "working" {
 		t.Errorf("FiredSince(2) = %v, want waiting->working alone", got)
 	}
 	if got := firedNames(exec); !slices.Equal(got, []string{"waiting->working"}) || exec.FiredCount() != 3 {
@@ -1377,7 +1377,7 @@ func TestFiredSinceReleasesTheFiringsRead(t *testing.T) {
 	if err := exec.ProcessNextEvent(); err != nil {
 		t.Fatalf("ProcessNextEvent: %v", err)
 	}
-	if got := exec.FiredSince(3); len(got) != 1 || StateVertexName(exec.vertexDecl(got[0].Target)) != "done" || exec.FiredCount() != 4 {
+	if got := exec.FiredSince(3); len(got) != 1 || exec.VertexName(got[0].Target) != "done" || exec.FiredCount() != 4 {
 		t.Errorf("FiredSince(3) = %v of %d, want working->done of 4", got, exec.FiredCount())
 	}
 	exec.KeepFired(false)
@@ -1645,19 +1645,19 @@ func TestStateBreakpointPausesOnATransientState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateStateExecutor: %v", err)
 	}
-	exec.SetBreakpointAt(stateNamed(t, exec, "braking"))
+	exec.SetBreakpointOn(exec.vertexRef(stateNamed(t, exec, "braking")))
 
 	if _, err := ctx.Advance(20); err != nil {
 		t.Fatalf("Advance: %v", err)
 	}
-	if got := exec.PausedAt(); got == nil || StateVertexName(got) != "braking" {
-		t.Fatalf("PausedAt() = %v, want braking", got)
+	if got := exec.PausedVertex(); exec.VertexName(got) != "braking" {
+		t.Fatalf("PausedVertex() = %v, want braking", got)
 	}
 	if got := exec.State(); got != StateSuspended {
 		t.Errorf("State() = %v, want %v", got, StateSuspended)
 	}
 	if got := activeStateNames(exec); got != "braking" {
-		t.Errorf("ActiveStates() = %s, want braking", got)
+		t.Errorf("ActiveStateIDs() = %s, want braking", got)
 	}
 	if got := ctx.Clock().Now(); got != 20 {
 		t.Errorf("clock = %v, want 20: the clock moves on past a paused machine", got)
@@ -1669,11 +1669,11 @@ func TestStateBreakpointPausesOnATransientState(t *testing.T) {
 	if err := exec.RunToQuiescence(); err != nil {
 		t.Fatalf("RunToQuiescence: %v", err)
 	}
-	if exec.PausedAt() != nil {
-		t.Errorf("PausedAt() = %v after resuming, want nil", exec.PausedAt())
+	if !exec.PausedVertex().IsZero() {
+		t.Errorf("PausedVertex() = %v after resuming, want nil", exec.PausedVertex())
 	}
 	if got := activeStateNames(exec); got != "stopped" {
-		t.Errorf("ActiveStates() = %s, want stopped", got)
+		t.Errorf("ActiveStateIDs() = %s, want stopped", got)
 	}
 	if got := exec.CurrentTime(); got != 20 {
 		t.Errorf("CurrentTime() = %v, want 20", got)
@@ -1702,13 +1702,13 @@ func TestStateBreakpointStagedByAFailedEntryIsDropped(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateStateExecutor: %v", err)
 	}
-	exec.SetBreakpointAt(stateNamed(t, exec, "arming"))
+	exec.SetBreakpointOn(exec.vertexRef(stateNamed(t, exec, "arming")))
 	exec.SendSignal("go", nil)
 	if err := exec.ProcessNextEvent(); !errors.Is(err, ErrUnresolvedReference) {
 		t.Fatalf("ProcessNextEvent: %v, want ErrUnresolvedReference from the entry", err)
 	}
-	if exec.PausedAt() != nil || exec.State() == StateSuspended {
-		t.Fatalf("paused at %v in state %v after the failed entry, want no pause", exec.PausedAt(), exec.State())
+	if !exec.PausedVertex().IsZero() || exec.State() == StateSuspended {
+		t.Fatalf("paused at %v in state %v after the failed entry, want no pause", exec.PausedVertex(), exec.State())
 	}
 
 	exec.ClearBreakpoints()
@@ -1716,8 +1716,8 @@ func TestStateBreakpointStagedByAFailedEntryIsDropped(t *testing.T) {
 	if err := exec.ProcessNextEvent(); err != nil {
 		t.Fatalf("ProcessNextEvent: %v", err)
 	}
-	if exec.PausedAt() != nil || exec.State() == StateSuspended {
-		t.Fatalf("paused at %v in state %v with no breakpoint set, want none", exec.PausedAt(), exec.State())
+	if !exec.PausedVertex().IsZero() || exec.State() == StateSuspended {
+		t.Fatalf("paused at %v in state %v with no breakpoint set, want none", exec.PausedVertex(), exec.State())
 	}
 }
 
@@ -1741,14 +1741,14 @@ func TestStateBreakpointOnDonePausesBeforeCompleting(t *testing.T) {
 		t.Fatalf("CreateStateExecutor: %v", err)
 	}
 	done := stateNamed(t, exec, "done")
-	exec.SetBreakpointAt(done)
+	exec.SetBreakpointOn(exec.vertexRef(done))
 
 	exec.SendSignal("Stop", nil)
 	if err := exec.RunToQuiescence(); err != nil {
 		t.Fatalf("RunToQuiescence: %v", err)
 	}
-	if got := exec.PausedAt(); got != ast.Node(done) {
-		t.Fatalf("PausedAt() = %v, want done", got)
+	if got := exec.PausedVertex(); got != exec.vertexRef(done) {
+		t.Fatalf("PausedVertex() = %v, want done", got)
 	}
 	if got := exec.State(); got != StateSuspended {
 		t.Errorf("State() = %v, want %v", got, StateSuspended)
@@ -1757,7 +1757,7 @@ func TestStateBreakpointOnDonePausesBeforeCompleting(t *testing.T) {
 		t.Errorf("CompletionDue() = %v, HasPendingWork() = %v, want the completion held", exec.CompletionDue(), exec.HasPendingWork())
 	}
 	if got := activeStateNames(exec); got != "done" {
-		t.Errorf("ActiveStates() = %s, want done", got)
+		t.Errorf("ActiveStateIDs() = %s, want done", got)
 	}
 	if got := exec.StateData()["exited"]; got.Kind != ValConst || got.Const.Int != 1 {
 		t.Errorf("exited = %v, want 1: idle's exit action ran on the way to done", got)
@@ -1776,9 +1776,9 @@ func TestStateBreakpointOnDonePausesBeforeCompleting(t *testing.T) {
 	if got := exec.State(); got != StateCompleted {
 		t.Errorf("State() = %v after resuming, want %v", got, StateCompleted)
 	}
-	if exec.PausedAt() != nil || exec.CompletionDue() || exec.HasPendingWork() {
-		t.Errorf("PausedAt() = %v, CompletionDue() = %v, HasPendingWork() = %v after completing, want none",
-			exec.PausedAt(), exec.CompletionDue(), exec.HasPendingWork())
+	if !exec.PausedVertex().IsZero() || exec.CompletionDue() || exec.HasPendingWork() {
+		t.Errorf("PausedVertex() = %v, CompletionDue() = %v, HasPendingWork() = %v after completing, want none",
+			exec.PausedVertex(), exec.CompletionDue(), exec.HasPendingWork())
 	}
 	if err := exec.RunToQuiescence(); err != nil {
 		t.Fatalf("RunToQuiescence (completed): %v", err)
@@ -1808,7 +1808,7 @@ func TestStateBreakpointOnDoneCompletesOnTheNextStep(t *testing.T) {
 			if err != nil {
 				t.Fatalf("CreateStateExecutor: %v", err)
 			}
-			exec.SetBreakpointAt(stateNamed(t, exec, "done"))
+			exec.SetBreakpointOn(exec.vertexRef(stateNamed(t, exec, "done")))
 			exec.SendSignal("Stop", nil)
 			if err := exec.ProcessNextEvent(); err != nil {
 				t.Fatalf("ProcessNextEvent: %v", err)
@@ -1833,13 +1833,13 @@ func TestClearStateBreakpointsRunsThrough(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateStateExecutor: %v", err)
 	}
-	exec.SetBreakpointAt(stateNamed(t, exec, "waiting"))
+	exec.SetBreakpointOn(exec.vertexRef(stateNamed(t, exec, "waiting")))
 	exec.ClearBreakpoints()
 	if err := exec.RunToCompletion(); err != nil {
 		t.Fatalf("RunToCompletion: %v", err)
 	}
-	if exec.PausedAt() != nil || exec.State() != StateCompleted {
-		t.Fatalf("paused at %v in state %v, want a completed run", exec.PausedAt(), exec.State())
+	if !exec.PausedVertex().IsZero() || exec.State() != StateCompleted {
+		t.Fatalf("paused at %v in state %v, want a completed run", exec.PausedVertex(), exec.State())
 	}
 }
 
@@ -1876,20 +1876,20 @@ func TestPseudostateBreakpointPausesAfterTheRouteThroughIt(t *testing.T) {
 	if route == nil {
 		t.Fatal("the graph lowers no pseudostate route")
 	}
-	exec.SetBreakpointAt(route)
+	exec.SetBreakpointOn(exec.vertexRef(route))
 
 	exec.SendSignal("go", nil)
 	if err := exec.RunToQuiescence(); err != nil {
 		t.Fatalf("RunToQuiescence: %v", err)
 	}
-	if got := exec.PausedAt(); got != ast.Node(route) {
-		t.Fatalf("PausedAt() = %v, want the junction route", got)
+	if got := exec.PausedVertex(); got != exec.vertexRef(route) {
+		t.Fatalf("PausedVertex() = %v, want the junction route", got)
 	}
 	if got := exec.State(); got != StateSuspended {
 		t.Errorf("State() = %v, want %v", got, StateSuspended)
 	}
 	if got := activeStateNames(exec); got != "low" {
-		t.Errorf("ActiveStates() = %s, want low, where the route through the junction ended", got)
+		t.Errorf("ActiveStateIDs() = %s, want low, where the route through the junction ended", got)
 	}
 
 	exec.Resume()
@@ -1897,8 +1897,8 @@ func TestPseudostateBreakpointPausesAfterTheRouteThroughIt(t *testing.T) {
 	if err := exec.ProcessNextEvent(); !errors.Is(err, ErrUnresolvedReference) {
 		t.Fatalf("ProcessNextEvent: %v, want ErrUnresolvedReference from the effect", err)
 	}
-	if got := exec.PausedAt(); got != nil {
-		t.Errorf("PausedAt() = %v after a failed dispatch, want nil", got)
+	if got := exec.PausedVertex(); !got.IsZero() {
+		t.Errorf("PausedVertex() = %v after a failed dispatch, want nil", got)
 	}
 }
 
@@ -2063,14 +2063,14 @@ func TestAdvanceUntilHaltsBeforeSiblingsRun(t *testing.T) {
 		}
 	}
 	machine := lampMachine(t, debugged)
-	machine.SetBreakpointAt(stateNamed(t, machine, "off"))
+	machine.SetBreakpointOn(machine.vertexRef(stateNamed(t, machine, "off")))
 
-	report, err := ctx.AdvanceUntil(10, func() bool { return machine.PausedAt() != nil })
+	report, err := ctx.AdvanceUntil(10, func() bool { return !machine.PausedVertex().IsZero() })
 	if err != nil {
 		t.Fatalf("AdvanceUntil: %v", err)
 	}
-	if report.To != 5 || machine.PausedAt() == nil {
-		t.Fatalf("advance reached t=%v paused at %v, want held at t=5 on the breakpoint", report.To, machine.PausedAt())
+	if report.To != 5 || machine.PausedVertex().IsZero() {
+		t.Fatalf("advance reached t=%v paused at %v, want held at t=5 on the breakpoint", report.To, machine.PausedVertex())
 	}
 	if leaf := lampLeaf(t, sibling); leaf != "dimmed" {
 		t.Errorf("the sibling is in %s after the debugged machine paused, want still dimmed: it ran after the halt", leaf)

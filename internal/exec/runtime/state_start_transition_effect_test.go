@@ -63,8 +63,8 @@ func TestStartTransitionStartsTheMachineAndRunsItsEffect(t *testing.T) {
 				t.Fatalf("initialize: %v", err)
 			}
 			var active []string
-			for _, state := range exec.ActiveStates() {
-				active = append(active, state.Name)
+			for _, state := range exec.ActiveStateIDs() {
+				active = append(active, exec.StateName(state))
 			}
 			if fmt.Sprint(active) != "[idle]" {
 				t.Errorf("started in %v, want [idle]", active)
@@ -133,8 +133,8 @@ func TestNestedStartTransitionEffectWritesItsStatesAttribute(t *testing.T) {
 				t.Fatalf("RunToCompletion: %v", err)
 			}
 			var leaves []string
-			for _, state := range exec.ActiveLeaves() {
-				leaves = append(leaves, state.Name)
+			for _, state := range exec.ActiveLeafIDs() {
+				leaves = append(leaves, exec.StateName(state))
 			}
 			if !slices.Contains(leaves, "big") {
 				t.Errorf("the machine rests in %v, want big among them: the effect's write to n was lost", leaves)

@@ -29,49 +29,19 @@ const idsStateSrc = `package test {
 	}
 }`
 
-// stateIDsAgree checks every id-typed reading of the machine's configuration
-// against the declaration-typed one it stands for.
+// stateIDsAgree checks the name read by id of every active leaf against its declaration.
 func stateIDsAgree(t *testing.T, exec *StateExecutor) {
 	t.Helper()
-	decls := func(ids []program.StateID) []*ast.StateNode {
-		out := make([]*ast.StateNode, len(ids))
-		for i, id := range ids {
-			out[i] = exec.stateDecl(id)
-		}
-		return out
-	}
-	if got, want := decls(exec.ActiveStateIDs()), exec.ActiveStates(); !slices.Equal(got, want) {
-		t.Errorf("ActiveStateIDs() names %v, ActiveStates() = %v", got, want)
-	}
-	if got, want := decls(exec.ActiveLeafIDs()), exec.ActiveLeaves(); !slices.Equal(got, want) {
-		t.Errorf("ActiveLeafIDs() names %v, ActiveLeaves() = %v", got, want)
-	}
-	if got, want := decls(exec.StateStackIDs()), exec.StateStack(); !slices.Equal(got, want) {
-		t.Errorf("StateStackIDs() names %v, StateStack() = %v", got, want)
-	}
-	current, _ := exec.CurrentState().(*ast.StateNode)
-	if got := exec.stateDecl(exec.CurrentStateID()); got != current {
-		t.Errorf("CurrentStateID() names %v, CurrentState() = %v", got, current)
-	}
 	for _, id := range exec.ActiveLeafIDs() {
 		state := exec.stateDecl(id)
 		if got := exec.StateName(id); got != state.Name {
 			t.Errorf("StateName(%d) = %q, want %q", id, got, state.Name)
 		}
-		if got, want := exec.StatePathOf(id), exec.StatePath(state); got != want {
-			t.Errorf("StatePathOf(%s) = %q, StatePath = %q", state.Name, got, want)
-		}
-		if got, want := decls(exec.EnclosingStateIDs(id)), exec.EnclosingStates(state); !slices.Equal(got, want) {
-			t.Errorf("EnclosingStateIDs(%s) names %v, EnclosingStates = %v", state.Name, got, want)
-		}
-		if got, want := exec.regionDecl(exec.RegionIDOf(id)), exec.RegionOf(state); got != want {
-			t.Errorf("RegionIDOf(%s) names %v, RegionOf = %v", state.Name, got, want)
-		}
 	}
 }
 
-// What a debugger reads of a machine by id names the declarations the
-// declaration-typed accessors return, through simple and parallel configurations.
+// What a debugger reads of a machine by id names the declared states, through
+// simple and parallel configurations.
 func TestStateExecutorIDAccessorsAgreeWithDeclarations(t *testing.T) {
 	ctx, sym := loadState(t, idsStateSrc, "Plant")
 	exec, err := ctx.CreateStateExecutor(sym)
@@ -149,8 +119,8 @@ func TestStateBreakpointByReference(t *testing.T) {
 	if _, err := ctx.Advance(20); err != nil {
 		t.Fatalf("Advance: %v", err)
 	}
-	if got := exec.PausedVertex(); got != b || exec.vertexDecl(got) != exec.PausedAt() {
-		t.Errorf("PausedVertex() = %+v, want b (%+v), the vertex PausedAt names", got, b)
+	if got := exec.PausedVertex(); got != b {
+		t.Errorf("PausedVertex() = %+v, want b (%+v)", got, b)
 	}
 	if got := exec.VertexName(b); got != "b" {
 		t.Errorf("VertexName(b) = %q", got)

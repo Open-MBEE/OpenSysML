@@ -47,7 +47,7 @@ func TestExploreCoverageSpansEveryRun(t *testing.T) {
 		if err := exec.RunToCompletion(); err != nil {
 			return Outcome{}, err
 		}
-		return Outcome{FinalState: StateVertexName(exec.CurrentState()), ctx: ctx}, nil
+		return Outcome{FinalState: exec.StateName(exec.CurrentStateID()), ctx: ctx}, nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +114,7 @@ func exploreMachine(t *testing.T, m *exploreModel, partDef, stateDef string) *Ex
 		if err := exec.RunToCompletion(); err != nil {
 			return Outcome{}, err
 		}
-		return Outcome{FinalState: StateVertexName(exec.CurrentState()), ctx: ctx}, nil
+		return Outcome{FinalState: exec.StateName(exec.CurrentStateID()), ctx: ctx}, nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -288,7 +288,7 @@ func TestExploreCoverageTellsTransitionsBetweenTheSameStatesApart(t *testing.T) 
 		if err := exec.RunToCompletion(); err != nil {
 			return Outcome{}, err
 		}
-		return Outcome{FinalState: StateVertexName(exec.CurrentState()), ctx: ctx}, nil
+		return Outcome{FinalState: exec.StateName(exec.CurrentStateID()), ctx: ctx}, nil
 	})
 	if err != nil {
 		t.Fatal(err)
