@@ -3274,7 +3274,7 @@ func (e *ActionExecutor) triggerHolds(token *Token, accept lower.Accept) (bool, 
 		if token.Wait != nil && token.Wait.Timed {
 			return e.ctx.clock.now >= token.Wait.Due, nil
 		}
-		if err := e.ctx.judgeTimeTriggerType(frame.graph.Scope, treeOf(frame.graph.Exprs, accept.TriggerExprID), kind == lower.TriggerAt); err != nil {
+		if err := e.ctx.judgeTimeTriggerType(frame.graph.Scope, frame.graph.Exprs, accept.TriggerExprID, kind == lower.TriggerAt); err != nil {
 			return false, err
 		}
 		ec := e.evalContextFor(frame, frame.graph.Scope).reading(frame.graph.Exprs)
