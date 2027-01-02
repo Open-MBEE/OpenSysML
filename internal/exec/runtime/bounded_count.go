@@ -1,13 +1,21 @@
 package runtime
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
-// sizeWithin is the undetermined size of val: one integer, among the counts its bounds allow.
+// sizeWithin is the undetermined size of val: one integer, among the counts its bounds allow
+// where val is open for nothing but parameters no run has given a value to.
 func sizeWithin(val Value) Value {
 	size := undeterminedOne(val)
+	causes := val.Undetermined().causes
+	if len(causes) == 0 || slices.ContainsFunc(causes, func(sym *symbols.Symbol) bool { return !semantics.IsBehaviorParameter(sym) }) {
+		return size
+	}
 	if count := countOf(val); count.Lower.Known && count.Upper.Known && !count.Lower.Infinite {
 		size.Undetermined().within = &count
 	}
