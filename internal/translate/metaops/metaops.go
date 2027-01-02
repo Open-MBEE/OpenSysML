@@ -47,6 +47,12 @@ type Model interface {
 	ResolveGlobal(qualifiedName string) (membership Element, found bool, err error)
 }
 
+// ConditionModel is the optional part of a Model that checks filter conditions itself
+// (Package::includeAsMember, ViewUsage::includeAsExposed), applying the library's functions.
+type ConditionModel interface {
+	MeetsConditions(element Element, conditions []Element) (bool, error)
+}
+
 // ErrUnsupported marks an invocation OpenSysML has no faithful answer for.
 var ErrUnsupported = errors.New("operation is not supported")
 

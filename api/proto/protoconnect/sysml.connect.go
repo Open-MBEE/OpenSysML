@@ -106,6 +106,9 @@ const (
 	// SysMLServiceGetElementPropertiesProcedure is the fully-qualified name of the SysMLService's
 	// GetElementProperties RPC.
 	SysMLServiceGetElementPropertiesProcedure = "/sysml.SysMLService/GetElementProperties"
+	// SysMLServiceInvokeElementOperationProcedure is the fully-qualified name of the SysMLService's
+	// InvokeElementOperation RPC.
+	SysMLServiceInvokeElementOperationProcedure = "/sysml.SysMLService/InvokeElementOperation"
 	// SysMLServiceRunDocumentQueryProcedure is the fully-qualified name of the SysMLService's
 	// RunDocumentQuery RPC.
 	SysMLServiceRunDocumentQueryProcedure = "/sysml.SysMLService/RunDocumentQuery"
@@ -232,6 +235,10 @@ type SysMLServiceClient interface {
 	// element form (Convert to api-json) spells them, without converting the
 	// whole model. Reported as the "element_properties" capability.
 	GetElementProperties(context.Context, *connect.Request[proto.GetElementPropertiesRequest]) (*connect.Response[proto.GetElementPropertiesResponse], error)
+	// InvokeElementOperation evaluates one operation the KerML or SysML metamodel declares on an
+	// element, by its specification name (Type::specializes), over the model with its implied
+	// relationships included (KerML 8.3.2.1); capability "element_operations".
+	InvokeElementOperation(context.Context, *connect.Request[proto.InvokeElementOperationRequest]) (*connect.Response[proto.InvokeElementOperationResponse], error)
 	// Run a document query named by query_id or written in inline_query as typed rows, the answer
 	// the REPL's %run-query gives; capabilities "document_query" and "inline_document_query".
 	RunDocumentQuery(context.Context, *connect.Request[proto.RunDocumentQueryRequest]) (*connect.Response[proto.RunDocumentQueryResponse], error)
@@ -439,6 +446,12 @@ func NewSysMLServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(sysMLServiceMethods.ByName("GetElementProperties")),
 			connect.WithClientOptions(opts...),
 		),
+		invokeElementOperation: connect.NewClient[proto.InvokeElementOperationRequest, proto.InvokeElementOperationResponse](
+			httpClient,
+			baseURL+SysMLServiceInvokeElementOperationProcedure,
+			connect.WithSchema(sysMLServiceMethods.ByName("InvokeElementOperation")),
+			connect.WithClientOptions(opts...),
+		),
 		runDocumentQuery: connect.NewClient[proto.RunDocumentQueryRequest, proto.RunDocumentQueryResponse](
 			httpClient,
 			baseURL+SysMLServiceRunDocumentQueryProcedure,
@@ -486,41 +499,42 @@ func NewSysMLServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // sysMLServiceClient implements SysMLServiceClient.
 type sysMLServiceClient struct {
-	getServerInfo        *connect.Client[proto.ServerInfoRequest, proto.ServerInfoResponse]
-	parseFile            *connect.Client[proto.ParseFileRequest, proto.ParseFileResponse]
-	parseSources         *connect.Client[proto.ParseSourcesRequest, proto.ParseSourcesResponse]
-	getSymbol            *connect.Client[proto.GetSymbolRequest, proto.SymbolResponse]
-	getDiagnostics       *connect.Client[proto.DiagnosticsRequest, proto.DiagnosticsResponse]
-	evaluate             *connect.Client[proto.EvaluateRequest, proto.EvaluateResponse]
-	instantiate          *connect.Client[proto.InstantiateRequest, proto.InstantiateResponse]
-	instancePaths        *connect.Client[proto.InstancePathsRequest, proto.InstancePathsResponse]
-	getInstance          *connect.Client[proto.GetInstanceRequest, proto.GetInstanceResponse]
-	executeAction        *connect.Client[proto.ExecuteActionRequest, proto.ExecuteActionResponse]
-	executeState         *connect.Client[proto.ExecuteStateRequest, proto.ExecuteStateResponse]
-	convert              *connect.Client[proto.ConvertRequest, proto.ConvertResponse]
-	migrate              *connect.Client[proto.MigrateRequest, proto.MigrateResponse]
-	applyEdits           *connect.Client[proto.ApplyEditsRequest, proto.ApplyEditsResponse]
-	verifyConstraint     *connect.Client[proto.VerifyConstraintRequest, proto.VerifyConstraintResponse]
-	verifyRequirement    *connect.Client[proto.VerifyRequirementRequest, proto.VerifyRequirementResponse]
-	verifySatisfaction   *connect.Client[proto.VerifySatisfactionRequest, proto.VerifySatisfactionResponse]
-	validateInstance     *connect.Client[proto.ValidateInstanceRequest, proto.ValidateInstanceResponse]
-	evaluateCalc         *connect.Client[proto.EvaluateCalcRequest, proto.EvaluateCalcResponse]
-	runAnalysis          *connect.Client[proto.RunAnalysisRequest, proto.RunAnalysisResponse]
-	checkBehavior        *connect.Client[proto.CheckBehaviorRequest, proto.CheckBehaviorResponse]
-	runSweep             *connect.Client[proto.RunSweepRequest, proto.RunSweepResponse]
-	runRuns              *connect.Client[proto.RunRunsRequest, proto.RunRunsResponse]
-	selfCheck            *connect.Client[proto.SelfCheckRequest, proto.SelfCheckResponse]
-	recordRun            *connect.Client[proto.RecordRunRequest, proto.RecordRunResponse]
-	listEngines          *connect.Client[proto.ListEnginesRequest, proto.ListEnginesResponse]
-	query                *connect.Client[proto.QueryRequest, proto.QueryResponse]
-	getElementProperties *connect.Client[proto.GetElementPropertiesRequest, proto.GetElementPropertiesResponse]
-	runDocumentQuery     *connect.Client[proto.RunDocumentQueryRequest, proto.RunDocumentQueryResponse]
-	renderDocument       *connect.Client[proto.RenderDocumentRequest, proto.RenderDocumentResponse]
-	renderView           *connect.Client[proto.RenderViewRequest, proto.RenderViewResponse]
-	exportGraphs         *connect.Client[proto.ExportGraphsRequest, proto.ExportGraphsResponse]
-	importData           *connect.Client[proto.ImportDataRequest, proto.ImportDataResponse]
-	importDiagram        *connect.Client[proto.ImportDiagramRequest, proto.ImportDiagramResponse]
-	compareResults       *connect.Client[proto.CompareResultsRequest, proto.CompareResultsResponse]
+	getServerInfo          *connect.Client[proto.ServerInfoRequest, proto.ServerInfoResponse]
+	parseFile              *connect.Client[proto.ParseFileRequest, proto.ParseFileResponse]
+	parseSources           *connect.Client[proto.ParseSourcesRequest, proto.ParseSourcesResponse]
+	getSymbol              *connect.Client[proto.GetSymbolRequest, proto.SymbolResponse]
+	getDiagnostics         *connect.Client[proto.DiagnosticsRequest, proto.DiagnosticsResponse]
+	evaluate               *connect.Client[proto.EvaluateRequest, proto.EvaluateResponse]
+	instantiate            *connect.Client[proto.InstantiateRequest, proto.InstantiateResponse]
+	instancePaths          *connect.Client[proto.InstancePathsRequest, proto.InstancePathsResponse]
+	getInstance            *connect.Client[proto.GetInstanceRequest, proto.GetInstanceResponse]
+	executeAction          *connect.Client[proto.ExecuteActionRequest, proto.ExecuteActionResponse]
+	executeState           *connect.Client[proto.ExecuteStateRequest, proto.ExecuteStateResponse]
+	convert                *connect.Client[proto.ConvertRequest, proto.ConvertResponse]
+	migrate                *connect.Client[proto.MigrateRequest, proto.MigrateResponse]
+	applyEdits             *connect.Client[proto.ApplyEditsRequest, proto.ApplyEditsResponse]
+	verifyConstraint       *connect.Client[proto.VerifyConstraintRequest, proto.VerifyConstraintResponse]
+	verifyRequirement      *connect.Client[proto.VerifyRequirementRequest, proto.VerifyRequirementResponse]
+	verifySatisfaction     *connect.Client[proto.VerifySatisfactionRequest, proto.VerifySatisfactionResponse]
+	validateInstance       *connect.Client[proto.ValidateInstanceRequest, proto.ValidateInstanceResponse]
+	evaluateCalc           *connect.Client[proto.EvaluateCalcRequest, proto.EvaluateCalcResponse]
+	runAnalysis            *connect.Client[proto.RunAnalysisRequest, proto.RunAnalysisResponse]
+	checkBehavior          *connect.Client[proto.CheckBehaviorRequest, proto.CheckBehaviorResponse]
+	runSweep               *connect.Client[proto.RunSweepRequest, proto.RunSweepResponse]
+	runRuns                *connect.Client[proto.RunRunsRequest, proto.RunRunsResponse]
+	selfCheck              *connect.Client[proto.SelfCheckRequest, proto.SelfCheckResponse]
+	recordRun              *connect.Client[proto.RecordRunRequest, proto.RecordRunResponse]
+	listEngines            *connect.Client[proto.ListEnginesRequest, proto.ListEnginesResponse]
+	query                  *connect.Client[proto.QueryRequest, proto.QueryResponse]
+	getElementProperties   *connect.Client[proto.GetElementPropertiesRequest, proto.GetElementPropertiesResponse]
+	invokeElementOperation *connect.Client[proto.InvokeElementOperationRequest, proto.InvokeElementOperationResponse]
+	runDocumentQuery       *connect.Client[proto.RunDocumentQueryRequest, proto.RunDocumentQueryResponse]
+	renderDocument         *connect.Client[proto.RenderDocumentRequest, proto.RenderDocumentResponse]
+	renderView             *connect.Client[proto.RenderViewRequest, proto.RenderViewResponse]
+	exportGraphs           *connect.Client[proto.ExportGraphsRequest, proto.ExportGraphsResponse]
+	importData             *connect.Client[proto.ImportDataRequest, proto.ImportDataResponse]
+	importDiagram          *connect.Client[proto.ImportDiagramRequest, proto.ImportDiagramResponse]
+	compareResults         *connect.Client[proto.CompareResultsRequest, proto.CompareResultsResponse]
 }
 
 // GetServerInfo calls sysml.SysMLService.GetServerInfo.
@@ -663,6 +677,11 @@ func (c *sysMLServiceClient) GetElementProperties(ctx context.Context, req *conn
 	return c.getElementProperties.CallUnary(ctx, req)
 }
 
+// InvokeElementOperation calls sysml.SysMLService.InvokeElementOperation.
+func (c *sysMLServiceClient) InvokeElementOperation(ctx context.Context, req *connect.Request[proto.InvokeElementOperationRequest]) (*connect.Response[proto.InvokeElementOperationResponse], error) {
+	return c.invokeElementOperation.CallUnary(ctx, req)
+}
+
 // RunDocumentQuery calls sysml.SysMLService.RunDocumentQuery.
 func (c *sysMLServiceClient) RunDocumentQuery(ctx context.Context, req *connect.Request[proto.RunDocumentQueryRequest]) (*connect.Response[proto.RunDocumentQueryResponse], error) {
 	return c.runDocumentQuery.CallUnary(ctx, req)
@@ -803,6 +822,10 @@ type SysMLServiceHandler interface {
 	// element form (Convert to api-json) spells them, without converting the
 	// whole model. Reported as the "element_properties" capability.
 	GetElementProperties(context.Context, *connect.Request[proto.GetElementPropertiesRequest]) (*connect.Response[proto.GetElementPropertiesResponse], error)
+	// InvokeElementOperation evaluates one operation the KerML or SysML metamodel declares on an
+	// element, by its specification name (Type::specializes), over the model with its implied
+	// relationships included (KerML 8.3.2.1); capability "element_operations".
+	InvokeElementOperation(context.Context, *connect.Request[proto.InvokeElementOperationRequest]) (*connect.Response[proto.InvokeElementOperationResponse], error)
 	// Run a document query named by query_id or written in inline_query as typed rows, the answer
 	// the REPL's %run-query gives; capabilities "document_query" and "inline_document_query".
 	RunDocumentQuery(context.Context, *connect.Request[proto.RunDocumentQueryRequest]) (*connect.Response[proto.RunDocumentQueryResponse], error)
@@ -1006,6 +1029,12 @@ func NewSysMLServiceHandler(svc SysMLServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(sysMLServiceMethods.ByName("GetElementProperties")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sysMLServiceInvokeElementOperationHandler := connect.NewUnaryHandler(
+		SysMLServiceInvokeElementOperationProcedure,
+		svc.InvokeElementOperation,
+		connect.WithSchema(sysMLServiceMethods.ByName("InvokeElementOperation")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sysMLServiceRunDocumentQueryHandler := connect.NewUnaryHandler(
 		SysMLServiceRunDocumentQueryProcedure,
 		svc.RunDocumentQuery,
@@ -1106,6 +1135,8 @@ func NewSysMLServiceHandler(svc SysMLServiceHandler, opts ...connect.HandlerOpti
 			sysMLServiceQueryHandler.ServeHTTP(w, r)
 		case SysMLServiceGetElementPropertiesProcedure:
 			sysMLServiceGetElementPropertiesHandler.ServeHTTP(w, r)
+		case SysMLServiceInvokeElementOperationProcedure:
+			sysMLServiceInvokeElementOperationHandler.ServeHTTP(w, r)
 		case SysMLServiceRunDocumentQueryProcedure:
 			sysMLServiceRunDocumentQueryHandler.ServeHTTP(w, r)
 		case SysMLServiceRenderDocumentProcedure:
@@ -1239,6 +1270,10 @@ func (UnimplementedSysMLServiceHandler) Query(context.Context, *connect.Request[
 
 func (UnimplementedSysMLServiceHandler) GetElementProperties(context.Context, *connect.Request[proto.GetElementPropertiesRequest]) (*connect.Response[proto.GetElementPropertiesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sysml.SysMLService.GetElementProperties is not implemented"))
+}
+
+func (UnimplementedSysMLServiceHandler) InvokeElementOperation(context.Context, *connect.Request[proto.InvokeElementOperationRequest]) (*connect.Response[proto.InvokeElementOperationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sysml.SysMLService.InvokeElementOperation is not implemented"))
 }
 
 func (UnimplementedSysMLServiceHandler) RunDocumentQuery(context.Context, *connect.Request[proto.RunDocumentQueryRequest]) (*connect.Response[proto.RunDocumentQueryResponse], error) {

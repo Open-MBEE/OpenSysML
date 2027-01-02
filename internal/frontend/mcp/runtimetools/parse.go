@@ -46,6 +46,64 @@ type ElementPropertiesInput struct {
 	IncludeImplied bool     `json:"includeImplied,omitempty" jsonschema:"read the model with its implied relationships included (KerML isImpliedIncluded), so an element owns the relationships the semantic constraints imply, such as the reference of a succession's unwritten source end; false leaves every one out"`
 }
 
+// ElementOperationInput names an element, an operation of its metaclass and the arguments.
+type ElementOperationInput struct {
+	ModelInput
+	ElementID string                   `json:"elementId" jsonschema:"the element the operation is invoked on, named as element_properties names one"`
+	Operation string                   `json:"operation" jsonschema:"the operation's KerML/SysML specification name, as specializes, inheritedMemberships, allSupertypes, resolve, directionOf, isSubactionUsage"`
+	Arguments []OperationArgumentInput `json:"arguments,omitempty" jsonschema:"the arguments by parameter name; an omitted element, string or enumeration parameter is null and an omitted collection empty, a Boolean or Integer parameter must be given"`
+	Lookup    string                   `json:"lookup,omitempty" jsonschema:"what elementId is, as element_properties reads lookup"`
+}
+
+// OperationArgumentInput is one parameter's value; exactly one of the value lists is given.
+type OperationArgumentInput struct {
+	Name     string   `json:"name" jsonschema:"the parameter's specification name, as supertype, excludedTypes, excludeImplied"`
+	Elements []string `json:"elements,omitempty" jsonschema:"element values, each a qualified name or the id an earlier answer's element value carried"`
+	Strings  []string `json:"strings,omitempty" jsonschema:"String values, or enumeration literals as public, in, out"`
+	Booleans []bool   `json:"booleans,omitempty" jsonschema:"Boolean values"`
+	Integers []int64  `json:"integers,omitempty" jsonschema:"Integer values; an unbounded upper bound (*) is -1"`
+}
+
+func operationArguments(in []OperationArgumentInput) []*pb.ElementOperationArgument {
+	out := make([]*pb.ElementOperationArgument, 0, len(in))
+	for _, argument := range in {
+		values := make([]*pb.ElementPropertyValue, 0, len(argument.Elements)+len(argument.Strings)+len(argument.Booleans)+len(argument.Integers))
+		for _, id := range argument.Elements {
+			values = append(values, &pb.ElementPropertyValue{Value: &pb.ElementPropertyValue_Element{Element: &pb.ElementRef{Id: id}}})
+		}
+		for _, text := range argument.Strings {
+			values = append(values, &pb.ElementPropertyValue{Value: &pb.ElementPropertyValue_StringValue{StringValue: text}})
+		}
+		for _, flag := range argument.Booleans {
+			values = append(values, &pb.ElementPropertyValue{Value: &pb.ElementPropertyValue_BoolValue{BoolValue: flag}})
+		}
+		for _, number := range argument.Integers {
+			values = append(values, &pb.ElementPropertyValue{Value: &pb.ElementPropertyValue_IntValue{IntValue: number}})
+		}
+		out = append(out, &pb.ElementOperationArgument{Name: argument.Name, Values: values})
+	}
+	return out
+}
+
+func elementOperationText(resp *pb.InvokeElementOperationResponse) string {
+	if resp.GetError() != "" {
+		return errorText(resp.GetError())
+	}
+	element, result := resp.GetElement(), resp.GetResult()
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s %s (%s)\n", element.GetMetaclass(), element.GetQualifiedName(), element.GetId())
+	if result.GetUnsupported() != "" {
+		fmt.Fprintf(&b, "%s(): unsupported: %s\n", result.GetName(), result.GetUnsupported())
+		return b.String()
+	}
+	values := make([]string, 0, len(result.GetValues()))
+	for _, value := range result.GetValues() {
+		values = append(values, elementPropertyValueText(value))
+	}
+	fmt.Fprintf(&b, "%s() = %s\n", result.GetName(), strings.Join(values, ", "))
+	return b.String()
+}
+
 // lookupKind reads a tool's lookup argument, spelled as protojson spells LookupKind.
 func lookupKind(lookup string) (pb.LookupKind, error) {
 	if lookup == "" {
@@ -153,6 +211,36 @@ func (g *group) registerParse(s *mcp.Server) {
 			return nil, nil, toolError(err)
 		}
 		return answer(resp, m, elementPropertiesText(resp))
+	})
+
+	toolkit.AddTool(s, &mcp.Tool{
+		Name: "element_operation",
+		Description: "Evaluate one operation the KerML/SysML metamodel declares on an element of a parsed model, by its specification " +
+			"name — specializes, allSupertypes, inheritedMemberships, visibleMemberships, resolve, directionOf, redefines, " +
+			"isSubactionUsage… — by the body the specification gives it, over the properties element_properties reads with the " +
+			"implied relationships included (the " +
+			"InvokeElementOperation RPC). Arguments are given by parameter name; an element argument is a qualified name or an id an " +
+			"earlier answer carried. An operation the metaclass does not declare, arguments that do not fit its parameters, or an " +
+			"evaluation OpenSysML has no faithful answer for (and why) answer `unsupported` in the result; an unknown element answers " +
+			"with `error` set rather than failing. The result is the InvokeElementOperationResponse as protojson writes it.",
+		Annotations: toolkit.ReadOnly("Evaluate an element operation"),
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ElementOperationInput) (*mcp.CallToolResult, Result, error) {
+		m, err := g.resolve(ctx, in.ModelInput)
+		if err != nil {
+			return nil, nil, err
+		}
+		lookup, err := lookupKind(in.Lookup)
+		if err != nil {
+			return nil, nil, err
+		}
+		resp, err := g.svc.InvokeElementOperation(ctx, &pb.InvokeElementOperationRequest{
+			ModelHash: m.hash, ElementId: in.ElementID, Operation: in.Operation, Arguments: operationArguments(in.Arguments),
+			Lookup: lookup,
+		})
+		if err != nil {
+			return nil, nil, toolError(err)
+		}
+		return answer(resp, m, elementOperationText(resp))
 	})
 }
 

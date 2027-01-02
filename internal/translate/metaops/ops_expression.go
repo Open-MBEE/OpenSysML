@@ -31,7 +31,7 @@ func init() {
 		result, hasResult := c.element(self, "result")
 		for _, feature := range c.elements(self, "ownedFeature") {
 			direction, _ := c.textOp(self, "directionOf", args("feature", feature))
-			_, valued := c.element(feature, "valuation")
+			_, valued := c.valueOf(feature)
 			if (direction == directionIn || hasResult && feature.ID == result.ID) &&
 				len(c.elements(feature, "ownedFeature")) == 0 && !valued {
 				continue
@@ -186,13 +186,12 @@ func (c *call) argumentsEvaluable(self Element, a Arguments) bool {
 	return true
 }
 
-// valueOf is the value Expression of the feature's FeatureValue.
+// valueOf is the value Expression of the FeatureValue the feature owns.
 func (c *call) valueOf(feature Element) (Element, bool) {
-	valuation, ok := c.element(feature, "valuation")
-	if !ok {
-		return Element{}, false
+	for _, valuation := range selectKind(c.elements(feature, "ownedMembership"), "FeatureValue") {
+		return c.element(valuation, "value")
 	}
-	return c.element(valuation, "value")
+	return Element{}, false
 }
 
 // boundValue is MultiplicityRange::valueOf: the bound as an UnlimitedNatural, false for null.

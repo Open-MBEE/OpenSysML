@@ -246,8 +246,19 @@ func (c *call) inputParameter(self Element, i int64) (Element, bool) {
 	return parameters[i-1], true
 }
 
-// meetsConditions reports whether some metadata annotating the element satisfies every condition.
+// meetsConditions reports whether the element meets every filter condition: as the model checks them
+// where it can (ConditionModel), else by checkCondition over the metadata annotating the element.
 func (c *call) meetsConditions(element Element, conditions []Element) bool {
+	if len(conditions) == 0 || c.err != nil {
+		return c.err == nil
+	}
+	if model, ok := c.model.(ConditionModel); ok {
+		met, err := model.MeetsConditions(element, conditions)
+		if err != nil {
+			c.unsupported("the filter conditions are not evaluated for %s: %v", describe(element), err)
+		}
+		return met
+	}
 	metadata := selectKind(c.through(c.elements(element, "ownedAnnotation"), "annotatingElement"), "MetadataFeature")
 	for _, condition := range conditions {
 		met := false
