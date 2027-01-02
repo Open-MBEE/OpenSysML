@@ -830,7 +830,7 @@ where a record gives an id and the id is turned back into the declaration (`Decl
 the list does not cover (`Transfer`, `FeatureFlow`, `BehaviorOrder`), so
 a handle leaving the list does not mean a decoded document could serve its reader. What the
 runtime reads is measured over its type-checked production files and may only fall
-(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 995 references to the tree in 91
+(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 980 references to the tree in 91
 production files, 90 reads of a tree node from lowering and 3,241 expressions holding one. `develop` before the
 state executor named its states by id stood at 2,233 references in 126 files and 623 reads.
 Progress is stated in those four figures, with the handle count beside them.
@@ -852,6 +852,12 @@ between build machines, so a row compares only with the rows beside it:
 | Pseudostate kinds compared as IR values in the state executor | 16,246,925 | -1,196 |
 | Memoized footprint of an expression by id | 16,247,139 | 214 |
 | Parameter directions as IR values in the tools and a framed quantity read from the record | 16,248,861 | 1,722 |
+| Aggregates folded over the IR's operator | 16,247,938 | -925 |
+| What holds a subsetted event named by a chain, interned beside the chain | 16,247,355 | -583 |
+
+The last two rows were taken beside a second measurement of the row above them (16,248,863). Why
+either falls is not explained: both add code, the first measured 262 bytes fewer and then 1,132
+bytes more on another machine over two bases, and neither is to be read as a saving.
 
 Most slices leave every closed form of the conformance cases byte-identical. The ones that do not
 are listed here with the forms they move:
