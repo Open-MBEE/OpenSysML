@@ -22,6 +22,7 @@ type Undetermined struct {
 	positions []Value           // the leading positions the model fixes, see fixedPositions
 	feature   *symbols.Symbol   // the feature read, whose members a chain resolves against
 	causes    []*symbols.Symbol // the valueless features the result is open for, carried through operations
+	within    *semantics.Range  // the integers a size is among, nil for any other result
 }
 
 // counting is u read as holding count values: the same open read, of the count the model fixes.
@@ -717,7 +718,12 @@ func (ctx *Context) unboundParameter(fv *FeatureValue) bool {
 		return false
 	}
 	held := fv.HeldValue()
-	return held.Kind == ValInvalid || (held.Kind == ValSequence && held.Sequence().Size() == 0 && requiredTail(held) == nil)
+	if held.Kind == ValInvalid || (held.Kind == ValSequence && held.Sequence().Size() == 0 && requiredTail(held) == nil) {
+		return true
+	}
+	// Unset values a lower bound alone has it hold are none given: bounds that differ fix no count (KerML 1.0 §7.4.12).
+	_, fixed := fv.Feature.Multiplicity.Exactly()
+	return !fixed && fv.Assumed && held.Kind == ValSequence && ctx.holdsOnlyUnset(fv)
 }
 
 // openCountReason phrases a model-level read of a feature whose multiplicity the
