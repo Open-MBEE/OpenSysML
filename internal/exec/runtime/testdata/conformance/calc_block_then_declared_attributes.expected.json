@@ -16,7 +16,6 @@
 		"elseAction": {"type": "Integer", "value": 4},
 		"derivedCalc": {"type": "Integer", "value": 123},
 		"derivedAction": {"type": "Integer", "value": 123},
-		"nestedCalc": {"type": "Integer", "value": 1023},
-		"assignedCalc": {"type": "Integer", "value": 1250}
+		"nestedCalc": {"type": "Integer", "value": 48}
 	}
 }

@@ -42,3 +42,33 @@ func TestRuntimeRobustnessCalcBlockAttributes(t *testing.T) {
 		}
 	}
 }
+
+// An attribute stated without a value holds what a step writes it, apart from an outer one of its name.
+func TestCalcBlockWritesTheAttributeItDeclares(t *testing.T) {
+	ctx, idx := libraryModelContext(t, `package test {
+		private import ScalarValues::*;
+		calc def Host {
+			attribute n : Integer := 0;
+			attribute v : Integer := 50;
+			attribute k : Integer := 0;
+			while n < 3 {
+				attribute v : Integer;
+				assign v := n;
+				then assign n := n + 1;
+				then assign k := k * 10 + v;
+			}
+			return : Integer = k * 100 + v;
+		}
+		action def Use { attribute s : Integer; first start; then assign s := Host(); }
+	}`)
+	exec, err := ctx.CreateActionExecutor(lookupOne(t, idx, "test::Use"))
+	if err != nil {
+		t.Fatalf("create action executor: %v", err)
+	}
+	if err := exec.RunToCompletion(); err != nil {
+		t.Fatal(err)
+	}
+	if got := exec.Data()["s"]; got.Kind != ValConst || got.Const.Int != 1250 {
+		t.Fatalf("s = %+v, want 1250", got)
+	}
+}

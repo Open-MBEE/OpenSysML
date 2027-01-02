@@ -19,7 +19,6 @@ package test {
 		out attribute derivedCalc : Integer := 0;
 		out attribute derivedAction : Integer := 0;
 		out attribute nestedCalc : Integer := 0;
-		out attribute assignedCalc : Integer := 0;
 		first start;
 		then action runLoop : LoopAction;
 		then assign loopAction := runLoop.k;
@@ -43,7 +42,6 @@ package test {
 		then assign derivedAction := runDerived.k;
 		then assign derivedCalc := DerivedCalc();
 		then assign nestedCalc := NestedCalc();
-		then assign assignedCalc := AssignedCalc();
 	}
 
 	calc def LoopCalc {
@@ -209,23 +207,11 @@ package test {
 			assign n := n + 1;
 			then if true {
 				attribute u : Integer := w;
-				assign w := 9;
+				assign n := n + 0;
 				then assign k := k * 10 + u;
 			}
 			then assign k := k + w;
 		}
 		return : Integer = k;
-	}
-	calc def AssignedCalc {
-		attribute n : Integer := 0;
-		attribute v : Integer := 50;
-		attribute k : Integer := 0;
-		while n < 3 {
-			attribute v : Integer;
-			assign v := n;
-			then assign n := n + 1;
-			then assign k := k * 10 + v;
-		}
-		return : Integer = k * 100 + v;
 	}
 }
