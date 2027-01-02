@@ -584,10 +584,8 @@ func namedActionCandidates(
 	if scope == nil || ctx.model.resolver == nil {
 		return nil, nil, fmt.Errorf("cannot resolve action %s: no scope", name)
 	}
-	// A `references` or `::>` target is written in the usage's head, so it resolves in
-	// the scope enclosing the usage (as the document walk resolves it), not the usage's
-	// own, where a parameter the typed def declares would shadow the enclosing def's and
-	// the usage's reference is asked for while it is being resolved.
+	// A `references` or `::>` target is written in the usage's head, so it resolves in the
+	// scope enclosing the usage, not its own, which asks for the reference being resolved.
 	headScope := func() *symbols.Scope {
 		if owner := scope.Owner(); owner != nil && owner.Decl == inv.referrer {
 			if parent := scope.Parent(); parent != nil {
