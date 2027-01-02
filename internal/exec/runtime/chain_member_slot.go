@@ -6,7 +6,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // A feature value belongs to a feature, not to a name: a redefinition makes two
@@ -32,9 +31,9 @@ type chainDecls struct {
 
 // noteChainMembers records the declarations a chain's segments name for the
 // reads of its parts, and returns what was recorded before for restoreChain.
-func (ec *EvalContext) noteChainMembers(x lowered, chain *ast.FeatureChainExpr, base ast.Node, parts []program.SymbolRef) chainStatic {
-	previous := ec.chain
-	ec.chain = chainStatic{n: len(parts), decls: ec.chainDeclarations(x, chain, base, parts)}
+func (ec *EvalContext) noteChainMembers(x lowered) chainStatic {
+	previous, parts := ec.chain, x.expr().Chain
+	ec.chain = chainStatic{n: len(parts), decls: ec.chainDeclarations(x)}
 	if len(parts) > 0 {
 		ec.chain.last = &parts[len(parts)-1]
 	}
@@ -47,17 +46,21 @@ func (ec *EvalContext) restoreChain(previous chainStatic) {
 }
 
 // chainDeclarationsKey identifies the declarations one chain expression's
-// segments name from one base feature or type; the chain node is immutable AST.
+// segments name from one base feature or type; the chain's record is never rewritten.
 type chainDeclarationsKey struct {
 	base  *symbols.Symbol
-	chain *ast.FeatureChainExpr
+	chain *program.Expr
 }
 
 // chainDeclarations resolves each segment in the namespace of the one before
 // it, from the feature or cast type the base names; nil when the base names none.
 // The resolution is memoized per model, so a chain a loop re-evaluates reads it.
-func (ec *EvalContext) chainDeclarations(x lowered, chain *ast.FeatureChainExpr, base ast.Node, parts []program.SymbolRef) *chainDecls {
-	cur, ok := ec.chainBaseSymbol(base)
+func (ec *EvalContext) chainDeclarations(x lowered) *chainDecls {
+	parts := x.expr().Chain
+	if len(parts) == 0 {
+		return nil
+	}
+	cur, ok := ec.chainBaseSymbol(x.arg(0))
 	// A value `#` selects from a feature's, or a chain reaches, has that feature's members.
 	if !ok && len(x.entry.Operands) > 0 {
 		if at := x.entry.Operands[0]; at.Kind == program.ExprIndex || at.Kind == program.ExprChain {
@@ -67,7 +70,7 @@ func (ec *EvalContext) chainDeclarations(x lowered, chain *ast.FeatureChainExpr,
 	if !ok || len(parts) == 0 {
 		return nil
 	}
-	key := chainDeclarationsKey{base: cur, chain: chain}
+	key := chainDeclarationsKey{base: cur, chain: x.expr()}
 	if decls, ok := ec.ctx.model.chainDeclarations[key]; ok {
 		return decls
 	}

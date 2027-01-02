@@ -14,7 +14,7 @@ import (
 
 // declaredChainValue reads `usage.member` from a package-level usage no object stands for
 // through the object it would materialize, made and taken back under a probe; ok if read so.
-func (ec *EvalContext) declaredChainValue(base ast.Node, parts []program.SymbolRef) (Value, bool, error) {
+func (ec *EvalContext) declaredChainValue(base lowered, parts []program.SymbolRef) (Value, bool, error) {
 	return ec.underDeclaredObject(base, parts, func(obj Value, owner *symbols.Symbol) (Value, error) {
 		return ec.chainMemberValue(obj, parts, owner.Name)
 	})
@@ -22,7 +22,7 @@ func (ec *EvalContext) declaredChainValue(base ast.Node, parts []program.SymbolR
 
 // declaredChainCount is declaredChainValue also answering, where the chain reads objects the probe
 // made and takes back, how many the model fixes there: held is nil for any other read.
-func (ec *EvalContext) declaredChainCount(base ast.Node, parts []program.SymbolRef) (val Value, held *semantics.Range, ok bool, err error) {
+func (ec *EvalContext) declaredChainCount(base lowered, parts []program.SymbolRef) (val Value, held *semantics.Range, ok bool, err error) {
 	val, ok, err = ec.underDeclaredObject(base, parts, func(obj Value, owner *symbols.Symbol) (Value, error) {
 		read, err := ec.chainMemberValue(obj, parts, owner.Name)
 		if err == nil && read.Kind != ValUndetermined && read.Kind != ValFunction && requiredTail(read) == nil {
@@ -41,7 +41,7 @@ func (ec *EvalContext) declaredChainCount(base ast.Node, parts []program.SymbolR
 // for would materialize, made and taken back under a probe: a chain read or an invocation
 // through the usage. ok is false when the usage is not read so or the answer is undetermined,
 // a function, or an object the probe itself made, which its rollback takes back.
-func (ec *EvalContext) underDeclaredObject(base ast.Node, parts []program.SymbolRef, answer func(obj Value, owner *symbols.Symbol) (Value, error)) (Value, bool, error) {
+func (ec *EvalContext) underDeclaredObject(base lowered, parts []program.SymbolRef, answer func(obj Value, owner *symbols.Symbol) (Value, error)) (Value, bool, error) {
 	owner, ok := ec.chainBaseSymbol(base)
 	if !ok || len(parts) == 0 || !ec.readsDeclaredMembers(owner) {
 		return Value{}, false, nil

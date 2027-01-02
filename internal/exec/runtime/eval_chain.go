@@ -8,7 +8,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // evalFeatureChain evaluates a feature chain expression (e.g., obj.member.submember).
@@ -18,9 +17,8 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 	}
 	// A member is declared by what holds it at run time, so the members are read by
 	// their spelling, which the helpers shared with the other chain forms take as written.
-	n, _ := x.tree().(*ast.FeatureChainExpr)
-	base, parts := x.arg(0).tree(), x.expr().Chain
-	defer ec.restoreChain(ec.noteChainMembers(x, n, base, parts))
+	base, parts := x.arg(0), x.expr().Chain
+	defer ec.restoreChain(ec.noteChainMembers(x))
 
 	// A chain's members resolve in the namespace of the feature before them, where
 	// a redefined feature is not inherited under its name (KerML §7.3.4.5).
@@ -30,13 +28,13 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 
 	// A state's activity, `fill.isActive`, is read from the active configuration
 	// of the machine holding the state, not from a feature value.
-	if val, ok, err := ec.stateActivity(n, base, parts); ok {
+	if val, ok, err := ec.stateActivity(x.chainTree(), base.tree(), parts); ok {
 		return val, err
 	}
 
 	// A node of an action performance on the stack carries its pins in its own
 	// performance, which `p.v` reads.
-	if name := simpleEndName(base); name != "" {
+	if name := simpleEndName(base.tree()); name != "" {
 		if perf, declared, err := ec.lookupSubaction(name); declared {
 			if err != nil {
 				return Value{}, err
@@ -47,20 +45,20 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 
 	// A transition's payload, `T.d`, is what its trigger bound in the firing the
 	// reading behavior is performed within.
-	if val, ok, err := ec.transitionPayload(base, parts); ok {
+	if val, ok, err := ec.transitionPayload(base.tree(), parts); ok {
 		return val, err
 	}
 
 	// A calc usage carries no value of its own: `c.a` runs the usage, once, and reads
 	// the output from that evaluation rather than from a feature value.
-	if sym, ok, err := ec.calcUsageOperand(base); err != nil {
+	if sym, ok, err := ec.calcUsageOperand(base.tree()); err != nil {
 		return Value{}, err
 	} else if ok {
 		// An inherited expression names the usage as the type it is evaluated for redefines it.
 		if len(parts) == 0 {
 			return Value{}, fmt.Errorf("empty member chain")
 		}
-		sym, first := ec.redefiningCalcUsage(base, sym, parts[0].Name)
+		sym, first := ec.redefiningCalcUsage(base.tree(), sym, parts[0].Name)
 		return ec.evalCalcUsageMembersAs(sym, first, parts)
 	}
 
@@ -80,15 +78,15 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 
 	// A chain from a member of a definition (`Axle::stage.ratio`) is read as the
 	// definition holds it.
-	if qn := ast.AsQualifiedName(base); qn != nil {
-		if val, ok, err := ec.modelMemberValue(x.arg(0).expr(), qn, parts); ok {
+	if qn := base.name(); qn != nil {
+		if val, ok, err := ec.modelMemberValue(base.expr(), qn, parts); ok {
 			return val, err
 		}
 	}
 
 	// A part carries no value of its own: it denotes an occurrence, whose features
 	// `lander.mass.mDry` reads, so the chain is read from that object.
-	if sym, ok, err := ec.occurrenceOperand(base); err != nil {
+	if sym, ok, err := ec.occurrenceOperand(base.tree()); err != nil {
 		return Value{}, err
 	} else if ok {
 		return ec.occurrenceChainValue(sym, parts)
@@ -96,7 +94,7 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 
 	// One chain is one read from its first operand through every member in turn
 	// (KerML 1.0 §7.4.9.3), not a read off the value of a shorter chain.
-	operand, err := ec.evalExpr(x.arg(0))
+	operand, err := ec.evalExpr(base)
 	if err != nil {
 		return ec.valuelessChain(err, base, parts)
 	}
@@ -105,8 +103,8 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 
 // enactedConstraintChain reads a chain whose base names a constraint usage the
 // object being evaluated enacts through that object, unless the name has a value.
-func (ec *EvalContext) enactedConstraintChain(base ast.Node, parts []program.SymbolRef) (Value, bool, error) {
-	name := simpleEndName(base)
+func (ec *EvalContext) enactedConstraintChain(base lowered, parts []program.SymbolRef) (Value, bool, error) {
+	name := simpleEndName(base.tree())
 	if name == "" || ec.self == nil {
 		return Value{}, false, nil
 	}
@@ -161,7 +159,7 @@ func (ec *EvalContext) occurrenceChainValue(sym *symbols.Symbol, parts []program
 
 // valuelessChain answers a chain whose base has no value: unresolved when a
 // member is undeclared, the declared member value when there is one, else err.
-func (ec *EvalContext) valuelessChain(err error, base ast.Node, parts []program.SymbolRef) (Value, error) {
+func (ec *EvalContext) valuelessChain(err error, base lowered, parts []program.SymbolRef) (Value, error) {
 	var noValue *NoValueError
 	if !errors.As(err, &noValue) {
 		return Value{}, err
@@ -178,7 +176,7 @@ func (ec *EvalContext) valuelessChain(err error, base ast.Node, parts []program.
 }
 
 // operandChainValue reads the chain's members from the value its base evaluated to.
-func (ec *EvalContext) operandChainValue(operand Value, base ast.Node, parts []program.SymbolRef) (Value, error) {
+func (ec *EvalContext) operandChainValue(operand Value, base lowered, parts []program.SymbolRef) (Value, error) {
 	if operand.Kind == ValInstance {
 		if _, ok := ec.ctx.instances[operand.Instance]; !ok {
 			return Value{}, fmt.Errorf("instance ID %d not found", operand.Instance)
@@ -237,21 +235,20 @@ func (e *memberOfValueError) Error() string {
 
 // readFrom names the feature chain base spells as the source of a member read
 // refused for a value, when the read itself knew no name for it.
-func readFrom(err error, base ast.Node) error {
+func readFrom(err error, base lowered) error {
 	var refused *memberOfValueError
 	if !errors.As(err, &refused) || refused.from != "" {
 		return err
 	}
-	switch base.(type) {
-	case *ast.FeatureReference, *ast.FeatureChainExpr:
-		refused.from = lower.ChainText(base)
+	if at := base.expr(); at.Kind == program.ExprRef {
+		refused.from = at.Ref.Name
 	}
 	return err
 }
 
 // chainMembersDeclared reports the first chain member nothing declares, so
 // `wheels.nonexistent` is unresolved rather than unset when wheels has no value.
-func (ec *EvalContext) chainMembersDeclared(base ast.Node, parts []program.SymbolRef) error {
+func (ec *EvalContext) chainMembersDeclared(base lowered, parts []program.SymbolRef) error {
 	cur, ok := ec.chainBaseSymbol(base)
 	if !ok {
 		return nil
@@ -272,26 +269,30 @@ func (ec *EvalContext) chainBaseSymbolID(table *lower.ExprTable, id program.Expr
 	if !ok {
 		return nil, false
 	}
-	return ec.chainBaseSymbol(base.tree())
+	return ec.chainBaseSymbol(base)
 }
 
 // chainBaseSymbol is the feature a chain's base names, when it names one, or
 // the type a cast base (`x as T`) classifies its values by.
-func (ec *EvalContext) chainBaseSymbol(base ast.Node) (*symbols.Symbol, bool) {
-	if cast, ok := base.(*ast.OperatorExpr); ok && cast.Operator == ast.OpAs && cast.TypeRef != nil {
-		return ec.resolveClassificationType(cast.TypeRef, ec.lowered(base).expr())
-	}
-	ref, ok := base.(*ast.FeatureReference)
-	if !ok || ref.Name == nil || ec.ctx.model.resolver == nil {
+func (ec *EvalContext) chainBaseSymbol(base lowered) (*symbols.Symbol, bool) {
+	if base.entry == nil {
 		return nil, false
 	}
-	sym, ok := ec.ctx.resolveQualified(ec.scope, ref.Name)
+	at := base.expr()
+	if typeRef := base.typeName(); typeRef != nil && at.Op == program.OpAs {
+		return ec.resolveClassificationType(typeRef, ec.resolvedHere(base))
+	}
+	name := base.reference()
+	if name == nil || ec.ctx.model.resolver == nil {
+		return nil, false
+	}
+	sym, ok := ec.ctx.resolveQualified(ec.scope, name)
 	return sym, ok && sym != nil
 }
 
 // maskedChainMember is the static read's error for a segment naming a feature a redefinition
 // removed from the namespace of the segment before it (KerML §7.3.4.5, §8.3.3.1.10), else nil.
-func (ec *EvalContext) maskedChainMember(base ast.Node, parts []program.SymbolRef) error {
+func (ec *EvalContext) maskedChainMember(base lowered, parts []program.SymbolRef) error {
 	cur, ok := ec.chainBaseSymbol(base)
 	if !ok {
 		return nil

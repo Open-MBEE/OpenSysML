@@ -285,11 +285,37 @@ func (x lowered) appliedChain() *ast.FeatureChainExpr {
 }
 
 // chain is the base and members of the chain x was written as.
-func (x lowered) chain() (ast.Node, []program.SymbolRef) {
+func (x lowered) chain() (lowered, []program.SymbolRef) {
 	if len(x.expr().Chain) == 0 {
-		return nil, nil
+		return lowered{}, nil
 	}
-	return x.arg(0).tree(), x.expr().Chain
+	return x.arg(0), x.expr().Chain
+}
+
+// chainTree is the tree of a chain, which the readers of a state's activity split.
+func (x lowered) chainTree() *ast.FeatureChainExpr {
+	n, _ := x.entry.Tree.(*ast.FeatureChainExpr)
+	return n
+}
+
+// name is the name a reference was written as, which the model's own members are read by.
+func (x lowered) name() *ast.QualifiedName { return ast.AsQualifiedName(x.entry.Tree) }
+
+// reference is the name of a feature reference, nil for any other expression; the
+// resolver memoizes what it resolves to by this node.
+func (x lowered) reference() *ast.QualifiedName {
+	if n, ok := x.entry.Tree.(*ast.FeatureReference); ok {
+		return n.Name
+	}
+	return nil
+}
+
+// typeName is the type an operator application names, nil when it names none.
+func (x lowered) typeName() *ast.QualifiedName {
+	if n := x.operator(); n != nil {
+		return n.TypeRef
+	}
+	return nil
 }
 
 // chainOfMember is a chain of the one member name.
