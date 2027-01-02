@@ -452,7 +452,7 @@ func (ec *EvalContext) chainObjectMember(value Value, parts []ast.NameSegment, f
 		if fv := inst.FeatureValues[name]; fv != nil {
 			ec.ctx.noteRead(inst, fv)
 		}
-		if val, ok, err := ec.runMember(run, inst, name, parts); ok {
+		if val, ok, err := ec.runMember(run, inst, name, parts, false); ok {
 			return val, err
 		}
 	}
@@ -475,9 +475,9 @@ func (ec *EvalContext) chainObjectMember(value Value, parts []ast.NameSegment, f
 	return ec.chainFeatureValue(inst, name, rest, from)
 }
 
-// runMember reads the chain parts, whose first member run gives a value under name, from run, reached
-// through self; false where it gives none, which its object then answers as declared.
-func (ec *EvalContext) runMember(run ownedRun, self *Instance, name string, parts []ast.NameSegment) (Value, bool, error) {
+// runMember reads the chain parts, whose first member run holds under name, from run, reached through self;
+// false where run gives that no value, which its object then answers as declared, unless it is unheld.
+func (ec *EvalContext) runMember(run ownedRun, self *Instance, name string, parts []ast.NameSegment, unheld bool) (Value, bool, error) {
 	if run.action != nil {
 		if _, node, err := run.action.root.subaction(name, nil); node {
 			if errors.Is(err, errNodeNotPerformed) {
@@ -488,7 +488,7 @@ func (ec *EvalContext) runMember(run ownedRun, self *Instance, name string, part
 		}
 	}
 	val, held, err := ec.runValue(run, name)
-	if err == nil && !held && ec.givesSubsetter(run, name) {
+	if err == nil && !held && (unheld || ec.givesSubsetter(run, name)) {
 		val, held, err = ec.unsetRunMember(run, self, name)
 	}
 	if err != nil || !held {
@@ -581,19 +581,11 @@ func (ec *EvalContext) unheldRunsMember(self *Instance, name string, parts []ast
 	}
 	held := heldBesideRuns(fv, open)
 	var ran []Value
-	first, answered := parts[0].Text, false
+	answered := false
 	for _, run := range ec.unheldRuns(self, fv, held) {
-		val, ok, err := ec.runMember(run, self, first, parts)
+		val, ok, err := ec.runMember(run, self, parts[0].Text, parts, true)
 		if err != nil {
 			return Value{}, true, err
-		}
-		if !ok {
-			if val, ok, err = ec.unsetRunMember(run, self, first); err == nil && ok {
-				val, err = ec.chainMemberValue(val, parts[1:], first)
-			}
-			if err != nil {
-				return Value{}, true, err
-			}
 		}
 		if ok {
 			answered = true
