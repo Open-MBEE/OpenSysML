@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
@@ -85,6 +86,8 @@ func (e exploreEngine) Run(ctx context.Context, model *Model, q Question, budget
 	switch {
 	case len(x.Unenumerated) > 0:
 		result.Reason = runtime.DescribeGaps(x.Unenumerated)
+	case len(x.Unevaluated) > 0:
+		result.Reason = "not evaluated: " + strings.Join(x.Unevaluated, "; ")
 	case !x.Complete() || x.FailedLinearizations() > 0:
 	default:
 		result.Strength = Proved

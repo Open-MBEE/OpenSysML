@@ -489,7 +489,11 @@ fresh `Context`:
    perform an open order as one move is added as a `CoverageGap` and recorded where it runs. The
    REPL's `ExplorationVerdict.Unenumerated`, the wire `ExplorationStatus.unenumerated` and the
    Python and Node clients' `unenumerated` carry the gaps by identifier, and a conformance case
-   states the gaps exploring it must record under `exploreGaps`.
+   states the gaps exploring it must record under `exploreGaps`. A requirement the performing
+   object satisfies that could not be evaluated at a state a run reached
+   (`Context.noteUnevaluated`, `unevaluated.go`) leaves `Exploration.Complete` and the wire
+   `ExplorationStatus.complete` false too, every linearization having been run but not judged:
+   `incomplete after N runs; not evaluated: …`.
 
 A fresh context per run is what makes replay sound: instances, identities, the message bus, the
 clock, object behaviors, calc memoization and the notes of one run cannot leak into the next.

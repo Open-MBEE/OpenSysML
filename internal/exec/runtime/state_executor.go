@@ -300,7 +300,12 @@ type historyRecord struct {
 // newStateExecutor creates a state executor. self is the object performing the
 // machine, nil for a machine no object performs.
 func newStateExecutor(ctx *Context, stateMachine *symbols.Symbol, self *Instance) (*StateExecutor, error) {
-	return newStateExecutorForOccurrence(ctx, stateMachine, self, nil)
+	exec, err := newStateExecutorForOccurrence(ctx, stateMachine, self, nil)
+	if err != nil {
+		return nil, err
+	}
+	ctx.noteOwnedRun(self, stateMachine, ownedRun{state: exec})
+	return exec, nil
 }
 
 func newStateExecutorForOccurrence(

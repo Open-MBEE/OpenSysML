@@ -50,6 +50,10 @@ type Instance struct {
 	// performs, in declaration order, each bound to this object's identity.
 	behaviors []*ObjectBehavior
 
+	// runs are the runs of the behaviors the object's type declares without `perform` or
+	// `exhibit`, in begin order: those under way and the latest of each (see owned_runs.go).
+	runs []ownedRun
+
 	// owner is the object holding this one as the feature value named ownerFeature,
 	// nil for an object no other holds. A nested object reaches its siblings
 	// through it.
@@ -1651,6 +1655,7 @@ func (ctx *Context) adoptOccurrenceWrite(inst *Instance, fv *FeatureValue) {
 		}
 	}
 	ctx.adoptPerformanceWrite(inst, fv)
+	ctx.adoptOwnedRunWrite(inst, fv)
 	if mirrored {
 		ctx.noteStateDataWrite()
 	}
@@ -3677,8 +3682,7 @@ func (ctx *Context) restatedInValuedBody(feat *EffectiveFeature) string {
 	if feat.Symbol == nil {
 		return ""
 	}
-	decl, ok := feat.Symbol.Decl.(*ast.Usage)
-	if !ok || decl.Value == nil {
+	if !lower.StatesValue(feat.Symbol) {
 		return ""
 	}
 	return ctx.restatedValueInBody(feat.Symbol, feat.Type)
@@ -3692,8 +3696,7 @@ func (ctx *Context) restatedByNestedChain(inst *Instance, name string, feat *Eff
 	if feat.Symbol == nil {
 		return ""
 	}
-	decl, ok := feat.Symbol.Decl.(*ast.Usage)
-	if !ok || decl.Value == nil {
+	if !lower.StatesValue(feat.Symbol) {
 		return ""
 	}
 	for _, p := range ctx.pendingNestedRedefinitions(inst, name) {

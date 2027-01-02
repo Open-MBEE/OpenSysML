@@ -93,15 +93,16 @@ type explorePrefix struct {
 	departs int
 	// key places the prefix in plan order: its parent's key, then its rank among the
 	// prefixes the parent's run left; its length is how many choices the run departs at.
-	key      []int
-	index    int
-	state    prefixState
-	replay   *exploreRun // nil when fresh failed
-	outcome  Outcome
-	identity string
-	gaps     []CoverageGap // the coverage gaps the run left on its context
-	coverage Coverage      // the states the run entered and the transitions it took
-	err      error         // fresh failed, or the run diverged
+	key         []int
+	index       int
+	state       prefixState
+	replay      *exploreRun // nil when fresh failed
+	outcome     Outcome
+	identity    string
+	gaps        []CoverageGap // the coverage gaps the run left on its context
+	unevaluated []string      // the satisfactions the run left unevaluated
+	coverage    Coverage      // the states the run entered and the transitions it took
+	err         error         // fresh failed, or the run diverged
 }
 
 // exploreQueue coordinates the jobs over the prefixes discovered within the runs cut.
@@ -154,6 +155,7 @@ func (q *exploreQueue) work(stop context.Context, job int, fresh func(int) (*Con
 			outcome = Outcome{Err: runErr, ctx: ctx}
 		}
 		p.gaps = ctx.gaps()
+		p.unevaluated = ctx.mergeUnevaluated(nil)
 		p.coverage = ctx.runCoverage()
 		q.finish(p, replay, outcome, nil)
 	}
@@ -335,6 +337,7 @@ func (q *exploreQueue) fold() {
 		}
 		q.depthHit = q.depthHit || p.replay.depthHit
 		q.result.Unenumerated = mergeGaps(q.result.Unenumerated, p.gaps)
+		q.result.Unevaluated = union(q.result.Unevaluated, p.unevaluated)
 		q.result.Coverage.merge(p.coverage)
 		if errors.Is(p.outcome.Err, errStatementOrderSweepLimit) &&
 			!slices.Contains(q.result.BudgetsHit, boundStatementOrders) {

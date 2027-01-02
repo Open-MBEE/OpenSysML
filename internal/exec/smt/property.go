@@ -319,7 +319,7 @@ func (a *adoption) refuse(v *solve.Var) {
 // visit gives the term standing for v in the encoding, or nil where v stands for itself.
 func (a *adoption) visit(v *solve.Var) *solve.Term {
 	e := a.e
-	if a.performer && len(v.Steps) > 1 {
+	if a.performer && len(v.Steps) > 1 && !e.ownRun(v) {
 		a.refuse(v)
 		return nil
 	}

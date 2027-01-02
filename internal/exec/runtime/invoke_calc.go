@@ -1242,7 +1242,7 @@ func (ctx *Context) calcTypedFeature(sym *symbols.Symbol) bool {
 }
 
 func (ctx *Context) resolveLibraryPerformance(sym *symbols.Symbol) *libraryPerformance {
-	if usage, ok := sym.Decl.(*ast.Usage); ok && usage.Value != nil {
+	if lower.StatesValue(sym) {
 		return nil
 	}
 	env := ctx.calcEnv()
