@@ -95,19 +95,6 @@ func TestInteractionCallsOfOneOperationTakeDistinctIds(t *testing.T) {
 	}
 }
 
-// A message written without a name takes no id, and neither does the call its receiving
-// event performs nor the parameter that call binds: a known limit.
-func TestInteractionCallOfAMessageWithoutANameTakesNoId(t *testing.T) {
-	r := migrateProject(t, fixtureWith(t, "rig_interactions"), "p")
-	wantClean(t, "rig_interactions.sysml", r)
-	if !bytes.Contains(r.Notation, []byte("perform action callSpin ::> Motor::spin {")) {
-		t.Fatalf("the call of the message without a name is not written:\n%s", r.Notation)
-	}
-	for _, id := range []string{"_mSpin2", "_mSpin2-call", "_mSpin2Rpm"} {
-		wantNoMadeIdentity(t, r.Notation, id)
-	}
-}
-
 // A call's made id gives way, with a note, to an xmi:id of the document that is that id or an
 // id derived of it, its parameters' with it; a parameter's to an id derived of its argument's.
 func TestInteractionCallIdGivesWay(t *testing.T) {

@@ -2525,7 +2525,7 @@ func (e *ActionExecutor) stepCandidates(
 		parked:  make(map[int64]bool),
 		held:    make(map[int64]bool),
 		label:   e.tokenLabel,
-		stepped: e.ctx.stepsTokens(),
+		stepped: e.ctx.choosesTokens(),
 	}
 	tokens.enabled = func(id int64) bool { return e.enabled(id, eligible) }
 	for i, t := range e.tokens {

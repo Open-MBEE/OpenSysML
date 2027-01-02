@@ -1,0 +1,25 @@
+{
+  "libraries": true,
+  "type": "action",
+  "evaluate": "test::Use",
+  "trace": true,
+  "outcomes": [
+    {
+      "outputs": {
+        "r": {
+          "type": "Integer",
+          "value": 0
+        }
+      }
+    },
+    {
+      "outputs": {
+        "r": {
+          "type": "Integer",
+          "value": 1
+        }
+      }
+    }
+  ],
+  "admissible": "Subactions no succession orders: each is performed during the owner, in which order is open"
+}
