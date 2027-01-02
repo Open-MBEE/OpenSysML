@@ -303,7 +303,8 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 	if e.ID == "" || m.surviving(e) != e || !(m.written(e) || m.privateLocals[e] || m.inlineWritten(e)) {
 		return "", false
 	}
-	if v, ok := m.verdicts[e]; !ok || (v != Mapped && v != Approximated) {
+	// A placeholder is declared for its node whatever its verdict: it keeps the node's place and pins.
+	if v, ok := m.verdicts[e]; !ok || (v != Mapped && v != Approximated && !m.placeholders[e]) {
 		return "", false
 	}
 	if !elementIDShape.MatchString(e.ID) {
@@ -331,6 +332,11 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 		m.inSource(e.ID)
 		if other, held := m.sourceSpaces[e.ID]; held {
 			m.note(e, "its xmi:id is not written as its identity: the xmi:id "+other+" of another element is an id derived of it")
+			return "", false
+		}
+		// A node that is not migrated leaves an xmi:id written twice to the other element.
+		if m.placeholders[e] && m.sourceShared[e.ID] {
+			m.note(e, "its xmi:id is not written as its identity: it is the xmi:id of another element as well")
 			return "", false
 		}
 	}
@@ -863,9 +869,10 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 // stereotype application, a diagram or a diagram's symbol.
 func (m *migration) inSource(id string) bool {
 	if m.sourceIDs == nil {
-		m.sourceIDs, m.sourceSpaces = map[string]bool{}, map[string]string{}
+		m.sourceIDs, m.sourceSpaces, m.sourceShared = map[string]bool{}, map[string]string{}, map[string]bool{}
 		add := func(id string) {
 			if id == "" || m.sourceIDs[id] {
+				m.sourceShared[id] = id != ""
 				return
 			}
 			m.sourceIDs[id] = true
