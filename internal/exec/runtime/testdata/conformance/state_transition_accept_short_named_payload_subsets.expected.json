@@ -1,0 +1,12 @@
+{
+  "type": "instance",
+  "instantiate": "test::Site",
+  "objects": [
+    {
+      "path": "monitor",
+      "finalState": "cleared",
+      "stateVisits": ["idle", "alerting", "cleared"],
+      "slots": {"level": {"type": "Integer", "value": 13}}
+    }
+  ]
+}

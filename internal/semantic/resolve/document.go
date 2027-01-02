@@ -349,6 +349,11 @@ func (r *Resolver) resolveBehaviorDecl(scope *symbols.Scope, decl ast.Node) bool
 		// than at lowering, which consumes what this resolved.
 		// The guard, effect and body resolve against the parameters the
 		// transition's call trigger declares, which live in a scope of their own.
+		r.resolveRelationships(scope, d, d.Relationships)
+		if d.Multiplicity != nil {
+			r.resolveExpr(scope, d.Multiplicity.Lower)
+			r.resolveExpr(scope, d.Multiplicity.Upper)
+		}
 		r.ResolveTransitionSource(scope, d)
 		r.ResolveEndpoint(scope, d.Target)
 		r.resolveTrigger(scope, d.Trigger)
@@ -376,6 +381,7 @@ func (r *Resolver) resolveBehaviorDecl(scope *symbols.Scope, decl ast.Node) bool
 		return true
 	case *ast.TerminateStatement:
 		r.resolveExpr(scope, d.Target)
+		r.walkMembers(r.bodyScope(scope, d), d.Members)
 		return true
 	case *ast.AssignmentActionNode:
 		r.resolveExpr(scope, d.Target)

@@ -660,7 +660,19 @@ func dumpBehavior(b *strings.Builder, n Node, depth int) bool {
 		if v.HasBody && len(v.Members) == 0 {
 			b.WriteString(` emptyBody=true`)
 		}
-		kids := make([]Node, 0, len(v.Effect)+2)
+		if v.IsOrdered {
+			b.WriteString(` ordered=true`)
+		}
+		if v.IsNonunique {
+			b.WriteString(` nonunique=true`)
+		}
+		kids := make([]Node, 0, len(v.Relationships)+len(v.Effect)+3)
+		for _, rel := range v.Relationships {
+			kids = append(kids, rel)
+		}
+		if v.Multiplicity != nil {
+			kids = append(kids, v.Multiplicity)
+		}
 		// Keep bare-name injected-signal triggers written with `when` beside
 		// the ends; typed `accept` payload usages remain children.
 		if qn, ok := v.Trigger.(*QualifiedName); ok {
@@ -811,10 +823,15 @@ func dumpBehavior(b *strings.Builder, n Node, depth int) bool {
 		return true
 	case *TerminateStatement:
 		b.WriteString(`(TerminateStatement`)
+		// Body braces holding nothing leave no child to show them by.
+		if v.HasBody && len(v.Members) == 0 {
+			b.WriteString(` emptyBody=true`)
+		}
 		kids := prefixesAnd(v.Prefixes, nil)
 		if v.Target != nil {
 			kids = append(kids, v.Target)
 		}
+		kids = append(kids, v.Members...)
 		if len(kids) > 0 {
 			writeChildren(b, depth, kids)
 			return true
