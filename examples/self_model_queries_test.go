@@ -527,7 +527,6 @@ func TestSelfModelQueriesSectionRenders(t *testing.T) {
 		"| cli | internal/frontend/repl | cmd/sysml |",
 		"| satisfaction | OpenSysMLSurfaces::opensysml.pipeline.tree | holds |",
 		"| satisfaction | OpenSysMLQueries::queryPath.executor | holds |",
-		"OpenSysMLViews::queryPath",
 		"OpenSysMLViews::stepOutcome",
 	} {
 		if !strings.Contains(section, want) {
@@ -541,8 +540,8 @@ func TestSelfModelQueriesSectionRenders(t *testing.T) {
 		}
 	}
 	sort.Strings(captions)
-	if len(captions) < 9 {
-		t.Errorf("the section renders %d captions, want its two diagrams and seven tables", len(captions))
+	if len(captions) < 8 {
+		t.Errorf("the section renders %d captions, want its diagram and seven tables", len(captions))
 	}
 	if strings.Contains(section, "| --- |\n\n") {
 		t.Error("a table of the section rendered without rows")

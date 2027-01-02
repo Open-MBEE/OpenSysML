@@ -240,6 +240,7 @@ quick_case_ action-corpora apijson,go,pilotdiff .github/actions/corpora/action.y
 quick_case_ action-pilot-validator apijson,go,pilotdiff .github/actions/pilot-validator/action.yml
 quick_case_ pilotdiff-check go,pilotdiff internal/check/passes/typing.go
 quick_case_ pilotdiff-root go,pilotdiff examples/demo/model.sysml
+quick_case_ self-model docs,go,pilotdiff examples/self-model/layers.sysml
 quick_case_ pilotdiff-runtime go internal/exec/runtime/executor.go
 quick_case_ go-and-node go,node,pilotdiff internal/syntax/parser/parser.go client/node/src/node/binary.ts
 quick_case_ go-and-docs docs,go,pilotdiff internal/syntax/parser/parser.go docs/guide/index.md

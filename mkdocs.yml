@@ -59,8 +59,15 @@ extra_css:
   - stylesheets/footer.css
   - stylesheets/header.css
   - stylesheets/ecosystem.css
+  - stylesheets/diagrams.css
 
 extra:
+  # The one Mermaid release the architecture page draws its diagrams with, the release
+  # MermaidScriptURL in internal/doc/docrender/html.go names. To move it, change the version in
+  # both and restate the hash: curl -fsSL <script> | openssl dgst -sha384 -binary | openssl base64 -A
+  mermaid:
+    script: https://cdn.jsdelivr.net/npm/mermaid@11.16.1/dist/mermaid.min.js
+    integrity: sha384-aBQXj4hK6Jm05i7aQAsUV3bLdSUrHX1BGYfMB0166TtWt/RRaw+h0Eelme9OCOvy
   social:
     - icon: fontawesome/solid/dragon
       link: https://lord.opensysml.org/
@@ -94,6 +101,10 @@ plugins:
 not_in_nav: |
   guide/09-python.md
 
+# A preview (`make docs-serve`) is rebuilt when the model the architecture page renders changes.
+watch:
+  - examples/self-model
+
 # repo_links: links out of docs/ (examples/, Go sources, CONTRIBUTING.md) are correct
 # on GitHub and 404 here, so they are rewritten to the repository at build time.
 # landing: docs/README.md is rendered with the landing page template.
@@ -104,6 +115,7 @@ hooks:
   - scripts/mkdocs_landing.py
   - scripts/mkdocs_census.py
   - scripts/mkdocs_suite_figures.py
+  - scripts/mkdocs_self_model.py
   - scripts/mkdocs_install_scripts.py
 
 markdown_extensions:
@@ -362,6 +374,7 @@ nav:
       - Internals:
           - internals/README.md
           - internals/architecture.md
+          - internals/architecture-model.md
           - internals/testing.md
           - internals/performance.md
           - internals/interface-records.md

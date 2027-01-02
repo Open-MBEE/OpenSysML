@@ -25,7 +25,7 @@ changed=$(git diff --name-only "$(git merge-base "$base" "$head")" "$head")
 # them together is a Go test, run by the Go suite.
 service_pattern='^(api/proto/|cmd/|internal/|tools/|client/opensysml/|client/release-digests\.json$|conformance/|tests/|scripts/|examples/|editors/internal/|editors/vscode/tools/|editors/vscode/syntaxes/|editors/jupyterlab/src/syntax\.json$|editors/emacs/tools/|editors/emacs/sysml-mode-keywords\.el$|Makefile$|go\.mod$|go\.sum$|install\.sh$|install\.ps1$|action\.yml$|\.github/workflows/|\.github/actions/|\.github/dependabot\.yml$|\.circleci/|packaging/npm/)'
 # The CI coordination tools under ci/ build nothing; their offline test runs in the docs job with the other script tests.
-docs_pattern='^(docs/|overrides/|packaging/man/|ci/|mkdocs\.yml$|README\.md$|CHANGELOG\.md$|CONTRIBUTING\.md$|AGENTS\.md$|.*\.md$)'
+docs_pattern='^(docs/|examples/self-model/|overrides/|packaging/man/|ci/|mkdocs\.yml$|README\.md$|CHANGELOG\.md$|CONTRIBUTING\.md$|AGENTS\.md$|.*\.md$)'
 node_pattern='^client/node/'
 python_pattern='^client/python/'
 java_pattern='^client/java/'

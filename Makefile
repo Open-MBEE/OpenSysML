@@ -866,6 +866,7 @@ scripts-coverage: ## Run the repository scripts and their tests under coverage a
 	$(SCRIPTS_COVERAGE) scripts/ci-lost-runner-shards-test.py
 	$(SCRIPTS_COVERAGE) scripts/mkdocs_census-test.py
 	$(SCRIPTS_COVERAGE) scripts/mkdocs_suite_figures-test.py
+	$(SCRIPTS_COVERAGE) scripts/mkdocs_self_model-test.py
 	$(SCRIPTS_COVERAGE) scripts/mkdocs_install_scripts-test.py
 	$(SCRIPTS_COVERAGE) ci/tests/test_ci_tools.py
 	$(SCRIPTS_COVERAGE) scripts/mkdocs_security-test.py
@@ -1051,6 +1052,7 @@ docs-check: ## Verify documentation links, internal-label hygiene, quoted oracle
 	$(MAKE) diagnostics-check
 	$(PYTHON) scripts/mkdocs_census-test.py
 	$(PYTHON) scripts/mkdocs_suite_figures-test.py
+	$(PYTHON) scripts/mkdocs_self_model-test.py
 	$(PYTHON) scripts/mkdocs_spec_compliance-test.py
 	$(PYTHON) scripts/griffe_sphinx_roles-test.py
 	$(PYTHON) scripts/mkdocs_install_scripts-test.py

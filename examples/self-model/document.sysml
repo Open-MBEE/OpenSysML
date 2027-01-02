@@ -267,13 +267,10 @@ package OpenSysMLDocument {
             rep language "markdown" /* Text becomes tokens, a tree, a symbol index, resolved names,
              * types, diagnostics and finally an execution graph. Each stage owns
              * one artifact and hands it on; nothing downstream reaches back.
+             *
+             * The diagram of the whole pipeline's structure is not shown yet: drawn
+             * in one piece it is too large to read.
              */
-
-            part structure : Diagram {
-                attribute redefines caption = "The stages and the artifacts that travel between them";
-                attribute redefines direction = "LR";
-                ref redefines source = OpenSysMLViews::pipelineStructure;
-            }
 
             part stages : Table {
                 attribute redefines caption = "Each stage and the package that implements it";
@@ -373,13 +370,10 @@ package OpenSysMLDocument {
              * passes multiplicity, type and uniqueness first, and a derived
              * value lists itself on every value it read, so a later write to one
              * of them sends it back to be derived again.
+             *
+             * The diagram of the instance layer is not shown yet: drawn
+             * in one piece it is too large to read.
              */
-
-            part instanceLayer : Diagram {
-                attribute redefines caption = "The instance layer: schema once per type, objects on demand, values on first read";
-                attribute redefines direction = "TB";
-                ref redefines source = OpenSysMLViews::instanceLayer;
-            }
 
             part featureRead : Diagram {
                 attribute redefines caption = "One feature read: the case the feature is in decides how its value is made";
@@ -485,13 +479,10 @@ package OpenSysMLDocument {
              * outcomes are the same at any job count. A snapshot captures a
              * run's state between two steps and no part of the model it runs
              * over.
+             *
+             * The diagram of the exploration over a fleet of workers is not shown
+             * yet: drawn in one piece it is too large to read.
              */
-
-            part exploring : Diagram {
-                attribute redefines caption = "Exploring a behavior's outcomes over a fleet of workers";
-                attribute redefines direction = "TB";
-                ref redefines source = OpenSysMLViews::exploreFlow;
-            }
 
             part workers : Diagram {
                 attribute redefines caption = "A worker's life in a plan";
@@ -532,13 +523,10 @@ package OpenSysMLDocument {
              * view engine writes
              * [](sysml:value:OpenSysMLSurfaces::opensysml.forms.formCount)
              * rendering forms, of which draw.io is read back as edits.
+             *
+             * The diagram of the whole toolchain's structure is not shown yet: drawn
+             * in one piece it is too large to read.
              */
-
-            part toolchain : Diagram {
-                attribute redefines caption = "The whole toolchain";
-                attribute redefines direction = "LR";
-                ref redefines source = OpenSysMLViews::toolchainStructure;
-            }
 
             part commands : Table {
                 attribute redefines caption = "Every surface, with the command that serves it and the protocol it speaks";
@@ -585,13 +573,10 @@ package OpenSysMLDocument {
              * [](sysml:value:documentPipeline.asciidocProse.markupLanguage) leaves the
              * process for the converter named by
              * [](sysml:value:documentPipeline.asciidocProse.toolEnv).
+             *
+             * The diagram of the path from a query to a rendered artifact is not shown yet: drawn
+             * in one piece it is too large to read.
              */
-
-            part path : Diagram {
-                attribute redefines caption = "From a query in the model to a rendered artifact";
-                attribute redefines direction = "LR";
-                ref redefines source = OpenSysMLViews::documentPipeline;
-            }
 
             part branches : Diagram {
                 attribute redefines caption = "The three forms a rendered document branches to";
@@ -646,13 +631,10 @@ package OpenSysMLDocument {
              * whole generated id space for collisions, and the RDF writer and
              * reader carry the distinction between a declared and a derived id
              * across a round trip.
+             *
+             * The diagram of the identity path is not shown yet: drawn
+             * in one piece it is too large to read.
              */
-
-            part path : Diagram {
-                attribute redefines caption = "The identity path, from the library to RDF and back";
-                attribute redefines direction = "LR";
-                ref redefines source = OpenSysMLViews::identityPath;
-            }
 
             part roundTrip : Diagram {
                 attribute redefines caption = "Carrying an identity through a graph and back";
@@ -723,13 +705,10 @@ package OpenSysMLDocument {
              * recorded examples under [](sysml:value:queryPath.oracle.examples)
              * pin that behaviour against the guide; their reference is
              * [](sysml:value:queryPath.oracle.reference).
+             *
+             * The diagram of the query path is not shown yet: drawn
+             * in one piece it is too large to read.
              */
-
-            part path : Diagram {
-                attribute redefines caption = "The query path, from the library to the surfaces that show an outcome";
-                attribute redefines direction = "LR";
-                ref redefines source = OpenSysMLViews::queryPath;
-            }
 
             part outcome : Diagram {
                 attribute redefines caption = "One step evaluated: a value, a path error or a model error";
