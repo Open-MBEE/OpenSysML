@@ -115,24 +115,118 @@ func TestPlaceholderTakesNoIdItMayNotHold(t *testing.T) {
 	}
 }
 
+// wantGaveWay checks that kept is written once, that gave is written for nothing and that
+// its node, still reported unmapped, says why.
+func wantGaveWay(t *testing.T, r *migrate.Result, kept, gave, why string) {
+	t.Helper()
+	wantConvertsWithDistinctIds(t, r)
+	if n := bytes.Count(r.Notation, []byte(`id = "`+kept+`"`)); n != 1 {
+		t.Errorf("%s is written %d times, want once:\n%s", kept, n, r.Notation)
+	}
+	wantNoMadeIdentity(t, r.Notation, gave)
+	noted := false
+	for _, e := range entriesFor(r, gave) {
+		noted = noted || e.Verdict == migrate.Unmapped && strings.Contains(e.Note, "its xmi:id is not written as its identity: "+why)
+	}
+	if !noted {
+		t.Errorf("no unmapped entry of %s notes %q: %+v", gave, why, entriesFor(r, gave))
+	}
+}
+
+func derivedOf(id string) string {
+	return "the xmi:id " + id + " of another element is an id derived of it"
+}
+
 // A placeholder takes no id where another element's xmi:id is an id derived of its node's:
-// that element keeps its id, whatever it is, and the node's entry says why it has none.
+// a class, a signal, its own pin or another placeholder keeps the id it has without it.
 func TestPlaceholderGivesWayToAnXMIIDDerivedOfItsOwn(t *testing.T) {
-	for _, holder := range []string{"_payload", "_notice", "_replyValue", "_acceptCall"} {
+	for _, holder := range []string{"_payload", "_notice", "_replyValue", "_broadcast"} {
 		for _, suffix := range []string{"_om", "_p0", "_p0_p1"} {
 			derived := "_reply" + suffix
 			data := bytes.ReplaceAll(fixtureWith(t, "no_v2_actions"), []byte(`"`+holder+`"`), []byte(`"`+derived+`"`))
 			r := migrateProject(t, data, "p")
 			wantClean(t, "no_v2_actions.sysml", r)
-			wantConvertsWithDistinctIds(t, r)
-			if n := bytes.Count(r.Notation, []byte(`id = "`+derived+`"`)); n != 1 {
-				t.Errorf("%s in place of %s is written %d times, want once", derived, holder, n)
-			}
-			wantNoMadeIdentity(t, r.Notation, "_reply")
-			wantNote(t, r, "_reply", migrate.Unmapped, "its xmi:id is not written as its identity: the xmi:id "+derived+" of another element is an id derived of it")
+			wantGaveWay(t, r, derived, "_reply", derivedOf(derived))
 			table, idx := identityTable(t, r.Notation)
-			wantIdentity(t, table, idx, "Model::Controller::Process::broadcast", "_broadcast", "p")
+			wantIdentity(t, table, idx, "Model::Controller::Process::unmarshall", "_unmarshall", "p")
 			wantIdentity(t, table, idx, "Model::Controller::Process::reply::returnInformation", "_replyReturn", "p")
+		}
+	}
+}
+
+// Placeholders whose xmi:ids are derived of one another give way in turn: the last stands.
+func TestPlaceholdersDerivedOfOneAnotherGiveWayInTurn(t *testing.T) {
+	data := fixtureWith(t, "no_v2_actions")
+	for _, c := range [][2]string{{"_acceptCall", "_x"}, {"_reply", "_x_om"}, {"_broadcast", "_x_om_om"}} {
+		data = bytes.ReplaceAll(data, []byte(`"`+c[0]+`"`), []byte(`"`+c[1]+`"`))
+	}
+	r := migrateProject(t, data, "p")
+	wantClean(t, "no_v2_actions.sysml", r)
+	wantGaveWay(t, r, "_x_om_om", "_x", derivedOf("_x_om"))
+	wantGaveWay(t, r, "_x_om_om", "_x_om", derivedOf("_x_om_om"))
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Model::Controller::Process::broadcast", "_x_om_om", "p")
+}
+
+// In a state's entry, do or exit action and in the effect of a transition with a name, a
+// placeholder gives way as well: the class keeps the id derived of the node's.
+func TestPlaceholderInAStatesActionOrANamedEffectGivesWay(t *testing.T) {
+	named := []string{`xmi:id="_tGoCool"`, `xmi:id="_tGoCool" name="goCool"`}
+	for _, c := range []struct {
+		node, suffix string
+		replacements []string
+	}{
+		{"_busyOpenNew", "_om", nil}, {"_busyOpenNew", "_p0", nil},
+		{"_idleSpinNew", "_om", nil}, {"_idleSpinNew", "_p0", nil},
+		{"_coolSealNew", "_om", nil}, {"_coolSealNew", "_p0", nil},
+		{"_effGoCoolNew", "_om", named}, {"_effGoCoolNew", "_p0", named},
+	} {
+		derived := c.node + c.suffix
+		data := bytes.ReplaceAll(fixtureWith(t, "empty_behaviors", c.replacements...), []byte(`"_log"`), []byte(`"`+derived+`"`))
+		r := migrateProject(t, data, "p")
+		wantClean(t, "empty_behaviors.sysml", r)
+		wantGaveWay(t, r, derived, c.node, derivedOf(derived))
+		table, idx := identityTable(t, r.Notation)
+		wantIdentity(t, table, idx, "Model::Log", derived, "p")
+	}
+}
+
+// Across the documents of an archive, in either order, a placeholder gives way to a class
+// whose xmi:id is derived of its node's, and takes no xmi:id the class has as well.
+func TestPlaceholderGivesWayAcrossAnArchivesDocuments(t *testing.T) {
+	activity := secondModel(`
+    <packagedElement xmi:type="uml:Activity" xmi:id="_actA" name="ActA">
+      <node xmi:type="uml:ReplyAction" xmi:id="_ph" name="reply"/>
+    </packagedElement>`)
+	activity = bytes.Replace(bytes.Replace(activity, []byte(`"_m2"`), []byte(`"_m1"`), 1), []byte(`"Second"`), []byte(`"First"`), 1)
+	for _, id := range []string{"_ph_om", "_ph_p0", "_ph"} {
+		class := secondModel(`<packagedElement xmi:type="uml:Class" xmi:id="` + id + `" name="BlockB"/>`)
+		why := "it is the xmi:id of another element as well"
+		if id != "_ph" {
+			why = derivedOf(id)
+		}
+		for order, documents := range [][][]byte{{activity, class}, {class, activity}} {
+			r := migrateProject(t, xmiArchive(t, documents...), "p")
+			wantClean(t, "archive.sysml", r)
+			wantConvertsWithDistinctIds(t, r)
+			table, _ := identityTable(t, r.Notation)
+			if holder := declaredIdentities(t, table)["_ph"]; holder == "First::ActA::reply" {
+				t.Errorf("%s, order %d: the placeholder takes _ph", id, order)
+			}
+			noted := false
+			for _, e := range entriesFor(r, "_ph") {
+				noted = noted || strings.Contains(e.Note, "its xmi:id is not written as its identity: "+why)
+			}
+			if !noted {
+				t.Errorf("%s, order %d: no entry of _ph notes %q: %+v", id, order, why, entriesFor(r, "_ph"))
+			}
+			// The class after the activity's document takes no id it shares, with or without the placeholder.
+			if id == "_ph" && order == 0 {
+				continue
+			}
+			if holder := declaredIdentities(t, table)[id]; holder != "Second::BlockB" {
+				t.Errorf("%s, order %d: it identifies %q, want Second::BlockB:\n%s", id, order, holder, r.Notation)
+			}
 		}
 	}
 }

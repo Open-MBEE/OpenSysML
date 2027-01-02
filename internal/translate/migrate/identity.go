@@ -334,6 +334,11 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 			m.note(e, "its xmi:id is not written as its identity: the xmi:id "+other+" of another element is an id derived of it")
 			return "", false
 		}
+		// A node that is not migrated leaves an xmi:id written twice to the other element.
+		if m.placeholders[e] && m.sourceShared[e.ID] {
+			m.note(e, "its xmi:id is not written as its identity: it is the xmi:id of another element as well")
+			return "", false
+		}
 	}
 	name := m.qualifiedRef(e, nil)
 	if first, taken := m.identities[name]; taken && first != e {
@@ -864,9 +869,10 @@ func (m *migration) identifiedAlso(e *sysmlv1.Element, d alsoDeclared) (name, id
 // stereotype application, a diagram or a diagram's symbol.
 func (m *migration) inSource(id string) bool {
 	if m.sourceIDs == nil {
-		m.sourceIDs, m.sourceSpaces = map[string]bool{}, map[string]string{}
+		m.sourceIDs, m.sourceSpaces, m.sourceShared = map[string]bool{}, map[string]string{}, map[string]bool{}
 		add := func(id string) {
 			if id == "" || m.sourceIDs[id] {
+				m.sourceShared[id] = id != ""
 				return
 			}
 			m.sourceIDs[id] = true
