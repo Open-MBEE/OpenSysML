@@ -1416,8 +1416,8 @@ func (ctx *Context) post(ec *EvalContext, conns []lower.Connection, msg Message,
 // once it resolves, so a typed message of a same-named type never satisfies it,
 // and the same occurrence where the message holds one, so a sibling part's event
 // or an accept path evaluating to none never does; by name where it does not resolve.
-func (ec *EvalContext) carriesEvent(m Message, subsets ast.Node) bool {
-	path := lower.FeaturePath(subsets)
+func (ec *EvalContext) carriesEvent(m Message, table *lower.ExprTable, subsets, holder program.ExprID) bool {
+	path := table.Entry(subsets).FeaturePath()
 	if path == "" {
 		return true
 	}
@@ -1433,22 +1433,25 @@ func (ec *EvalContext) carriesEvent(m Message, subsets ast.Node) bool {
 	if m.EventObject == 0 {
 		return true
 	}
-	occurrence, ok := ec.eventOccurrence(subsets, want)
+	occurrence, ok := ec.eventOccurrence(table, subsets, holder, want)
 	return ok && occurrence == m.EventObject
 }
 
 // eventOccurrence is the occurrence an accept's event path names in ec: what the
 // feature holds, the object performing a behavioral feature (`left.alert`, `alert`),
 // or the performance an event of a behavior occurs in (`fall.touchdown`).
-func (ec *EvalContext) eventOccurrence(subsets ast.Node, event *symbols.Symbol) (int64, bool) {
+func (ec *EvalContext) eventOccurrence(table *lower.ExprTable, subsets, holder program.ExprID, event *symbols.Symbol) (int64, bool) {
 	if isBehaviorSymbol(event) || isPerformanceEvent(event) {
-		chain, ok := subsets.(*ast.FeatureChainExpr)
-		if !ok {
+		if holder == 0 {
 			return objectID(ec.self), ec.self != nil
 		}
-		subsets = chain.Operand
+		subsets = holder
 	}
-	value, err := ec.eval(ec.lowered(subsets))
+	x, err := ec.loweredID(table, subsets)
+	if err != nil {
+		return 0, false
+	}
+	value, err := ec.eval(x)
 	if err != nil || value.Kind != ValInstance {
 		return 0, false
 	}

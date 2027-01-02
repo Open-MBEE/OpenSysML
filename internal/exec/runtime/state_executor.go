@@ -5613,8 +5613,10 @@ func (e *StateExecutor) triggerSignalMatches(trans *lower.Transition, msg Messag
 	if typed := trans.SignalType; typed.Named() {
 		return e.ctx.messageMatches(msg, typed, trans.Scope)
 	}
-	subsets := treeOf(e.graph.Exprs, trans.SubsetsID)
-	return lower.FeaturePath(subsets) != "" && e.triggerEval(trans.Scope).carriesEvent(msg, subsets)
+	if e.graph.Exprs.Entry(trans.SubsetsID).FeaturePath() == "" {
+		return false
+	}
+	return e.triggerEval(trans.Scope).carriesEvent(msg, e.graph.Exprs, trans.SubsetsID, trans.SubsetsHolderID)
 }
 
 // triggerEval evaluates what a trigger declared in scope names, over the
