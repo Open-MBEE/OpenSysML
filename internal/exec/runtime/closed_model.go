@@ -178,6 +178,16 @@ func (ctx *Context) closedModel(roots []*symbols.Scope) (*bir.Model, []*symbols.
 }
 
 func (ctx *Context) closeModel(roots []*symbols.Scope, external bool) (*bir.Model, []*symbols.Symbol, error) {
+	// A scope is written with its owner, and checking a document sets the owner of each
+	// annotation body; link them all, so the form is the same written before a check.
+	if resolver := ctx.model.resolver; resolver != nil {
+		resolver.SetModel(ctx.model.semantics)
+		if idx := resolver.Index(); idx != nil {
+			for _, name := range idx.WorkspaceDocuments() {
+				resolver.LinkMetadataBodies(name)
+			}
+		}
+	}
 	var behaviors []lower.ModelBehavior
 	seen := map[*symbols.Scope]bool{}
 	// A scope registers an element once under each of its names.
