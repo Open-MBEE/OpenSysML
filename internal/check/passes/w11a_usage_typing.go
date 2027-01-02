@@ -1,6 +1,8 @@
 package passes
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -82,10 +84,14 @@ func (c *w11aUsageChecker) check(sym *symbols.Symbol) {
 		return
 	}
 	decl := declKind{useKind: u.Kind, direction: u.Direction, keyword: u.Keyword, span: u.Span(), sym: sym}
-	for _, typ := range usageTypesOf(c.model, c.resolver, sym, true, make(map[*symbols.Symbol]bool)) {
+	types := usageTypesOf(c.model, c.resolver, sym, true, make(map[*symbols.Symbol]bool))
+	for _, typ := range types {
 		// A declared typing is reported by the type checker, and an
 		// unclassified type constrains nothing.
 		if typ.declared || typ.sym.Kind == symbols.SymbolUnknown || !isDefKind(typ.sym.Kind) {
+			continue
+		}
+		if redundantUsageType(c.model, types, typ.sym) {
 			continue
 		}
 		if usageTypeAllowed(c.model, c.resolver, decl, typ.sym) {
@@ -100,6 +106,17 @@ func (c *w11aUsageChecker) check(sym *symbols.Symbol) {
 		})
 		return
 	}
+}
+
+// redundantUsageType reports whether another of the usage's types specializes typ, which
+// is then no type of the usage (KerML 1.1 §8.3.3.3.4 deriveFeatureType).
+func redundantUsageType(model *semantics.Model, types []w8dUsageType, typ *symbols.Symbol) bool {
+	if model == nil {
+		return false
+	}
+	return slices.ContainsFunc(types, func(other w8dUsageType) bool {
+		return !symbols.SameElement(other.sym, typ) && model.Conforms(other.sym, typ)
+	})
 }
 
 // checkBoundValueTyping reports an attribute taking its types from the feature it is bound to
