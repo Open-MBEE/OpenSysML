@@ -636,6 +636,8 @@ func (h *stateStmtHost) performNode(engine *stmtEngine, graph *lower.ActionGraph
 	return h.perfs.performNode(h.perfs.root, engine, graph, id)
 }
 
+func (h *stateStmtHost) around() *actionFrame { return h.perfs.root }
+
 func (h *stateStmtHost) runBlockFlow(engine *stmtEngine, block lower.Block) (stmtFlow, error) {
 	return h.perfs.performBlockFlow(h.perfs.root, engine, block)
 }

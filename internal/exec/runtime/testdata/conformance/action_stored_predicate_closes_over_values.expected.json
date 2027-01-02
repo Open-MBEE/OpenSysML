@@ -1,0 +1,11 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"kept": {"type": "Integer", "value": 3},
+		"keptByName": {"type": "Integer", "value": 3},
+		"chained": {"type": "Integer", "value": 3},
+		"passed": {"type": "Integer", "value": 3},
+		"looped": {"type": "Integer", "value": 3}
+	}
+}

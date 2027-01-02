@@ -1,0 +1,12 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"tested": {"type": "Integer", "value": 3},
+		"counted": {"type": "Integer", "value": 24},
+		"chained": {"type": "Integer", "value": 48},
+		"nested": {"type": "Integer", "value": 24},
+		"chosen": {"type": "Integer", "value": 929},
+		"written": {"type": "Integer", "value": 7}
+	}
+}

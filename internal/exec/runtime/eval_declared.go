@@ -1,7 +1,9 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
@@ -13,6 +15,11 @@ import (
 // lookupSubaction is the latest performance of the node named name in a performance on the stack,
 // innermost first: the declaration's node where name resolves, none where a feature shadows it.
 func (ec *EvalContext) lookupSubaction(name string) (perf *actionFrame, declared bool, err error) {
+	return ec.lookupSubactionOf(name, false)
+}
+
+// lookupSubactionOf is lookupSubaction; exact, a same-named node of a performance further in does not answer.
+func (ec *EvalContext) lookupSubactionOf(name string, exact bool) (perf *actionFrame, declared bool, err error) {
 	if !ec.hasPerformanceFrame() {
 		return nil, false, nil
 	}
@@ -26,12 +33,27 @@ func (ec *EvalContext) lookupSubaction(name string) (perf *actionFrame, declared
 		}
 	}
 	for i := len(ec.frames) - 1; i >= 0; i-- {
-		f := ec.frames[i].perf
-		if f == nil || ec.frames[i].hides(name) {
+		f := &ec.frames[i]
+		if f.perf == nil || f.hides(name) {
 			continue
 		}
-		if perf, declared, err = f.subaction(name, decl); declared {
+		// A node the body of the statement step reading the frame declares ran in that step.
+		var unperformed error
+		for _, owner := range [...]*actionFrame{f.perf, f.step} {
+			if owner == nil {
+				break
+			}
+			perf, declared, err = owner.subaction(name, decl, exact)
+			if !errors.Is(err, errNodeNotPerformed) {
+				break
+			}
+			unperformed = err
+		}
+		if declared {
 			return perf, true, err
+		}
+		if unperformed != nil {
+			return nil, true, unperformed
 		}
 	}
 	return nil, false, nil
@@ -41,7 +63,7 @@ func (ec *EvalContext) lookupSubaction(name string) (perf *actionFrame, declared
 // the path past a pin chains through its value, and one ending at a node reads its result.
 func (ec *EvalContext) evalSubactionPath(perf *actionFrame, parts []ast.NameSegment) (Value, error) {
 	for i, part := range parts {
-		if inner, declared, err := perf.subaction(part.Text, nil); declared {
+		if inner, declared, err := perf.subaction(part.Text, nil, false); declared {
 			if err != nil {
 				return Value{}, err
 			}
@@ -133,6 +155,19 @@ func (ec *EvalContext) declaredCount(scope *symbols.Scope, x lowered) semantics.
 		return count
 	}
 	return openRange()
+}
+
+// aroundBodyMember is ec without the frames of what the body expression declaring sym
+// encloses, whose names its value does not see; ec where no such expression declares it.
+func (ec *EvalContext) aroundBodyMember(sym *symbols.Symbol) *EvalContext {
+	for i := len(ec.frames) - 1; i >= 0; i-- {
+		if body := ec.frames[i].body; body != nil && body == sym.OwnerScope {
+			out := *ec
+			out.frames = slices.Clip(ec.frames[:i+1])
+			return &out
+		}
+	}
+	return ec
 }
 
 // declaredValue evaluates a declaration's bound value in its declaring scope, answering to the
@@ -227,7 +262,7 @@ type heldConstruction struct {
 
 // evaluateDeclared evaluates a declaration's value anew, answering to its declared type.
 func (ec *EvalContext) evaluateDeclared(sym *symbols.Symbol, value ast.Node) (Value, error) {
-	val, err := ec.evalIn(sym.OwnerScope).Eval(value)
+	val, err := ec.aroundBodyMember(sym).evalIn(sym.OwnerScope).Eval(value)
 	if err != nil {
 		return Value{}, err
 	}

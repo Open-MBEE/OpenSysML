@@ -1,0 +1,10 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"passes": {"type": "Integer", "value": 1},
+		"rounds": {"type": "Integer", "value": 2},
+		"total": {"type": "Integer", "value": 4},
+		"taken": {"type": "Integer", "value": 100}
+	}
+}

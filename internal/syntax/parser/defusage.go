@@ -3428,7 +3428,13 @@ func (p *Parser) parseBodyMember() ast.Node {
 		imp.NodeBase.NodeSpan = p.spanFrom(start)
 		imp.SetLeadingTrivia(trivia)
 
-		p.expectSemicolon("expose statement")
+		// Expose ends in a RelationshipBody (SysML.xtext), as an import does.
+		if p.at(lexer.LBrace) {
+			imp.Body, imp.HasBody = p.parseNamespaceBody(bodyOther)
+			imp.NodeSpan = p.spanFrom(start)
+		} else {
+			p.expectSemicolon("expose statement")
+		}
 
 		if misplaced != nil {
 			misplaced.NodeSpan = imp.NodeSpan

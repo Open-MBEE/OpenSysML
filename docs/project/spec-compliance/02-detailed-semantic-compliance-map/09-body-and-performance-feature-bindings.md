@@ -28,7 +28,9 @@ An expression evaluated later than its owner — the body of a `select`, `.?`,
 `reduce` predicate — reads a copy of the enclosing bindings. While a tracking
 cell is being derived, a read of that copy is recorded against the cell the copy
 was taken from, so the derived value follows a later write to a feature it reads
-only from inside a predicate.
+only from inside a predicate. A predicate written in the call itself reads
+the live bindings; one kept in a feature or passed to a calc derives a value its
+copy found out of date from what the copy holds.
 
 Implementation: `runtime/body_bindings.go` (`registerBodyBinding`, `deriveBodyCell`,
 `writeBodyCell`, `freezeBodyCells`, `noteCopiedRead`), `runtime/frame.go`

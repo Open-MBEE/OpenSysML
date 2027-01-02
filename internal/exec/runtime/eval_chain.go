@@ -35,14 +35,23 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 		return val, err
 	}
 
-	// A node of an action performance on the stack carries its pins in its own
-	// performance, which `p.v` reads.
-	if name := simpleEndName(base); name != "" {
-		if perf, declared, err := ec.lookupSubaction(name); declared {
+	// A node of an action performance on the stack carries its pins in its own performance, which
+	// `p.v` reads; one the body action of a loop or branch declares is read through it, `body.p.v`.
+	reader, name, skip := ec, simpleRefName(x.arg(0).expr()), 0
+	if within, ok := ec.withinBody(x.arg(0).expr()); ok {
+		reader, name, skip = within, x.expr().Chain[0].Name, 1
+		if val, held, err := within.heldMember(name); err != nil {
+			return Value{}, err
+		} else if held {
+			return ec.chainMemberValue(val, parts[1:], name)
+		}
+	}
+	if name != "" {
+		if perf, declared, err := reader.lookupSubactionOf(name, skip > 0); declared {
 			if err != nil {
 				return Value{}, err
 			}
-			return ec.evalSubactionPath(perf, parts)
+			return reader.evalSubactionPath(perf, parts[skip:])
 		}
 	}
 
@@ -61,7 +70,7 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 		if len(parts) == 0 {
 			return Value{}, fmt.Errorf("empty member chain")
 		}
-		sym, first := ec.redefiningCalcUsage(base, sym, parts[0].Text)
+		sym, first := ec.redefiningCalcUsage(base, sym, x.expr().Chain[0].Name)
 		return ec.evalCalcUsageMembersAs(sym, first, parts)
 	}
 
@@ -102,6 +111,45 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 		return ec.valuelessChain(err, base, parts)
 	}
 	return ec.operandChainValue(operand, base, parts)
+}
+
+// simpleRefName is the name a reference written as a single segment names, "" for any other expression.
+func simpleRefName(at *program.Expr) string {
+	if at == nil || at.Kind != program.ExprRef || at.Path != nil {
+		return ""
+	}
+	return at.Ref.Name
+}
+
+// withinBody is ec reading the members of the action a loop or branch declares as its body, where
+// at names that action: in its namespace, from the frames it ran in and those around the read.
+func (ec *EvalContext) withinBody(at *program.Expr) (*EvalContext, bool) {
+	if at == nil || at.Kind != program.ExprRef || !ec.inBehaviorBody && !ec.hasPerformanceFrame() {
+		return nil, false
+	}
+	body, ok := ec.lookupRef(at)
+	if !ok || !lower.IsBodyAction(body) {
+		return nil, false
+	}
+	within := *ec
+	within.scope, within.frames, within.ranBody = body.Scope, append(slices.Clip(ec.frames), ec.ranBody...), nil
+	return &within, within.scope != nil
+}
+
+// heldMember is what the innermost frame holding the feature name resolves to holds for it.
+func (ec *EvalContext) heldMember(name string) (Value, bool, error) {
+	member, ok := ec.lookupName(name)
+	if !ok {
+		return Value{}, false, nil
+	}
+	for i := len(ec.frames) - 1; i >= 0; i-- {
+		if bound, holds := ec.frames[i].heldName(member); holds {
+			if value, ok, err := ec.frames[i].read(ec.ctx, bound); ok || err != nil {
+				return value, ok, err
+			}
+		}
+	}
+	return Value{}, false, nil
 }
 
 // enactedConstraintChain reads a chain whose base names a constraint usage the
@@ -479,7 +527,7 @@ func (ec *EvalContext) chainObjectMember(value Value, parts []ast.NameSegment, f
 // false where run gives that no value, which its object then answers as declared, unless it is unheld.
 func (ec *EvalContext) runMember(run ownedRun, self *Instance, name string, parts []ast.NameSegment, unheld bool) (Value, bool, error) {
 	if run.action != nil {
-		if _, node, err := run.action.root.subaction(name, nil); node {
+		if _, node, err := run.action.root.subaction(name, nil, false); node {
 			if errors.Is(err, errNodeNotPerformed) {
 				return Value{}, false, nil
 			}

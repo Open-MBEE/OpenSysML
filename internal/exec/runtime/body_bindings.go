@@ -3,6 +3,7 @@ package runtime
 import (
 	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -231,30 +232,9 @@ func (ctx *Context) deriveBodyCell(cells *bodyCells, name string, cell *bodyCell
 		if ec == nil {
 			return Value{}, fmt.Errorf("body binding %s has no evaluation context", name)
 		}
-		if cell.binding.limitFrames {
-			frames := append([]frame(nil), ec.frames...)
-			if len(frames) > len(cell.binding.visible) {
-				frames = frames[:len(cell.binding.visible)]
-			}
-			for i := range frames {
-				if i < len(cell.binding.visible) {
-					frames[i].visible = cell.binding.visible[i]
-				} else {
-					frames[i].visible = map[string]bool{}
-				}
-			}
-			contextCopy := *ec
-			contextCopy.frames = frames
-			ec = &contextCopy
-		}
-		value, err := ec.Eval(cell.binding.value)
+		value, err := cell.binding.evaluate(ec)
 		if err != nil {
 			return Value{}, err
-		}
-		if cell.binding.check != nil {
-			if err := cell.binding.check(&value); err != nil {
-				return Value{}, bodyBindingCheckError{err: err}
-			}
 		}
 		if cell.binding.onDerived != nil {
 			if err := cell.binding.onDerived(&value); err != nil {
@@ -269,6 +249,37 @@ func (ctx *Context) deriveBodyCell(cells *bodyCells, name string, cell *bodyCell
 		return value, nil
 	})
 	return value, err
+}
+
+// evaluate is the value the binding gives in ec, answering to its body's declaration.
+func (b *bodyBinding) evaluate(ec *EvalContext) (Value, error) {
+	value, err := b.within(ec).Eval(b.value)
+	if err != nil {
+		return Value{}, err
+	}
+	if b.check != nil {
+		if err := b.check(&value); err != nil {
+			return Value{}, bodyBindingCheckError{err: err}
+		}
+	}
+	return value, nil
+}
+
+// within is ec showing the binding only the names in sight where it was declared.
+func (b *bodyBinding) within(ec *EvalContext) *EvalContext {
+	if !b.limitFrames {
+		return ec
+	}
+	frames := slices.Clone(ec.frames)
+	if len(frames) > len(b.visible) {
+		frames = frames[:len(b.visible)]
+	}
+	for i := range frames {
+		frames[i].visible = b.visible[i]
+	}
+	limited := *ec
+	limited.frames = frames
+	return &limited
 }
 
 // bindingPlace is the place a cell bound to the feature sym declares under name

@@ -1,0 +1,10 @@
+{
+	"type": "action",
+	"outputs": {
+		"passes": {"type": "Integer", "value": 3},
+		"metered": {"type": "Integer", "value": 2},
+		"rounds": {"type": "Integer", "value": 3},
+		"laps": {"type": "Integer", "value": 6},
+		"seen": {"type": "Integer", "value": 6}
+	}
+}

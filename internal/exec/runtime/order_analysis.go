@@ -141,8 +141,9 @@ func (ctx *Context) analyzeOrderStatements(stmts []lower.Statement, exprs *lower
 			ctx.analyzeOrderStatements(statement.Statements, exprs, analysis)
 			ctx.analyzeOrderGraph(statement.Graph, analysis)
 		case lower.Loop:
-			ctx.analyzeOrderExpression(treeOf(exprs, statement.ConditionID), statement.Scope, analysis)
-			ctx.analyzeOrderExpression(treeOf(exprs, statement.UntilID), statement.Scope, analysis)
+			guard := statement.Body.Scope.LoopGuard()
+			ctx.analyzeOrderExpression(treeOf(exprs, statement.ConditionID), guard, analysis)
+			ctx.analyzeOrderExpression(treeOf(exprs, statement.UntilID), guard, analysis)
 			ctx.analyzeOrderExpression(treeOf(exprs, statement.CollectionID), statement.Scope, analysis)
 			ctx.analyzeOrderStatements(statement.Body.Statements, exprs, analysis)
 			ctx.analyzeOrderGraph(statement.Body.Graph, analysis)

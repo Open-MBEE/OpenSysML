@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 
@@ -27,6 +28,11 @@ type frame struct {
 	// stated marks names a calc body stated without a value and nothing has written
 	// since: the null the frame holds for one is the run's, not a value of the model.
 	stated map[string]bool
+	// stale are the bound values a snapshot found out of date, by name: a read derives
+	// one from what the snapshot holds.
+	stale map[string]*staleBinding
+	// body is the scope of the body expression whose parameters the frame binds, nil for another's.
+	body *symbols.Scope
 	// aliases map the name of a redefined feature to the name of the feature
 	// redefining it, which the frame binds it under (`in g :>> x` holds x as g).
 	aliases map[string]string
@@ -41,6 +47,9 @@ type frame struct {
 	// perf is the action performance vars belongs to, if any, whose flow's nodes
 	// the frame also answers for (action_frame.go).
 	perf *actionFrame
+	// step is the statement node of perf whose body reads the frame, which owns the
+	// performances of the nodes that body declares; nil outside one.
+	step *actionFrame
 	// owner is the calc whose parameters, locals and outputs the frame binds, so a
 	// qualified name of one of its members (`MassCase::result`) reads the binding.
 	owner *loadedCalc
@@ -157,7 +166,7 @@ func (f frame) performs() *symbols.Symbol {
 func (f frame) withVars(vars map[string]Value) frame {
 	return frame{
 		vars: vars, masked: f.masked, visible: f.visible, unvalued: f.unvalued, stated: f.stated,
-		aliases: f.aliases, held: f.held, perf: f.perf, owner: f.owner, lexical: f.lexical, write: f.write,
+		aliases: f.aliases, held: f.held, perf: f.perf, step: f.step, owner: f.owner, lexical: f.lexical, write: f.write,
 		performed: f.performed, run: f.run, merged: f.merged, firing: f.firing, machine: f.machine,
 		tracked: f.tracked,
 	}
@@ -215,7 +224,14 @@ func (f frame) read(ctx *Context, name string) (Value, bool, error) {
 			}
 		}
 	}
-	if f.cells == nil && f.tracked != nil && len(ctx.deriving) != 0 {
+	if stale := f.stale[name]; !ok && stale != nil {
+		var err error
+		if value, err = stale.derive(ctx, name); err != nil {
+			return Value{}, false, err
+		}
+		ok = true
+	}
+	if f.tracked != nil && len(ctx.deriving) != 0 {
 		ctx.noteCopiedRead(f.tracked, name)
 	}
 	if held, ok := f.occurrenceValue(name, ok); ok {
@@ -234,6 +250,9 @@ func (f frame) read(ctx *Context, name string) (Value, bool, error) {
 // feature the run declares, when a write landed there or the data holds no value:
 // the occurrence is authoritative for the features the run declares.
 func (f *frame) occurrenceValue(name string, valued bool) (Value, bool) {
+	if f.lexical {
+		return Value{}, false // a local only shares the feature's name; the run's own frame holds that
+	}
 	var occurrence *Instance
 	switch {
 	case f.machine != nil && f.machine.declaresAttribute(name):
@@ -366,6 +385,36 @@ func (f frame) eachCurrent(ctx *Context, fn func(name string, value Value)) erro
 	return nil
 }
 
+// staleBinding is a bound value a snapshot found out of date, and the environment
+// around it as the snapshot holds it.
+type staleBinding struct {
+	binding  bodyBinding
+	env      *EvalContext
+	deriving bool
+}
+
+// derive is the value the binding gives, of the feature name, in what the snapshot holds.
+func (s *staleBinding) derive(ctx *Context, name string) (Value, error) {
+	if s.deriving {
+		return Value{}, fmt.Errorf("%w: %s", ErrCyclicFeatureValue, name)
+	}
+	s.deriving = true
+	defer func() { s.deriving = false }()
+	env := *s.env
+	env.trace = ctx.trace // the reader's, as of any deferred expression (Value.exprEnv)
+	return s.binding.evaluate(&env)
+}
+
+// outOfDate yields the names whose bound values the store is to derive again.
+func (cells *bodyCells) outOfDate(yield func(name string, binding *bodyBinding)) {
+	for _, name := range cells.order {
+		cell := cells.cells[name]
+		if cell.binding != nil && !cell.binding.frozen && !cell.fv.Written && !cell.fv.Materialized {
+			yield(name, cell.binding)
+		}
+	}
+}
+
 // snapshot copies the frame's bindings, and the aliases they are read through,
 // into storage of its own, unchanged by whatever later reuses the frame's. The
 // copy still answers for the run it was taken from, though not for its flow's nodes.
@@ -382,6 +431,7 @@ func (f frame) snapshot() frame {
 	}
 	out.unvalued = maps.Clone(f.unvalued)
 	out.stated = maps.Clone(f.stated)
+	out.stale, out.body = f.stale, f.body
 	if len(f.aliases) > 0 {
 		out.aliases = make(map[string]string, len(f.aliases))
 		for name, alias := range f.aliases {

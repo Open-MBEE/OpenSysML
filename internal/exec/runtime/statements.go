@@ -362,7 +362,7 @@ func (env *stmtEnv) rootFrame() frame {
 // bodyFrame marks local values as lexical bindings in the run that owns the data frame.
 func (env *stmtEnv) bodyFrame(vars map[string]Value, cells *bodyCells, unvalued map[string]bool) frame {
 	local := mapFrame(vars)
-	local.owner, local.perf = env.data.owner, env.data.perf
+	local.owner, local.perf, local.step = env.data.owner, env.data.perf, env.data.step
 	local.run, local.performed = env.data.run, env.data.performed
 	local.merged, local.firing = env.data.merged, env.data.firing
 	local.cells = cells
@@ -446,6 +446,8 @@ type stmtHost interface {
 	// performNode runs a nested action a block's flow declares, node of graph,
 	// as a performance of its own with engine's block-locals in reach.
 	performNode(engine *stmtEngine, graph *lower.ActionGraph, id program.NodeID) (stmtFlow, error)
+	// around is the performance performNode performs a node in; nil where none is held.
+	around() *actionFrame
 	// runFlow runs the token flow a body states of its own (lower.Block.Stated):
 	// its successions and control nodes, as the host's own performance.
 	runFlow(block lower.Block) (stmtFlow, error)
@@ -1298,9 +1300,26 @@ func (e *stmtEngine) block(block lower.Block) (stmtFlow, error) {
 		e.ctx.pushPaused(f)
 		return flow, err
 	}
+	if loop := e.testedBody(block); loop != nil && err == nil {
+		leave(false)
+		loop.ran.block = f
+		return flow, nil
+	}
 	leave(true)
 	e.ctx.endActivation(f.activation)
 	return flow, err
+}
+
+// testedBody is the innermost loop under way where block is the action its `until`
+// condition may read by name, else nil.
+func (e *stmtEngine) testedBody(block lower.Block) *loopFrame {
+	if len(e.loops) == 0 || block.Scope == nil {
+		return nil
+	}
+	if loop := e.loops[len(e.loops)-1]; loop.tested != nil && loop.tested == block.Scope.Owner() {
+		return loop
+	}
+	return nil
 }
 
 // runBlock runs a block's statements, or the token flow it states where a member
@@ -1345,6 +1364,7 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 	}
 	if !resumed {
 		f = &flowNodeFrame{at: NodeRef{Graph: graph, ID: graph.InitialID()}}
+		e.forgetPerformances(graph)
 	}
 	resumed = resumed && !e.ctx.yieldedHere()
 	for f.at.ID != 0 {
@@ -1377,6 +1397,21 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 		f.at.ID = successors[0].TargetID
 	}
 	return flowNext, nil
+}
+
+// forgetPerformances drops what an earlier run of the block left of graph's nodes, as an iteration
+// before this one does: a node not performed yet in this run has nothing to read.
+func (e *stmtEngine) forgetPerformances(graph *lower.ActionGraph) {
+	owner := e.host.around()
+	if owner == nil {
+		return
+	}
+	for at := range owner.subactions {
+		if at.Graph == graph {
+			delete(owner.subactions, at)
+			delete(owner.repeatedPerfs, at)
+		}
+	}
 }
 
 // blockStepCount returns the number of performances a node of a block's
@@ -1467,6 +1502,17 @@ type loopFrame struct {
 	// perf is the loop's performance object and body the one of the iteration under
 	// way, nil for a loop run without them (loop_performances.go).
 	perf, body *Instance
+	// tested is the action a conditional loop declares as its body, which an `until` condition
+	// reads by name once it ran; nil for any other loop. ran is what it ran in.
+	tested *symbols.Symbol
+	ran    ranBody
+}
+
+// ranBody is where a loop's named body ran: the block its locals are in, and the performance
+// it ran as where it states a flow. It is kept from the body's end to its iteration's.
+type ranBody struct {
+	block *blockFrame
+	perf  *actionFrame
 }
 
 // abandon releases dependencies and activation state for a discarded loop, and
@@ -1558,6 +1604,10 @@ func (e *stmtEngine) endIteration(f *loopFrame, err error) {
 		e.ctx.endPerformanceLife(f.body)
 		f.body = nil
 	}
+	if f.ran.block != nil {
+		f.ran.block.abandon(e.ctx)
+	}
+	f.ran = ranBody{}
 	e.ctx.endActivation(f.activation)
 	e.activation = f.outer
 	if tr := e.ctx.trace; tr != nil {
@@ -1578,7 +1628,7 @@ func (e *stmtEngine) loop(stmt lower.Loop) (stmtFlow, error) {
 		return flowNext, err
 	}
 	if !resumed {
-		f = &loopFrame{}
+		f = &loopFrame{tested: stmt.BodyAction}
 		if f.perf, err = e.beginLoopPerformance(stmt); err != nil {
 			return flowNext, err
 		}
@@ -1618,7 +1668,7 @@ func (e *stmtEngine) iteration(stmt lower.Loop, f *loopFrame, resumed bool) (flo
 
 	if !resumed {
 		if stmt.Kind == ast.LoopWhile {
-			holds, err := e.loopCondition(stmt.ConditionID, stmt.Body.Scope, "condition of 'while'")
+			holds, err := e.loopCondition(stmt.ConditionID, stmt.Body.Scope, ranBody{}, "condition of 'while'")
 			if err != nil {
 				return flowNext, true, err
 			}
@@ -1649,7 +1699,7 @@ func (e *stmtEngine) iteration(stmt lower.Loop, f *loopFrame, resumed bool) (flo
 		untilID = stmt.ConditionID
 	}
 	if untilID != 0 {
-		holds, err := e.loopCondition(untilID, stmt.Body.Scope, "condition of 'until'")
+		holds, err := e.loopCondition(untilID, stmt.Body.Scope, f.ran, "condition of 'until'")
 		if err != nil {
 			return flowNext, true, err
 		}
@@ -1806,10 +1856,15 @@ func forElements(value Value) ([]Value, error) {
 // checkBehaviorMember); an execution that reaches one was never checked, so it
 // is reported here rather than coerced.
 func (e *stmtEngine) condition(id program.ExprID, scope *symbols.Scope, what string) (bool, error) {
+	return e.conditionIn(e.evalIn(scope), id, what)
+}
+
+// conditionIn is condition in the evaluation context ec.
+func (e *stmtEngine) conditionIn(ec *EvalContext, id program.ExprID, what string) (bool, error) {
 	if id == 0 {
 		return false, fmt.Errorf("%s: %s is missing", e.host.describe(), what)
 	}
-	value, err := e.eval(id, scope)
+	value, err := ec.evalPayload(id)
 	if err != nil {
 		return false, fmt.Errorf("eval %s: %w", what, err)
 	}
@@ -1821,10 +1876,13 @@ func (e *stmtEngine) condition(id program.ExprID, scope *symbols.Scope, what str
 	return value.Const.Bool, nil
 }
 
-// loopCondition evaluates a condition of the loop whose body is entered innermost, outside
-// the frame of a `{ … }` body: the condition names nothing declared there (Scope.LoopGuard).
-func (e *stmtEngine) loopCondition(id program.ExprID, body *symbols.Scope, what string) (bool, error) {
+// loopCondition evaluates a condition of the loop whose body is entered innermost: outside the frame of a
+// `{ … }` body, whose names it has no sight of (Scope.LoopGuard), and reading a named body from where it ran.
+func (e *stmtEngine) loopCondition(id program.ExprID, body *symbols.Scope, ran ranBody, what string) (bool, error) {
 	guard := body.LoopGuard()
+	if ran.block != nil {
+		return e.testedCondition(id, guard, ran, what)
+	}
 	if guard == body || len(e.env.frames) == 0 {
 		return e.condition(id, guard, what)
 	}
@@ -1836,6 +1894,22 @@ func (e *stmtEngine) loopCondition(id program.ExprID, body *symbols.Scope, what 
 		env.held, env.unvalued = append(env.held, held), append(env.unvalued, unvalued)
 	}()
 	return e.condition(id, guard, what)
+}
+
+// testedCondition evaluates a loop's condition with its named body's locals entered, for the bindings
+// among them to derive from, and answering to the body's name alone.
+func (e *stmtEngine) testedCondition(id program.ExprID, scope *symbols.Scope, ran ranBody, what string) (bool, error) {
+	iteration := e.activation
+	defer e.enterBlock(ran.block)(false)
+	e.activation = iteration
+	ec := e.evalIn(scope)
+	top := len(ec.frames) - 1
+	ec.ranBody = []frame{ec.frames[top]}
+	if ran.perf != nil {
+		ec.ranBody = append(ec.ranBody, performanceFrame(ran.perf))
+	}
+	ec.frames = ec.frames[:top]
+	return e.conditionIn(ec, id, what)
 }
 
 // checkBodyDeclaration checks a body-local declaration's value against its declaration,

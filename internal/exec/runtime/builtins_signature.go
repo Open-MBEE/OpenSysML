@@ -269,10 +269,15 @@ func fillUnbound(written string, params []declaredParam, args []Value, bound []b
 // written for an `expr` parameter. A body literal is a function already, so it
 // is evaluated (to itself) like any other argument, which the trace records.
 func (ec *EvalContext) evalArgument(params []declaredParam, i int, arg lowered, keep bool) (Value, error) {
-	if arg.expr().Kind != program.ExprBody && i < len(params) && params[i].deferred {
-		return newExprValue(arg.tree(), ec.closure()), nil
+	deferred := i < len(params) && params[i].deferred
+	if deferred && arg.expr().Kind != program.ExprBody {
+		return ec.calledHere(newExprValue(arg.tree(), ec.closure())), nil
 	}
-	return ec.evaluate(arg, keep)
+	val, err := ec.evaluate(arg, keep)
+	if deferred && err == nil {
+		val = ec.calledHere(val)
+	}
+	return val, err
 }
 
 // builtinParameterList renders the declared parameter names for an error.

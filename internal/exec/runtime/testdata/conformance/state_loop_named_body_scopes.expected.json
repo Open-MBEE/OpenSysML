@@ -1,0 +1,12 @@
+{
+	"type": "state",
+	"libraries": true,
+	"finalState": "done",
+	"stateVisits": ["done"],
+	"outputs": {
+		"passes": {"type": "Integer", "value": 1},
+		"n": {"type": "Integer", "value": 3},
+		"sum": {"type": "Integer", "value": 6},
+		"v": {"type": "Integer", "value": 200}
+	}
+}

@@ -67,7 +67,7 @@ func (ec *EvalContext) chainCarrier(target *lower.AssignTarget) (*Instance, erro
 			}
 			steps := target.Steps
 			for len(steps) > 0 {
-				inner, nested, err := perf.subaction(steps[0], nil)
+				inner, nested, err := perf.subaction(steps[0], nil, false)
 				if !nested {
 					break
 				}

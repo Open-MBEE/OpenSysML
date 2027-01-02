@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -121,5 +122,41 @@ func TestParseImportKindUnchanged(t *testing.T) {
 				t.Error("IsExpose = true for an import declaration")
 			}
 		})
+	}
+}
+
+// An Expose ends in a RelationshipBody (SysML v2 8.2.2.26), `;` or annotations in braces,
+// whose members are the expose's and leave the members after it to the view.
+func TestParseExposeBody(t *testing.T) {
+	tests := []struct {
+		decl    string
+		hasBody bool
+		members int
+	}{
+		{"expose X;", false, 0},
+		{"expose X { }", true, 0},
+		{"expose X::* { doc /* why */ }", true, 1},
+		{"expose X::**[@M] { doc /* why */ @M; }", true, 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.decl, func(t *testing.T) {
+			imp := exposeIn(t, tt.decl+" attribute next;")
+			if imp.HasBody != tt.hasBody || len(imp.Body) != tt.members {
+				t.Errorf("HasBody = %t with %d members, want %t with %d", imp.HasBody, len(imp.Body), tt.hasBody, tt.members)
+			}
+			if got, want := imp.NodeSpan.Len, len(strings.TrimSuffix(tt.decl, ";")); got != want {
+				t.Errorf("span covers %d bytes, want %d", got, want)
+			}
+		})
+	}
+}
+
+func TestNegativeExposeWithoutABodyOrSemicolon(t *testing.T) {
+	for _, text := range []string{"view v { expose X }", "view v { expose X { doc /* why */"} {
+		p := New(source.New("expose.sysml", []byte(text)))
+		p.ParseFile()
+		if len(p.Diagnostics) == 0 {
+			t.Errorf("%s: parsed without a diagnostic", text)
+		}
 	}
 }

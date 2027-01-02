@@ -1,0 +1,11 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"matched": {"type": "Integer", "value": 2},
+		"deeper": {"type": "Integer", "value": 2},
+		"chained": {"type": "Integer", "value": 384},
+		"between": {"type": "Integer", "value": 1520},
+		"outer": {"type": "Integer", "value": 63}
+	}
+}

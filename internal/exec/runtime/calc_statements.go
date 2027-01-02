@@ -435,6 +435,13 @@ func (h *calcStmtHost) performNode(engine *stmtEngine, graph *lower.ActionGraph,
 	return h.perfs.performNode(h.perfs.root, engine, graph, id)
 }
 
+func (h *calcStmtHost) around() *actionFrame {
+	if h.perfs == nil {
+		return nil
+	}
+	return h.perfs.root
+}
+
 // runBlockFlow runs the flow of a block: a body holding a performance steps its
 // tokens, any other states only statements in sequence.
 func (h *calcStmtHost) runBlockFlow(engine *stmtEngine, block lower.Block) (stmtFlow, error) {

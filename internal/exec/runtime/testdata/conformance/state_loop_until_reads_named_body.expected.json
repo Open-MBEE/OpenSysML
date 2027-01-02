@@ -1,0 +1,11 @@
+{
+	"type": "state",
+	"libraries": true,
+	"finalState": "done",
+	"stateVisits": ["running", "done"],
+	"outputs": {
+		"level": {"type": "Integer", "value": 4},
+		"metered": {"type": "Integer", "value": 2},
+		"ticks": {"type": "Integer", "value": 3}
+	}
+}

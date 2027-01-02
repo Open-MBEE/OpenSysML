@@ -252,7 +252,7 @@ func (ctx *Context) subcaseVerdicts(run *calcRun) []VerificationVerdict {
 // step runs as a feature of the object the run does (case_step.go), so it is about that object.
 func (ctx *Context) subcaseVerdict(run *calcRun, node ast.Node, sym *symbols.Symbol) (VerificationVerdict, bool) {
 	verdict := VerificationVerdict{Case: ctx.QualifiedName(sym), Symbol: sym, Subcase: true, Subject: run.self}
-	perf, _, err := run.perf.subaction(ActionNodeName(node), node)
+	perf, _, err := run.perf.subaction(ActionNodeName(node), node, false)
 	if err != nil || perf == nil {
 		return verdict, false
 	}

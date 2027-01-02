@@ -1,0 +1,10 @@
+{
+	"type": "state",
+	"libraries": true,
+	"finalState": "done",
+	"stateVisits": ["done"],
+	"outputs": {
+		"n": {"type": "Integer", "value": 4},
+		"k": {"type": "Integer", "value": 1234}
+	}
+}

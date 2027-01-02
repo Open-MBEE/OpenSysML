@@ -1,0 +1,1 @@
+- **An `expose` may carry a body.** `expose Car::* { doc /* … */ }` was refused with `expected ';' after expose statement`; the documentation, comments and metadata in the braces are now kept, as on an `import`, and written back by every conversion.

@@ -28,6 +28,7 @@ type EvalContext struct {
 	// `this` denotes the first time it is denoted, nil where none can be.
 	thisOccurrence func() (*Instance, error)
 	frames         []frame        // stack of local bindings (innermost = frames[len-1])
+	ranBody        []frame        // frames of a loop's named body its `until` reads by that name, innermost last
 	trace          *TraceRecorder // evaluation trace recorder, nil when not tracing
 
 	// features are the features of the element being evaluated — a requirement's
@@ -120,7 +121,7 @@ func (ec *EvalContext) evalIn(scope *symbols.Scope) *EvalContext {
 		return ec
 	}
 	return &EvalContext{
-		ctx: ec.ctx, scope: scope, self: ec.self, frames: ec.frames, trace: ec.trace,
+		ctx: ec.ctx, scope: scope, self: ec.self, frames: ec.frames, ranBody: ec.ranBody, trace: ec.trace,
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
 		features: ec.features, resolving: ec.resolving, gathering: ec.gathering, calcRun: ec.calcRun,
 		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,
@@ -233,9 +234,31 @@ func (ec *EvalContext) writtenEnv(scope *symbols.Scope, stating *symbols.Symbol)
 // are copied since an invocation's frame storage is reused once it returns, and
 // the calc evaluation whose outputs it may name is detached from that storage.
 func (ec *EvalContext) closure() *EvalContext {
-	out := ec.over(ec.scope, snapshotFrames(ec.trackedFrames(ec.frames)))
+	out := ec.over(ec.scope, ec.snapshotOver(nil, ec.frames))
+	out.ranBody = ec.snapshotOver(out.frames, ec.ranBody)
 	out.calcRun = ec.calcRun.detached()
 	return out
+}
+
+// calledHere is val, an expression closed over this environment for a function called before
+// anything changes, reading the bound values of the run where the run keeps them.
+func (ec *EvalContext) calledHere(val Value) Value {
+	if closure, ok := val.ref.(*exprValue); ok {
+		readLive(closure.env.frames, ec.frames)
+		readLive(closure.env.ranBody, ec.ranBody)
+	}
+	return val
+}
+
+// readLive has each of snapshots read the bindings of the frame it copies, through its cells.
+func readLive(snapshots, frames []frame) {
+	for i, f := range frames {
+		live := &snapshots[i]
+		live.cells, live.ensureCells, live.masked = f.cells, f.ensureCells, f.masked
+		if f.cells != nil || f.ensureCells != nil {
+			live.vars, live.stale = f.vars, nil
+		}
+	}
 }
 
 // trackedFrames are frames with the store of each made while a value is being derived,
@@ -265,10 +288,40 @@ func snapshotFrames(frames []frame) []frame {
 	return out
 }
 
+// snapshotOver is snapshotFrames of frames inside around, each bound value found out of
+// date to be derived from the copies, in which its source changes no more.
+func (ec *EvalContext) snapshotOver(around, frames []frame) []frame {
+	frames = ec.trackedFrames(frames)
+	out := snapshotFrames(frames)
+	for i, f := range frames {
+		if f.cells == nil {
+			continue
+		}
+		var stale map[string]*staleBinding
+		f.cells.outOfDate(func(name string, binding *bodyBinding) {
+			if stale == nil {
+				stale = make(map[string]*staleBinding)
+			}
+			env := ec.over(binding.scope, slices.Concat(around, out[:i+1]))
+			env.ranBody, env.resolving, env.valuing = nil, nil, nil
+			stale[name] = &staleBinding{binding: *binding, env: env}
+		})
+		out[i].stale = stale
+		for name, bound := range stale {
+			own := &bound.env.frames[len(bound.env.frames)-1]
+			own.stale = stale
+			if bound.binding.context != nil {
+				own.masked = map[string]bool{name: true}
+			}
+		}
+	}
+	return out
+}
+
 // over is this environment resolving names in scope over frames of its own.
 func (ec *EvalContext) over(scope *symbols.Scope, frames []frame) *EvalContext {
 	return &EvalContext{
-		ctx: ec.ctx, scope: scope, self: ec.self, frames: frames, trace: ec.trace,
+		ctx: ec.ctx, scope: scope, self: ec.self, frames: frames, ranBody: ec.ranBody, trace: ec.trace,
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
 		features: ec.features, resolving: ec.resolving, gathering: ec.gathering, calcRun: ec.calcRun,
 		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,
@@ -2438,6 +2491,9 @@ func (ec *EvalContext) evalCollectionNotation(notation string, x lowered, fn bui
 	if err != nil {
 		return Value{}, err
 	}
+	if x.arg(1).expr().Kind == program.ExprBody {
+		body = ec.calledHere(body)
+	}
 	return fn(ec, []Value{operand, body})
 }
 
@@ -2864,10 +2920,15 @@ func (ec *EvalContext) evalUndeterminedInvocation(x lowered, target *invocationT
 		return ec.invokeBuiltinWith(settled.builtinName, settled.builtin, exprs, settled.names, settled.unbound,
 			func(params []declaredParam, param, at int) (Value, error) {
 				w := written[at]
-				if w.expr.expr().Kind != program.ExprBody && param < len(params) && params[param].deferred {
-					return newExprValue(w.expr.tree(), ec.closure()), nil
+				deferred := param < len(params) && params[param].deferred
+				if deferred && w.expr.expr().Kind != program.ExprBody {
+					return ec.calledHere(newExprValue(w.expr.tree(), ec.closure())), nil
 				}
-				return w.eval(ec)
+				val, err := w.eval(ec)
+				if deferred && err == nil {
+					val = ec.calledHere(val)
+				}
+				return val, err
 			})
 	}
 	values := make([]Value, len(written))

@@ -39,6 +39,7 @@ func (e *performances) executeStatementBody(step *actionFrame) error {
 	_, err := e.ctx.runStatements(func() *stmtEngine {
 		host := &actionStmtHost{exec: e, at: at, perf: perf, step: step}
 		lexical := perf.lexicalFrames()
+		lexical[len(lexical)-1].step = step
 		return newStmtEngineIn(e.ctx, host, lexical[len(lexical)-1], lexical[:len(lexical)-1])
 	}, at.Graph.Exprs, at.Graph.BodyOf(at.ID))
 	return err
@@ -533,6 +534,9 @@ func (e *performances) performBlockFlow(parent *actionFrame, engine *stmtEngine,
 		return flowNext, err
 	}
 	f.perf.ended = true
+	if loop := engine.testedBody(block); loop != nil {
+		loop.ran.perf = f.perf
+	}
 	return flowNext, nil
 }
 

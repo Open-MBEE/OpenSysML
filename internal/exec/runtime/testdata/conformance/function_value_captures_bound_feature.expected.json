@@ -1,0 +1,12 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"captured": {"type": "Integer", "value": 33},
+		"again": {"type": "Integer", "value": 44},
+		"named": {"type": "Integer", "value": 41},
+		"before": {"type": "Integer", "value": 2},
+		"parts": {"type": "Integer", "value": 2},
+		"pairs": {"type": "Integer", "value": 1}
+	}
+}

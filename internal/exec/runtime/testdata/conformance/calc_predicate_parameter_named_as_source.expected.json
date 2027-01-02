@@ -1,0 +1,5 @@
+{
+	"type": "calc",
+	"libraries": true,
+	"result": {"type": "Sequence", "elements": [{"type": "Integer", "value": 3}]}
+}
