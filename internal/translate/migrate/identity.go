@@ -676,8 +676,8 @@ func (m *migration) documentIdentity(class, host *sysmlv1.Element, name string) 
 // documentRole is the role of the identity made for the Document of a «Document» class.
 const documentRole = "document"
 
-// planBlockIdentities makes the role of the identity of each section and block of dp: the
-// Document's, then the xmi:id of each source element on the way to it and what it is of it.
+// planBlockIdentities makes the role of the identity of each section, block and anchor of dp:
+// the Document's, then the xmi:id of each source element on the way to it and what it is of it.
 func (m *migration) planBlockIdentities(dp *docPlan) {
 	if m.projectID == "" || dp.host == nil {
 		return
@@ -708,7 +708,13 @@ func (m *migration) planBlockIdentities(dp *docPlan) {
 		}
 	}
 	walk(dp.root, documentRole)
+	for _, a := range dp.anchors {
+		a.made = m.madeRole(dp, documentRole, a.def.ID, anchorRole)
+	}
 }
+
+// anchorRole ends the identity made for a Document's reference usage of a definition.
+const anchorRole = "reference"
 
 // links are the xmi:ids that tell a block from every other of its section, then its role.
 func (cp *contentPlan) links() []string {
