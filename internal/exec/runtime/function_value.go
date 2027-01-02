@@ -108,6 +108,9 @@ func (ec *EvalContext) functionValueOf(sym *symbols.Symbol) (Value, error) {
 	fn.library, _ = ec.ctx.libraryFunctionFor(sym)
 	if ec.ctx.closesOverBody(shape) {
 		fn.enclosing = snapshotFrames(ec.enclosingRun(shape))
+		for i := range fn.enclosing {
+			fn.enclosing[i].settle(ec.ctx)
+		}
 	}
 	return Value{Kind: ValFunction, ref: fn}, nil
 }

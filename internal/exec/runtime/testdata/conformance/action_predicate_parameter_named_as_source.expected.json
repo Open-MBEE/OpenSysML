@@ -1,0 +1,25 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"exists": {"type": "Integer", "value": 345},
+		"forAll": {"type": "Integer", "value": 345},
+		"select": {"type": "Integer", "value": 1234},
+		"selectOne": {"type": "Integer", "value": 111},
+		"reject": {"type": "Integer", "value": 4321},
+		"collect": {"type": "Integer", "value": 1234},
+		"reduceFirst": {"type": "Integer", "value": 122232},
+		"reduceSecond": {"type": "Integer", "value": 112131},
+		"minimize": {"type": "Integer", "value": 111213},
+		"maximize": {"type": "Integer", "value": 313233},
+		"nested": {"type": "Integer", "value": 345},
+		"throughBodyName": {"type": "Integer", "value": 1234},
+		"while": {"type": "Integer", "value": 345},
+		"whileCondition": {"type": "Integer", "value": 3},
+		"for": {"type": "Integer", "value": 123},
+		"chainOfSource": {"type": "Integer", "value": 234},
+		"chainOfFeature": {"type": "Integer", "value": 234},
+		"noLoop": {"type": "Integer", "value": 3},
+		"declaredInPredicate": {"type": "Integer", "value": 4}
+	}
+}

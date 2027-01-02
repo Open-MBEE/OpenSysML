@@ -1,0 +1,8 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"captured": {"type": "Integer", "value": 33},
+		"shadowed": {"type": "Integer", "value": 41}
+	}
+}

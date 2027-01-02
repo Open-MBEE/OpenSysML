@@ -41,6 +41,17 @@ const loopNamedBodyModel = `package test {
 		} until n >= k;
 		return : Integer = s;
 	}
+	calc def Sequenced {
+		in k : Integer;
+		attribute n : Integer := 0;
+		loop action body {
+			attribute v : Integer = n;
+			assign n := n + 1;
+			then assign n := n + 0;
+		} until body.v >= k;
+		return : Integer = n;
+	}
+	action def CalcReadsSequencedBody { attribute s : Integer; first start; then assign s := Sequenced(3); }
 	action def CalcReadsLastIteration { attribute s : Integer; first start; then assign s := Sum(3); }
 	action def StepInPredicate {
 		attribute n : Integer := 0;
@@ -63,6 +74,7 @@ func TestRuntimeRobustnessLoopNamedBody(t *testing.T) {
 		{"a_node_read_before_the_first_iteration_is_not_performed", "test::StepTestedFirst", errNodeNotPerformed},
 		{"a_step_only_the_last_iteration_performed_is_not_performed", "test::ReadsLastIteration", errNodeNotPerformed},
 		{"a_calculation_step_only_the_last_iteration_performed_is_not_performed", "test::CalcReadsLastIteration", errNodeNotPerformed},
+		{"a_feature_of_a_calculation_body_stating_successions_has_no_value", "test::CalcReadsSequencedBody", ErrNoValue},
 		{"a_step_read_inside_a_predicate_has_no_value", "test::StepInPredicate", ErrNoValue},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

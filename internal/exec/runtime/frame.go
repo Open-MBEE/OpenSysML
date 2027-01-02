@@ -393,6 +393,22 @@ func (f frame) staleBindings() map[string]*bodyCells {
 	return stale
 }
 
+// settle holds each out-of-date bound value of a snapshot as it stands now, for a
+// function that is called after its source may have changed again.
+func (f *frame) settle(ctx *Context) {
+	names := make([]string, 0, len(f.stale))
+	for name := range f.stale {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		if value, ok, err := ctx.readBodyCell(f.stale[name], name); err == nil && ok {
+			f.vars[name] = value
+		}
+	}
+	f.stale = nil
+}
+
 // snapshot copies the frame's bindings, and the aliases they are read through,
 // into storage of its own, unchanged by whatever later reuses the frame's. The
 // copy still answers for the run it was taken from, though not for its flow's nodes.

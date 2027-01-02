@@ -1,0 +1,19 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"exists": {"type": "Integer", "value": 3},
+		"existsOfSourceName": {"type": "Integer", "value": 3},
+		"existsOfFeatureName": {"type": "Integer", "value": 3},
+		"nested": {"type": "Integer", "value": 3},
+		"forAll": {"type": "Integer", "value": 3},
+		"select": {"type": "Integer", "value": 3},
+		"selectOne": {"type": "Integer", "value": 3},
+		"reject": {"type": "Integer", "value": 3},
+		"collect": {"type": "Integer", "value": 3},
+		"reduce": {"type": "Integer", "value": 3},
+		"minimize": {"type": "Integer", "value": 3},
+		"maximize": {"type": "Integer", "value": 3},
+		"sourceInTheBody": {"type": "Integer", "value": 3}
+	}
+}
