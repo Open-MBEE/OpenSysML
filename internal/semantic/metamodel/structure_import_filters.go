@@ -239,6 +239,12 @@ func (e *Evaluator) structureFilterImported(namespace Element, entries []importe
 // for, once, when a condition first asks for them.
 type candidateMetadata func() ([]Element, bool)
 
+// IncludeAsMember reports whether element meets every filter condition, as Package::includeAsMember
+// and ViewUsage::includeAsExposed state it; ok is false where a condition has no model-level value.
+func (e *Evaluator) IncludeAsMember(element Element, conditions []Element) (met, ok bool) {
+	return e.structureIncludeAsMember(element, conditions)
+}
+
 // structureIncludeAsMember is Package::includeAsMember (KerML 8.3.4.13.4) and
 // ViewUsage::includeAsExposed (SysML 8.3.26.11): every condition holds for element given its metadata.
 func (e *Evaluator) structureIncludeAsMember(element Element, conditions []Element) (bool, bool) {

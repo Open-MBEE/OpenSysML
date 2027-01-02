@@ -596,8 +596,8 @@ func (ec *EvalContext) memberFeatureValue(inst *Instance, name string) (*Feature
 	return fv, nil, err
 }
 
-// openFeatureRead is the model-level read of an unset or open-count feature of an
-// object only the model stands behind: undetermined, of its multiplicity; not ok elsewhere.
+// openFeatureRead is the undetermined read of an unset or open-count feature of an object only the
+// model stands behind, or of a feature holding runs no object stands for; not ok elsewhere.
 func (ec *EvalContext) openFeatureRead(inst *Instance, fv *FeatureValue, open *openPopulation, from, name string) (Value, bool) {
 	feature := fv.Feature
 	if feature == nil || feature.Symbol == nil {
@@ -611,6 +611,9 @@ func (ec *EvalContext) openFeatureRead(inst *Instance, fv *FeatureValue, open *o
 	// nothing has invoked is unbound whatever its multiplicity, on an instance as at model level.
 	if ec.ctx.unboundParameter(fv) {
 		return unsetFeatureValue(spelled, feature.Multiplicity, feature.Symbol), true
+	}
+	if val, ok := ec.unheldRunsRead(inst, fv, open, spelled); ok {
+		return val, true
 	}
 	if !ec.modelReads(inst) {
 		return Value{}, false

@@ -1,0 +1,15 @@
+{
+  "type": "calcUsage",
+  "evaluate": "test::c",
+  "outputs": {},
+  "result": {
+    "type": "Sequence",
+    "elements": [
+      {
+        "type": "Integer",
+        "value": 12
+      }
+    ]
+  },
+  "libraries": true
+}

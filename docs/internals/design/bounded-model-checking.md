@@ -415,6 +415,8 @@ The overall verdict is one of:
   properties given: a machine's `do` behavior is stepped one token move at a time and the
   dispatch is drawn against each move, so the fixed policies' whole round then the dispatch is
   one of the schedules ([design note](region-order-scheduling.md#the-do-step-site)).
+- `no violation found, not every satisfaction evaluated` — no violation, but a requirement the
+  performing object satisfies could not be evaluated at a state reached; the result is *not covered*.
 - `violation` — with the property, the state, and a witness schedule.
 - `divergent` — no violation, but a named feature ends differently on different schedules.
 

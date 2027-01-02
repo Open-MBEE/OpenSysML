@@ -38,6 +38,11 @@ const sampleEcore = `<?xml version="1.0" encoding="UTF-8"?>
         eType="#//Element" eOpposite="#//Element/ownedRelationship"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="Usage" eSuperTypes="#//Element">
+    <eOperations name="parts" ordered="false" upperBound="-1" eType="#//PartUsage">
+      <eParameters name="excluded" ordered="false" upperBound="-1" eType="#//Element"/>
+      <eParameters name="deep" ordered="false" lowerBound="1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean"/>
+    </eOperations>
+    <eOperations name="label" ordered="false" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="weight" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EDouble"/>
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="ItemUsage" eSuperTypes="#//Usage">
@@ -103,6 +108,12 @@ var classes = []Class{
 	{Name: "PartDefinition", Parents: []string{"Element"}},
 	{Name: "PartUsage", Parents: []string{"ItemUsage", "Usage"}},
 	{Name: "Usage", Parents: []string{"Element"}},
+}
+
+// operations holds every eOperation the metamodel declares, ordered by defining class, then name.
+var operations = []Operation{
+	{Name: "label", DefiningClass: "Usage", Type: "String"},
+	{Name: "parts", DefiningClass: "Usage", Type: "PartUsage", Many: true, Parameters: []Parameter{{Name: "excluded", Type: "Element", Many: true}, {Name: "deep", Type: "Boolean"}}},
 }
 `
 

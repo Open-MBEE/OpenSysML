@@ -1,0 +1,24 @@
+{
+  "type": "state",
+  "schedule": "declared",
+  "finalState": "done",
+  "stateVisits": [
+    "active",
+    "done"
+  ],
+  "outputs": {
+    "source": {
+      "type": "Integer",
+      "value": 5
+    },
+    "observed": {
+      "type": "Integer",
+      "value": 10
+    },
+    "active.live": {
+      "type": "Integer",
+      "value": 10
+    }
+  },
+  "libraries": true
+}

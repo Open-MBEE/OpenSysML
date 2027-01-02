@@ -74,6 +74,10 @@ var enumerations = []Enumeration{
 // classes holds every EClass the metamodel declares with its eSuperTypes, ordered by name.
 var classes = []Class{
 %s}
+
+// operations holds every eOperation the metamodel declares, ordered by defining class, then name.
+var operations = []Operation{
+%s}
 `
 )
 
@@ -137,7 +141,8 @@ func run(dir, out string, check bool, pin baseline.Pin) error {
 		return fmt.Errorf("%s: nsURI %q does not end in a <yyyymmdd> metamodel version", ecorePath, pkg.NsURI)
 	}
 	source := fmt.Sprintf(template, src.repo, src.tag, src.commit, pkg.NsURI, version, src.tag, src.commit,
-		propertyLiterals(properties), enumerationLiterals(enums), classLiterals(classes))
+		propertyLiterals(properties), enumerationLiterals(enums), classLiterals(classes),
+		operationLiterals(model.Operations))
 	formatted, err := format.Source([]byte(source))
 	if err != nil {
 		return fmt.Errorf("format generated source: %w", err)
@@ -224,6 +229,32 @@ func classLiterals(classes []ecore.Class) string {
 		}
 		if len(c.Parents) > 0 {
 			fmt.Fprintf(&b, ", Parents: %s", stringSlice(c.Parents))
+		}
+		b.WriteString("},\n")
+	}
+	return b.String()
+}
+
+func operationLiterals(operations []ecore.Operation) string {
+	var b strings.Builder
+	for _, o := range operations {
+		fmt.Fprintf(&b, "\t{Name: %q, DefiningClass: %q, Type: %q", o.Name, o.DefiningClass, o.Type)
+		if o.Many {
+			b.WriteString(", Many: true")
+		}
+		if len(o.Parameters) > 0 {
+			b.WriteString(", Parameters: []Parameter{")
+			for i, p := range o.Parameters {
+				if i > 0 {
+					b.WriteString(", ")
+				}
+				fmt.Fprintf(&b, "{Name: %q, Type: %q", p.Name, p.Type)
+				if p.Many {
+					b.WriteString(", Many: true")
+				}
+				b.WriteString("}")
+			}
+			b.WriteString("}")
 		}
 		b.WriteString("},\n")
 	}

@@ -10,6 +10,7 @@ mod conversion;
 mod document;
 mod domain;
 mod edit;
+mod element_operations;
 mod element_properties;
 mod encode;
 mod error;
@@ -76,6 +77,7 @@ pub use edit::{
     ImportOptions, MemberOptions, MetadataOptions, Referrer, SatisfyOptions, StateActionKind,
     StatementOptions, ThenStep, TransitionOptions,
 };
+pub use element_operations::{OperationArgument, OperationResult};
 pub use element_properties::{
     ElementIdentity, ElementProperties, ElementProperty, ExcludedDocument, PropertyValue,
 };

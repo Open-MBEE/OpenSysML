@@ -22,6 +22,8 @@ export const CAPABILITY_SYMBOL_WRITTEN_FACTS = "symbol_written_facts";
 export const CAPABILITY_SYMBOL_LOOKUP_KIND = "symbol_lookup_kind";
 /** The `GetElementProperties` RPC: an element's metamodel properties by their specification names. */
 export const CAPABILITY_ELEMENT_PROPERTIES = "element_properties";
+/** The `InvokeElementOperation` RPC: a metamodel operation evaluated on an element by its specification name. */
+export const CAPABILITY_ELEMENT_OPERATIONS = "element_operations";
 /** `properties` and `all_supertypes` of `GetSymbolRequest` honoured: derived reads answered with the symbol. */
 export const CAPABILITY_SYMBOL_DERIVED_READS = "symbol_derived_reads";
 /** The `include_implied` of `GetElementPropertiesRequest` honoured: implied relationships read as elements. */

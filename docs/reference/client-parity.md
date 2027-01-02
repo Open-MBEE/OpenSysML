@@ -161,6 +161,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `verdict_notes` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties_implied` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `element_operations` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `graph_cutoff_warnings` | bound | not bound | bound | not bound | bound | bound | bound | bound |
 | `unit_system` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_annotating_metadata` | bound | bound | bound | bound | bound | bound | bound | bound |

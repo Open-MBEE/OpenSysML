@@ -136,6 +136,12 @@ read.get("connectorEnd").orElseThrow().unsupported();    // why a property has n
 model.elementProperties("Demo::Pair::@2");               // an unnamed member by position; no names reads every property
 model.elementPropertiesWithImplied(Lookup.ELEMENT_ID, endId, "ownedReferenceSubsetting");  // implied relationships read as elements (element_properties_implied)
 
+OperationResult result = model.invokeOperation(          // a metamodel operation by its specification name (element_operations)
+    "Demo::Pair", "specializes", OperationResult.Argument.elements("supertype", "Demo::Unit"));
+result.value();                  // Optional<PropertyValue>; values() and elements() for a collection
+result.unsupported();            // why there is no answer; empty when answered
+model.invokeOperation(Lookup.ELEMENT_ID, endId, "allSupertypes");
+
 Instantiation built = model.instantiate("Demo::sedan");
 Instance engine = built.resolve(reference).orElseThrow();
 engine.reachedBy();              // Optional<Instance.Reach>: owner id, feature, index, path; empty for the root
@@ -154,9 +160,9 @@ the declared direction, and `asMemberOf` is refused with a `CapabilityException`
 is sent.
 
 `members()` is populated by a service advertising `symbol_members` and empty from one that
-does not; asking for library members, `elementProperties` and `instancePaths` are each refused
-with a `CapabilityException` before anything is sent when the service lacks `symbol_members`,
-`element_properties` or `instance_paths`. `annotatingMetadataIds()` names the metadata usages
+does not; asking for library members, `elementProperties`, `invokeOperation` and `instancePaths`
+are each refused with a `CapabilityException` before anything is sent when the service lacks
+`symbol_members`, `element_properties`, `element_operations` or `instance_paths`. `annotatingMetadataIds()` names the metadata usages
 annotating the symbol: its own `#M` prefixes and body `@M` usages, then the ones naming it in an
 `about` clause elsewhere, which `childIds()` and `members()` leave out; look each up with
 `model.symbol(id)` for its type and attributes. It is empty from a service without

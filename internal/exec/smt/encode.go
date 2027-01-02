@@ -780,17 +780,50 @@ func (e *Encoding) variable(name string, scope *symbols.Scope, within, label str
 }
 
 // canonicalKey is the feature v shares a variable by; nil for a feature of an
-// object the performing object holds, which is that object's own value.
+// object other than the performing one, which is that object's own value.
 func (e *Encoding) canonicalKey(v *solve.Var) *symbols.Symbol {
-	if v.Symbol == nil || e.heldObjects(v) {
+	if v.Symbol == nil || e.otherObject(v) {
 		return nil
 	}
 	return e.held.PerformerFeature(v.Symbol)
 }
 
-// heldObjects reports whether v reads through a feature of the performing object.
+// heldObjects reports whether v reads through a feature of the performing object that holds
+// an object other than the run encoded.
 func (e *Encoding) heldObjects(v *solve.Var) bool {
-	return len(v.Steps) > 1 && e.held.PerformerMember(v.Steps[0].Name) == v.Steps[0]
+	steps := e.ownSteps(v)
+	return len(steps) > 1 && e.held.PerformerMember(steps[0].Name) == steps[0]
+}
+
+// otherObject reports whether v reads a feature of an object other than the performing one:
+// one it holds, or one a usage names.
+func (e *Encoding) otherObject(v *solve.Var) bool {
+	steps := e.ownSteps(v)
+	return len(steps) > 1 && (e.held.PerformerMember(steps[0].Name) == steps[0] || !performed(steps[0]))
+}
+
+// ownRun reports whether v reads a feature of the run encoded through the feature of the
+// performing object that run is a value of (`run.x`).
+func (e *Encoding) ownRun(v *solve.Var) bool {
+	return len(v.Steps) == 2 && len(e.ownSteps(v)) == 1 && e.held.PerformerRuns(v.Steps[0])
+}
+
+// ownSteps is the chain v reads through without the leading steps that name the performing
+// object and the run encoded, whose features are the encoding's own.
+func (e *Encoding) ownSteps(v *solve.Var) []*symbols.Symbol {
+	steps := v.Steps
+	if len(steps) > 1 && e.held.PerformerDenotes(steps[0]) {
+		steps = steps[1:]
+	}
+	if len(steps) == 2 && e.held.PerformerRuns(steps[0]) {
+		steps = steps[1:]
+	}
+	return steps
+}
+
+// performed reports whether sym declares an action or state, whose features its performance holds.
+func performed(sym *symbols.Symbol) bool {
+	return sym.Kind == symbols.SymbolActionUsage || sym.Kind == symbols.SymbolStateUsage
 }
 
 // written is the variable the states carry for the feature name resolves to in scope.
@@ -849,7 +882,7 @@ func (e *Encoding) boolean(node *lower.ExprEntry, scope *symbols.Scope, within, 
 // to the variable the feature's own name declares.
 func (e *Encoding) register(expr *solve.Expression) {
 	visit := func(v *solve.Var) *solve.Term {
-		if _, seen := e.chained[expr]; len(v.Steps) > 1 && !seen {
+		if _, seen := e.chained[expr]; len(v.Steps) > 1 && !seen && !e.ownRun(v) {
 			e.chained[expr] = v
 		}
 		held := e.resolve(v)

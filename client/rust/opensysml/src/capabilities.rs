@@ -96,6 +96,8 @@ pub const CAPABILITY_SYMBOL_WRITTEN_FACTS: &str = "symbol_written_facts";
 /// `GetSymbolRequest.properties`, `include_implied` and `all_supertypes` honoured: the properties
 /// a lookup names are derived on the symbol.
 pub const CAPABILITY_SYMBOL_DERIVED_READS: &str = "symbol_derived_reads";
+/// The `InvokeElementOperation` RPC: a metamodel operation evaluated on an element by its specification name.
+pub const CAPABILITY_ELEMENT_OPERATIONS: &str = "element_operations";
 /// The `GetElementProperties` RPC: an element's metamodel properties by their specification names.
 pub const CAPABILITY_ELEMENT_PROPERTIES: &str = "element_properties";
 /// The `include_implied` of `GetElementPropertiesRequest`, and of a `GetSymbolRequest` naming

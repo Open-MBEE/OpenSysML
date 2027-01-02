@@ -455,6 +455,10 @@ const CapabilityElementProperties = "element_properties"
 // GetElementPropertiesRequest.include_implied: the model read with its implied relationships included.
 const CapabilityElementPropertiesImplied = "element_properties_implied"
 
+// CapabilityElementOperations names the InvokeElementOperation RPC, which evaluates an
+// operation the metamodel declares on one element by its specification name.
+const CapabilityElementOperations = "element_operations"
+
 // CapabilityUnitSystem names the capability of honouring unit_system on Evaluate, EvaluateCalc,
 // ExecuteAction and RunAnalysis: every computed quantity reported in the unit system the request names.
 const CapabilityUnitSystem = "unit_system"
@@ -546,6 +550,7 @@ var capabilities = []string{
 	CapabilityRenderViewRoles,
 	CapabilityParseGraphFormats,
 	CapabilityUserLibrary,
+	CapabilityElementOperations,
 }
 
 type capabilityAvailability struct {

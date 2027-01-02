@@ -229,6 +229,25 @@ internal static class Rendering
         return rendered;
     }
 
+    /// <summary>What a metamodel operation returned, each value in its arm.</summary>
+    internal static Wire.InvokeElementOperationResponse OperationResult(OperationResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return new Wire.InvokeElementOperationResponse
+        {
+            Element = ElementRef(result.Element),
+            Result = new Wire.ElementOperationResult
+            {
+                Name = result.Name,
+                DefiningClass = result.DefiningClass,
+                Many = result.IsMany,
+                Values = { result.Values.Select(PropertyValue) },
+                Unsupported = result.Unsupported,
+            },
+            ExcludedDocuments = { result.ExcludedDocuments.Select(excluded => new Wire.ExcludedDocument { Document = excluded.Document, Error = excluded.Error }) },
+        };
+    }
+
     private static Wire.ElementProperty Property(ElementProperty property) => new()
     {
         Name = property.Name,

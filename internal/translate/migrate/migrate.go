@@ -478,6 +478,8 @@ type migration struct {
 	// lands in a derived id space, by that space's owner; both are read once, on first use.
 	sourceIDs    map[string]bool
 	sourceSpaces map[string]string
+	// sourceShared are the xmi:ids the source writes more than once, read with sourceIDs.
+	sourceShared map[string]bool
 	// givesWay are the elements whose own xmi:id, written as an identity, gives way to an
 	// xmi:id of the document that would be an id derived under it.
 	givesWay map[*sysmlv1.Element]bool

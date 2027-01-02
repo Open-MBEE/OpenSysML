@@ -102,6 +102,45 @@ type Enumeration struct {
 	Literals []string
 }
 
+// Parameter is one parameter of an Operation; Type is a metaclass, an
+// enumeration or a primitive ("Boolean", "String", "Integer", "Real").
+type Parameter struct {
+	Name, Type string
+	Many       bool
+}
+
+// Operation is one operation the metamodel declares; Type and Many describe its result.
+type Operation struct {
+	Name, DefiningClass, Type string
+	Many                      bool
+	Parameters                []Parameter
+}
+
+// QualifiedName is the operation's name qualified by its defining metaclass.
+func (o Operation) QualifiedName() string { return o.DefiningClass + "::" + o.Name }
+
+// Operations returns every declared operation, ordered by defining class, then name.
+func Operations() []Operation {
+	out := make([]Operation, len(operations))
+	for i, operation := range operations {
+		out[i] = operation
+		out[i].Parameters = append([]Parameter(nil), operation.Parameters...)
+	}
+	return out
+}
+
+// OperationOf returns the operation a metaclass declares or inherits under a name.
+// No two ancestors of one metaclass declare the same operation name.
+func OperationOf(metaclass, name string) (Operation, bool) {
+	for _, operation := range operations {
+		if operation.Name == name && IsAncestorOrSelf(metaclass, operation.DefiningClass) {
+			operation.Parameters = append([]Parameter(nil), operation.Parameters...)
+			return operation, true
+		}
+	}
+	return Operation{}, false
+}
+
 // Properties returns every declared property, ordered by IRI.
 func Properties() []Property { return properties }
 

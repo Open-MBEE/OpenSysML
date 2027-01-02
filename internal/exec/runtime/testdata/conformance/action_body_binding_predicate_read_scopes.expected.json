@@ -1,0 +1,14 @@
+{
+  "type": "action",
+  "evaluate": "test::act",
+  "libraries": true,
+  "outputs": {
+    "unset": {"type": "Integer", "value": 2},
+    "n": {"type": "Integer", "value": 4},
+    "fromUnset": {"type": "Integer", "value": 2},
+    "count": {"type": "Integer", "value": 4},
+    "twice": {"type": "Integer", "value": 8},
+    "passes": {"type": "Integer", "value": 123},
+    "nested": {"type": "Integer", "value": 21}
+  }
+}

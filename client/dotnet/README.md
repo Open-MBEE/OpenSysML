@@ -610,6 +610,7 @@ into a model; `HasErrors` says so, and `RequireNoErrors` turns it into a
 | `GetDiagnosticsAsync` | The diagnostics again, under a `DiagnosticsOptions` lint selection |
 | `EvalAsync` / `EvaluateAsync` | The `Value` of an expression, in `EvalOptions.ContextSymbolId`'s scope or against an object of `SubjectSymbolId`; `EvaluateAsync` keeps the diagnostics with it |
 | `ElementPropertiesAsync` | `ElementProperties`: the metamodel properties of one element by their specification names (`inheritedFeature`, `connectorEnd`, …), as the `api-json` element form spells them, or every property the form carries when none is named |
+| `InvokeOperationAsync` | An `OperationResult`: what one metamodel operation (`specializes`, `allSupertypes`, `inheritedMemberships`, …) returned for an element, by its specification name and with `OperationArgument`s by parameter name; an operation that cannot be answered says why in `Unsupported` |
 | `InstantiateAsync` | An `Instantiation`: the object built, every object reachable from it, `Resolve` for the references among their `FeatureValues`, and `FindOwner` for the object holding one |
 | `InstancePathsAsync` / `InstancePathsAtAsync` | `InstancePaths`: every root-relative path that reaches the object of an id, or at an object path, aliases through connector ends and reference usages included, and whether the service cut the list short |
 
@@ -661,7 +662,7 @@ Options a service would silently ignore without its capability are refused first
 `strict_conformance` for `StrictConformance`, `inline_language` for a language named for
 inline notation, `parse_sources`, `parse_sources_affected` for `SourcesOptions.BaseModelHash`,
 `evaluate_subject` for a subject, `symbol_members` for `SymbolOptions.IncludeLibraryMembers`,
-`element_properties` for `ElementPropertiesAsync` and `instance_paths` for `InstancePathsAsync`
+`element_properties` for `ElementPropertiesAsync`, `element_operations` for `InvokeOperationAsync` and `instance_paths` for `InstancePathsAsync`
 and `InstancePathsAtAsync`. A stated `Lookup` and `SymbolOptions.ResolveName` are instead asked in the
 form a service reads: without `symbol_lookup_kind` no kind is stated, and without
 `symbol_name_resolution` a name is read as an id the service reported. A file's notation comes from its extension, so loading

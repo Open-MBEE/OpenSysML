@@ -170,6 +170,9 @@ type Exploration struct {
 	// in one order without a choice point, so fewer orders were run than the
 	// library admits; none when the exploration is complete.
 	Unenumerated []CoverageGap
+	// Unevaluated says why, for each satisfaction that could not be evaluated at a state a run
+	// reached; none when the exploration is complete.
+	Unevaluated []string
 	// Coverage is every state entered and transition taken over all the runs,
 	// not only the witness of each outcome, with how many runs did so.
 	Coverage Coverage
@@ -178,9 +181,12 @@ type Exploration struct {
 	weighted bool
 }
 
-// Complete reports whether every linearization the library admits was run: no
-// budget stopped the exploration and no construct was left unenumerated.
-func (x *Exploration) Complete() bool { return len(x.BudgetsHit) == 0 && len(x.Unenumerated) == 0 }
+// Complete reports whether every linearization the library admits was run and judged: no budget
+// stopped the exploration, no construct was left unenumerated and no satisfaction unevaluated.
+func (x *Exploration) Complete() bool { return x.enumerated() && len(x.Unevaluated) == 0 }
+
+// enumerated reports whether every linearization the library admits was run.
+func (x *Exploration) enumerated() bool { return len(x.BudgetsHit) == 0 && len(x.Unenumerated) == 0 }
 
 // Weighted reports whether a committed run made a weighted choice.
 func (x *Exploration) Weighted() bool { return x.weighted }
@@ -198,7 +204,7 @@ func (x *Exploration) FailedLinearizations() int {
 
 // ProbabilitiesBounded reports whether the outcomes' probabilities are lower
 // bounds while weighted probabilities have unexplored linearizations.
-func (x *Exploration) ProbabilitiesBounded() bool { return !x.Complete() && x.Weighted() }
+func (x *Exploration) ProbabilitiesBounded() bool { return !x.enumerated() && x.Weighted() }
 
 // Status renders how the exploration ended: `complete (N runs)`, or which budget
 // was hit after how many runs and what was left unenumerated.
@@ -223,6 +229,7 @@ func (x *Exploration) Status() string {
 	if len(x.Unenumerated) > 0 {
 		status += "; not enumerated: " + DescribeGaps(x.Unenumerated)
 	}
+	status += describeUnevaluated(x.Unevaluated)
 	if x.ProbabilitiesBounded() {
 		status += "; probabilities are lower bounds"
 	}

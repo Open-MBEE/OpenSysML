@@ -81,3 +81,38 @@ OpenMBEE.OpenSysML.DocumentObject.Generation.get -> long
 OpenMBEE.OpenSysML.DocumentObject.Generation.init -> void
 OpenMBEE.OpenSysML.MigrateOptions.ProjectId.get -> string?
 OpenMBEE.OpenSysML.MigrateOptions.ProjectId.init -> void
+OpenMBEE.OpenSysML.Model.InvokeOperationAsync(string! element, string! operation, System.Collections.Generic.IEnumerable<OpenMBEE.OpenSysML.OperationArgument!>? arguments = null, OpenMBEE.OpenSysML.Lookup lookup = OpenMBEE.OpenSysML.Lookup.Either, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.OperationResult!>!
+OpenMBEE.OpenSysML.OperationArgument
+OpenMBEE.OpenSysML.OperationArgument.<Clone>$() -> OpenMBEE.OpenSysML.OperationArgument!
+OpenMBEE.OpenSysML.OperationArgument.Equals(OpenMBEE.OpenSysML.OperationArgument? other) -> bool
+OpenMBEE.OpenSysML.OperationArgument.Name.get -> string!
+OpenMBEE.OpenSysML.OperationArgument.Values.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.ElementPropertyValue!>
+OpenMBEE.OpenSysML.OperationResult
+OpenMBEE.OpenSysML.OperationResult.<Clone>$() -> OpenMBEE.OpenSysML.OperationResult!
+OpenMBEE.OpenSysML.OperationResult.DefiningClass.get -> string!
+OpenMBEE.OpenSysML.OperationResult.Element.get -> OpenMBEE.OpenSysML.ElementRef!
+OpenMBEE.OpenSysML.OperationResult.Elements.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.ElementRef!>
+OpenMBEE.OpenSysML.OperationResult.Equals(OpenMBEE.OpenSysML.OperationResult? other) -> bool
+OpenMBEE.OpenSysML.OperationResult.ExcludedDocuments.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.ExcludedDocument!>
+OpenMBEE.OpenSysML.OperationResult.IsMany.get -> bool
+OpenMBEE.OpenSysML.OperationResult.IsSupported.get -> bool
+OpenMBEE.OpenSysML.OperationResult.Name.get -> string!
+OpenMBEE.OpenSysML.OperationResult.Unsupported.get -> string!
+OpenMBEE.OpenSysML.OperationResult.Value.get -> OpenMBEE.OpenSysML.ElementPropertyValue?
+OpenMBEE.OpenSysML.OperationResult.Values.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.ElementPropertyValue!>
+const OpenMBEE.OpenSysML.Capabilities.ElementOperations = "element_operations" -> string!
+override OpenMBEE.OpenSysML.OperationArgument.Equals(object? obj) -> bool
+override OpenMBEE.OpenSysML.OperationArgument.GetHashCode() -> int
+override OpenMBEE.OpenSysML.OperationArgument.ToString() -> string!
+override OpenMBEE.OpenSysML.OperationResult.Equals(object? obj) -> bool
+override OpenMBEE.OpenSysML.OperationResult.GetHashCode() -> int
+override OpenMBEE.OpenSysML.OperationResult.ToString() -> string!
+static OpenMBEE.OpenSysML.OperationArgument.Boolean(string! name, bool value) -> OpenMBEE.OpenSysML.OperationArgument!
+static OpenMBEE.OpenSysML.OperationArgument.Elements(string! name, params string![]! elements) -> OpenMBEE.OpenSysML.OperationArgument!
+static OpenMBEE.OpenSysML.OperationArgument.Real(string! name, double value) -> OpenMBEE.OpenSysML.OperationArgument!
+static OpenMBEE.OpenSysML.OperationArgument.Text(string! name, string! text) -> OpenMBEE.OpenSysML.OperationArgument!
+static OpenMBEE.OpenSysML.OperationArgument.Whole(string! name, long value) -> OpenMBEE.OpenSysML.OperationArgument!
+static OpenMBEE.OpenSysML.OperationArgument.operator !=(OpenMBEE.OpenSysML.OperationArgument? left, OpenMBEE.OpenSysML.OperationArgument? right) -> bool
+static OpenMBEE.OpenSysML.OperationArgument.operator ==(OpenMBEE.OpenSysML.OperationArgument? left, OpenMBEE.OpenSysML.OperationArgument? right) -> bool
+static OpenMBEE.OpenSysML.OperationResult.operator !=(OpenMBEE.OpenSysML.OperationResult? left, OpenMBEE.OpenSysML.OperationResult? right) -> bool
+static OpenMBEE.OpenSysML.OperationResult.operator ==(OpenMBEE.OpenSysML.OperationResult? left, OpenMBEE.OpenSysML.OperationResult? right) -> bool

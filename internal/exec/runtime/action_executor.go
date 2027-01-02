@@ -203,7 +203,12 @@ func newActionExecutorOf(
 	performed, action *symbols.Symbol,
 	self, occurrence *Instance,
 ) (*ActionExecutor, error) {
-	return newActionExecutorOfGraph(ctx, performed, action, self, occurrence, nil)
+	exec, err := newActionExecutorOfGraph(ctx, performed, action, self, occurrence, nil)
+	if err != nil {
+		return nil, err
+	}
+	ctx.noteOwnedRun(self, action, ownedRun{action: exec})
+	return exec, nil
 }
 
 func newActionExecutorOfGraph(
@@ -3860,6 +3865,11 @@ type Held struct {
 	stated map[*symbols.Symbol]bool
 	// subsetting names, for a feature of the performing object, one it subsets or is subset by.
 	subsetting map[string]string
+	// runs is the feature of the performing object the action's run is a value of, which the
+	// object does not perform (see ownedRun); nil for none.
+	runs *symbols.Symbol
+	// denoted is the usage whose object the performing object is, nil for none.
+	denoted *symbols.Symbol
 }
 
 // performerValue is what the performing object holds for one of its attributes.
@@ -3887,7 +3897,41 @@ func (e *ActionExecutor) Held() Held {
 		members:    e.performerMembers(),
 		stated:     e.performerStated(),
 		subsetting: e.performerSubsetting(),
+		runs:       e.performerRuns(),
+		denoted:    e.performerDenoted(),
 	}
+}
+
+// performerDenoted is the usage whose object the performing object is, nil for none.
+func (e *ActionExecutor) performerDenoted() *symbols.Symbol {
+	if e.self == nil || !e.ctx.denotesOccurrence(e.self) {
+		return nil
+	}
+	return e.self.Type
+}
+
+// PerformerDenotes reports whether sym is the usage whose object the performing object is.
+func (h Held) PerformerDenotes(sym *symbols.Symbol) bool {
+	return sym != nil && h.denoted == sym
+}
+
+// performerRuns is the feature of the performing object this run is a value of, nil for none.
+func (e *ActionExecutor) performerRuns() *symbols.Symbol {
+	if e.self == nil {
+		return nil
+	}
+	for _, run := range e.self.runs {
+		if run.action == e {
+			return run.feature.Feature.Symbol
+		}
+	}
+	return nil
+}
+
+// PerformerRuns reports whether the action's run is a value of sym, a feature of the performing
+// object it does not perform: what the run holds is what is read through that feature.
+func (h Held) PerformerRuns(sym *symbols.Symbol) bool {
+	return sym != nil && h.runs == sym
 }
 
 // performerMembers names each feature the performing object holds; nil without one.

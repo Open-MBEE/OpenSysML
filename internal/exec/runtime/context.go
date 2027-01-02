@@ -189,6 +189,8 @@ type Context struct {
 	// coverageGaps holds the constructs this run performed in one order without
 	// a choice point, recorded once each (coverage_gap.go).
 	coverageGaps map[CoverageGap]bool
+	// unevaluated holds, by satisfaction, why one could not be evaluated at a state reached.
+	unevaluated map[*symbols.Symbol]string
 	// coverage holds the states this run entered and the transitions it took,
 	// qualified by the object running the machine, whether or not it is traced.
 	coverage map[coverageKey]CoverageEntry
@@ -2757,6 +2759,12 @@ func (ctx *Context) startStateRun(stateMachine *symbols.Symbol, self *Instance, 
 	}
 	if err := exec.initialize(); err != nil {
 		return exec, fmt.Errorf("initialize state machine: %w", err)
+	}
+	// An exploration may observe the machine where its start left it, no unit of its work run.
+	if ctx.scheduling().policy.kind == scheduleExplore {
+		if err := assertedViolation(exec); err != nil {
+			return exec, fmt.Errorf("initialize state machine: %w", err)
+		}
 	}
 	return exec, nil
 }

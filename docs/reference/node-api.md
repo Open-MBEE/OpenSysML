@@ -86,6 +86,7 @@ derived.property("owner")?.elements;         // ElementProperty, as elementPrope
 derived.allSupertypes;                       // every direct and indirect supertype (TypeRef)
 await model.elementProperties({ name: "Demo::Car" }, "inheritedFeature"); // metamodel properties by spec name
 await model.elementProperties({ id: car.id });                            // ... of the element an id names
+await model.invokeOperation("Demo::Car", "specializes", { supertype: "Demo::Vehicle" }); // a metamodel operation by spec name
 for await (const symbol of model.walk()) {}  // breadth-first from the root
 
 const value = await model.eval("2 + 2");                       // SysMLValue
@@ -111,7 +112,7 @@ service states the declared direction, and `memberOf` is refused before asking.
 Members need the `symbol_members` capability (a symbol from an older service enumerates none,
 and `includeLibraryMembers` is refused before asking), a lookup's `properties` and `allSupertypes`
 need `symbol_derived_reads` (and `includeImplied: true` beside `properties` needs
-`element_properties_implied`), `elementProperties` needs
+`element_properties_implied`), `invokeOperation` needs `element_operations`, `elementProperties` needs
 `element_properties` (and `element_properties_implied` for `includeImplied: true` beside
 `{ name }`, `{ id }` or `{ element }`, which reads the implied relationships as elements) and
 `instancePaths` needs `instance_paths`. `getInstance` takes a bigint ID or a string path

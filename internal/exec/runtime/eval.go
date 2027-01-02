@@ -261,6 +261,21 @@ func readLive(snapshots, frames []frame) {
 	}
 }
 
+// trackedFrames are frames with the store of each made while a value is being derived,
+// as a read of one then makes it, so a snapshot taken of them tracks what it copies.
+func (ec *EvalContext) trackedFrames(frames []frame) []frame {
+	if len(ec.ctx.deriving) == 0 {
+		return frames
+	}
+	out := slices.Clone(frames)
+	for i := range out {
+		if out[i].cells == nil && out[i].ensureCells != nil {
+			out[i].cells = out[i].ensureCells()
+		}
+	}
+	return out
+}
+
 // snapshotFrames copies the bindings of frames, which their runs may reuse or drop.
 func snapshotFrames(frames []frame) []frame {
 	if len(frames) == 0 {
@@ -276,6 +291,7 @@ func snapshotFrames(frames []frame) []frame {
 // snapshotOver is snapshotFrames of frames inside around, each bound value found out of
 // date to be derived from the copies, in which its source changes no more.
 func (ec *EvalContext) snapshotOver(around, frames []frame) []frame {
+	frames = ec.trackedFrames(frames)
 	out := snapshotFrames(frames)
 	for i, f := range frames {
 		if f.cells == nil {

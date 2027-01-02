@@ -185,16 +185,17 @@ var startViolations = []struct {
 `},
 }
 
-// unperformedActionModel: run is an action of Counter the object does not perform, so
-// c.run names no performance of obj and the condition reads x as declared.
+// unperformedActionModel: creating obj starts no run, so c.run names the run asked for on obj.
 const unperformedActionModel = `package P {
 	private import ScalarValues::*;
 	requirement def Bounded { subject c : Counter; require constraint { c.run.x <= 3 } }
 	part def Counter {
 		satisfy requirement sat : Bounded;
+		constraint bound { run.x <= 3 }
 		action run { attribute x : Integer := 0; first start; then action bump { assign x := 5; } then done; }
 	}
 	part obj : Counter;
+	constraint objBound { obj.run.x <= 3 }
 }
 `
 
@@ -266,6 +267,34 @@ const dividedMachineModel = `package P {
 }
 `
 
+// startedMachineModel: machines no object exhibits, each judged in the state its start leaves.
+const startedMachineModel = `package P {
+	private import ScalarValues::*;
+	state def Raising { attribute x : Integer := 0; entry; then busy; state busy { entry action { assign x := 5; } } }
+	state def Resting { attribute x : Integer := 0; entry; then busy; state busy; }
+	state def Blank { attribute x : Integer; entry; then busy; state busy; }
+	requirement def HighLimit { subject c : High; require constraint { c.run.x <= 3 } }
+	requirement def LowLimit { subject c : Low; require constraint { c.run.x <= 3 } }
+	requirement def UnsetLimit { subject c : Unset; require constraint { c.run.x <= 3 } }
+	part def High { satisfy requirement sat : HighLimit; state run : Raising; }
+	part def Low { satisfy requirement sat : LowLimit; state run : Resting; }
+	part def Unset { satisfy requirement sat : UnsetLimit; state run : Blank; }
+	requirement def OwnLimit { subject c : Own; require constraint { c.n <= 3 } }
+	part def Own {
+		attribute n : Integer := 0;
+		satisfy requirement sat : OwnLimit;
+		state run { entry; then busy; state busy { entry action { assign n := 5; } } }
+	}
+	part def Asserting {
+		state run { attribute x : Integer := 0; assert constraint small { x <= 3 } entry; then busy; state busy { entry action { assign x := 5; } } }
+	}
+	part own : Own;
+	part asserting : Asserting;
+	part high : High;
+	part low : Low;
+	part unset : Unset;
+}`
+
 // TestPerformerSatisfactionCommands pins each command's answer for a satisfaction the performing
 // object's type states; -engine smt decides it and a property named beside it.
 func TestPerformerSatisfactionCommands(t *testing.T) {
@@ -323,11 +352,109 @@ func TestPerformerSatisfactionCommands(t *testing.T) {
 			"-engine", "check", "-action", "P::Counter::run P::obj", model)
 	})
 
-	// A known limit: a requirement reads a feature of an action its subject does not perform as declared.
-	t.Run("UnperformedActionFeatureReadsAsDeclared", func(t *testing.T) {
+	t.Run("ExploreJudgesTheStateAMachineStartsIn", func(t *testing.T) {
+		model := write(t, startedMachineModel)
+		const violated = "satisfaction satisfy sat: require condition evaluated to false: c.run.x <= 3"
+		run(t, 1, "violation: satisfy sat is false after 0 moves", "-engine", "check", "-state", "P::High::run P::high", model)
+		run(t, 1, violated, "-engine", "explore", "-state", "P::High::run P::high", model)
+		run(t, 1, "violation: satisfy sat is false after 0 moves", "-engine", "check", "-state", "P::Own::run P::own", model)
+		run(t, 1, "satisfaction satisfy sat: require condition evaluated to false: c.n <= 3", "-engine", "explore", "-state", "P::Own::run P::own", model)
+		run(t, 1, "is false after 0 moves", "-engine", "check", "-state", "P::Asserting::run P::asserting", model)
+		run(t, 1, "constraint small", "-engine", "explore", "-state", "P::Asserting::run P::asserting", model)
+		run(t, 2, "not every satisfaction evaluated", "-engine", "check", "-state", "P::Unset::run P::unset", model)
+		run(t, 2, "not evaluated: satisfaction satisfy sat", "-engine", "explore", "-state", "P::Unset::run P::unset", model)
+		run(t, 0, "no violation, exhaustive", "-engine", "check", "-state", "P::Low::run P::low", model)
+		run(t, 0, "complete (1 runs)", "-engine", "explore", "-state", "P::Low::run P::low", model)
+	})
+
+	t.Run("UnperformedActionFeatureReadsTheRun", func(t *testing.T) {
+		needsSolver(t)
 		model := write(t, unperformedActionModel)
-		run(t, 0, "no violation, exhaustive (4 states, 3 moves, depth 3)", "-engine", "check", "-action", "P::Counter::run P::obj", model)
-		run(t, 0, "x = 5", "-instantiate", "P::obj", "-action", "P::Counter::run P::obj", model)
+		const sat = "require condition evaluated to false: c.run.x <= 3"
+		run(t, 1, "violation: satisfy sat is false after 2 moves", "-engine", "check", "-action", "P::Counter::run P::obj", model)
+		run(t, 1, "error: satisfaction satisfy sat: "+sat, "-engine", "explore", "-action", "P::Counter::run P::obj", model)
+		run(t, 2, "execution failed: satisfaction satisfy sat: "+sat, "-instantiate", "P::obj", "-action", "P::Counter::run P::obj", model)
+		run(t, 1, "at step 2: satisfaction satisfy sat: "+sat, "-engine", "smt", "-action", "P::Counter::run P::obj", model)
+		run(t, 1, "all: check violated (witnessed), smt violated (witnessed)", "-engine", "all", "-action", "P::Counter::run P::obj", "-check-property", "P::Counter::bound", model)
+		holds := write(t, strings.Replace(unperformedActionModel, "x := 5", "x := 3", 1))
+		run(t, 0, "no violation, exhaustive", "-engine", "check", "-action", "P::Counter::run P::obj", holds)
+		run(t, 0, "standing: holds (proved over schedules: inputs as written, checking satisfy sat)", "-engine", "smt", "-action", "P::Counter::run P::obj", holds)
+	})
+
+	t.Run("EnginesAgreeHoweverTheSatisfactionReachesTheRun", func(t *testing.T) {
+		needsSolver(t)
+		const derived = "attribute x : Integer := 0; attribute y : Integer = x * 2;"
+		for _, tc := range []struct {
+			name, action, reads string
+			replace             []string
+		}{
+			{"DerivedInTheAction", "P::Counter::run P::obj", "c.run.y", []string{"c.run.x", "c.run.y", "attribute x : Integer := 0;", derived}},
+			{"DerivedOnTheObject", "P::Counter::run P::obj", "c.twice", []string{"c.run.x", "c.twice", "satisfy requirement", "attribute twice : Integer = run.x * 2; satisfy requirement"}},
+			{"Redefined", "P::Sub::go P::obj", "c.run.x", []string{"constraint objBound { obj.run.x <= 3 }", "", "part obj : Counter;",
+				"part def Sub :> Counter { action go :>> run { first start; then action raise { assign x := 9; } then done; } } part obj : Sub;"}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				model := write(t, strings.NewReplacer(tc.replace...).Replace(unperformedActionModel))
+				run(t, 1, "violation: satisfy sat is false after 2 moves", "-engine", "check", "-action", tc.action, model)
+				run(t, 1, "error: satisfaction satisfy sat: ", "-engine", "explore", "-action", tc.action, model)
+				run(t, 1, "at step 2: satisfaction satisfy sat: require condition evaluated to false: "+tc.reads+" <= 3",
+					"-engine", "smt", "-action", tc.action, model)
+			})
+		}
+	})
+
+	t.Run("NoEngineClaimsARequirementItCouldNotEvaluate", func(t *testing.T) {
+		for _, tc := range []struct {
+			name, why string
+			replace   []string
+		}{
+			{"ASubsettingActionHeldToo", "operator '<=' is not defined for a sequence and an Integer",
+				[]string{"satisfy requirement", "action s :> run { first start; then done; } satisfy requirement", "constraint bound { run.x <= 3 }", ""}},
+			{"NoValueYet", "no value for feature c.run.x", []string{"attribute x : Integer := 0;", "attribute x : Integer;", "x := 5", "x := 2"}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				model := write(t, strings.NewReplacer(tc.replace...).Replace(unperformedActionModel))
+				run(t, 2, "no violation found, not every satisfaction evaluated", "-engine", "check", "-action", "P::Counter::run P::obj", model)
+				run(t, 2, "standing: not covered (satisfaction satisfy sat: require condition evaluation failed: ", "-engine", "check", "-action", "P::Counter::run P::obj", model)
+				run(t, 2, "incomplete after 1 runs; not evaluated: satisfaction satisfy sat: ", "-engine", "explore", "-action", "P::Counter::run P::obj", model)
+				run(t, 2, tc.why, "-engine", "explore", "-action", "P::Counter::run P::obj", model)
+			})
+		}
+		needsSolver(t)
+		model := write(t, strings.Replace(unperformedActionModel, "satisfy requirement", "action s :> run { first start; then done; } satisfy requirement", 1))
+		run(t, 2, "`run` and `s` of the performing object are related by subsetting", "-engine", "smt", "-action", "P::Counter::run P::obj", model)
+	})
+
+	t.Run("SMTLeavesAFeatureOfAnotherRunNotCovered", func(t *testing.T) {
+		needsSolver(t)
+		for _, tc := range []struct{ name, members, condition, reads string }{
+			{"OfAnotherObject", "part other : Counter;", "obj.run.x == other.run.x", "P::other.run.x"},
+			{"AttributeOfAnotherObject", "part other : Counter;", "other.n == obj.n", "P::other.n"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				model := write(t, strings.NewReplacer("satisfy requirement sat : Bounded;", "attribute n : Integer := 0;",
+					"assign x := 5;", "assign x := 5; assign n := 5;", "obj.run.x <= 3", tc.condition, "part obj : Counter;", "part obj : Counter; "+tc.members).Replace(unperformedActionModel))
+				run(t, 1, "violation: P::objBound is false after 2 moves", "-engine", "check", "-action", "P::Counter::run P::obj", "-check-property", "P::objBound", model)
+				run(t, 2, "constraint objBound: it reads "+tc.reads+", a feature the action does not carry", "-engine", "smt", "-action", "P::Counter::run P::obj", "-check-property", "P::objBound", model)
+			})
+		}
+	})
+
+	// The solver's claim stands only where the interpreter replays it, so the two read one run.
+	t.Run("SolverAndInterpreterAgreeOnAnUnperformedActionFeature", func(t *testing.T) {
+		needsSolver(t)
+		model := write(t, strings.Replace(unperformedActionModel, "satisfy requirement sat : Bounded;", "", 1))
+		holds := write(t, strings.NewReplacer("satisfy requirement sat : Bounded;", "", "x := 5", "x := 3").Replace(unperformedActionModel))
+		for _, property := range []string{"P::Counter::bound", "P::objBound"} {
+			ask := func(wantExit int, want, engine, model string) {
+				t.Helper()
+				run(t, wantExit, want, "-engine", engine, "-action", "P::Counter::run P::obj", "-check-property", property, model)
+			}
+			ask(1, "violation: "+property+" is false after 2 moves", "check", model)
+			ask(1, "at step 2: constraint ", "smt", model)
+			ask(0, "no violation, exhaustive", "check", holds)
+			ask(0, "standing: holds (proved", "smt", holds)
+		}
 	})
 
 	// smt reports the constraint the action asserts; a satisfaction reading the action's own

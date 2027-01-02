@@ -19,41 +19,42 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SysMLService_GetServerInfo_FullMethodName        = "/sysml.SysMLService/GetServerInfo"
-	SysMLService_ParseFile_FullMethodName            = "/sysml.SysMLService/ParseFile"
-	SysMLService_ParseSources_FullMethodName         = "/sysml.SysMLService/ParseSources"
-	SysMLService_GetSymbol_FullMethodName            = "/sysml.SysMLService/GetSymbol"
-	SysMLService_GetDiagnostics_FullMethodName       = "/sysml.SysMLService/GetDiagnostics"
-	SysMLService_Evaluate_FullMethodName             = "/sysml.SysMLService/Evaluate"
-	SysMLService_Instantiate_FullMethodName          = "/sysml.SysMLService/Instantiate"
-	SysMLService_InstancePaths_FullMethodName        = "/sysml.SysMLService/InstancePaths"
-	SysMLService_GetInstance_FullMethodName          = "/sysml.SysMLService/GetInstance"
-	SysMLService_ExecuteAction_FullMethodName        = "/sysml.SysMLService/ExecuteAction"
-	SysMLService_ExecuteState_FullMethodName         = "/sysml.SysMLService/ExecuteState"
-	SysMLService_Convert_FullMethodName              = "/sysml.SysMLService/Convert"
-	SysMLService_Migrate_FullMethodName              = "/sysml.SysMLService/Migrate"
-	SysMLService_ApplyEdits_FullMethodName           = "/sysml.SysMLService/ApplyEdits"
-	SysMLService_VerifyConstraint_FullMethodName     = "/sysml.SysMLService/VerifyConstraint"
-	SysMLService_VerifyRequirement_FullMethodName    = "/sysml.SysMLService/VerifyRequirement"
-	SysMLService_VerifySatisfaction_FullMethodName   = "/sysml.SysMLService/VerifySatisfaction"
-	SysMLService_ValidateInstance_FullMethodName     = "/sysml.SysMLService/ValidateInstance"
-	SysMLService_EvaluateCalc_FullMethodName         = "/sysml.SysMLService/EvaluateCalc"
-	SysMLService_RunAnalysis_FullMethodName          = "/sysml.SysMLService/RunAnalysis"
-	SysMLService_CheckBehavior_FullMethodName        = "/sysml.SysMLService/CheckBehavior"
-	SysMLService_RunSweep_FullMethodName             = "/sysml.SysMLService/RunSweep"
-	SysMLService_RunRuns_FullMethodName              = "/sysml.SysMLService/RunRuns"
-	SysMLService_SelfCheck_FullMethodName            = "/sysml.SysMLService/SelfCheck"
-	SysMLService_RecordRun_FullMethodName            = "/sysml.SysMLService/RecordRun"
-	SysMLService_ListEngines_FullMethodName          = "/sysml.SysMLService/ListEngines"
-	SysMLService_Query_FullMethodName                = "/sysml.SysMLService/Query"
-	SysMLService_GetElementProperties_FullMethodName = "/sysml.SysMLService/GetElementProperties"
-	SysMLService_RunDocumentQuery_FullMethodName     = "/sysml.SysMLService/RunDocumentQuery"
-	SysMLService_RenderDocument_FullMethodName       = "/sysml.SysMLService/RenderDocument"
-	SysMLService_RenderView_FullMethodName           = "/sysml.SysMLService/RenderView"
-	SysMLService_ExportGraphs_FullMethodName         = "/sysml.SysMLService/ExportGraphs"
-	SysMLService_ImportData_FullMethodName           = "/sysml.SysMLService/ImportData"
-	SysMLService_ImportDiagram_FullMethodName        = "/sysml.SysMLService/ImportDiagram"
-	SysMLService_CompareResults_FullMethodName       = "/sysml.SysMLService/CompareResults"
+	SysMLService_GetServerInfo_FullMethodName          = "/sysml.SysMLService/GetServerInfo"
+	SysMLService_ParseFile_FullMethodName              = "/sysml.SysMLService/ParseFile"
+	SysMLService_ParseSources_FullMethodName           = "/sysml.SysMLService/ParseSources"
+	SysMLService_GetSymbol_FullMethodName              = "/sysml.SysMLService/GetSymbol"
+	SysMLService_GetDiagnostics_FullMethodName         = "/sysml.SysMLService/GetDiagnostics"
+	SysMLService_Evaluate_FullMethodName               = "/sysml.SysMLService/Evaluate"
+	SysMLService_Instantiate_FullMethodName            = "/sysml.SysMLService/Instantiate"
+	SysMLService_InstancePaths_FullMethodName          = "/sysml.SysMLService/InstancePaths"
+	SysMLService_GetInstance_FullMethodName            = "/sysml.SysMLService/GetInstance"
+	SysMLService_ExecuteAction_FullMethodName          = "/sysml.SysMLService/ExecuteAction"
+	SysMLService_ExecuteState_FullMethodName           = "/sysml.SysMLService/ExecuteState"
+	SysMLService_Convert_FullMethodName                = "/sysml.SysMLService/Convert"
+	SysMLService_Migrate_FullMethodName                = "/sysml.SysMLService/Migrate"
+	SysMLService_ApplyEdits_FullMethodName             = "/sysml.SysMLService/ApplyEdits"
+	SysMLService_VerifyConstraint_FullMethodName       = "/sysml.SysMLService/VerifyConstraint"
+	SysMLService_VerifyRequirement_FullMethodName      = "/sysml.SysMLService/VerifyRequirement"
+	SysMLService_VerifySatisfaction_FullMethodName     = "/sysml.SysMLService/VerifySatisfaction"
+	SysMLService_ValidateInstance_FullMethodName       = "/sysml.SysMLService/ValidateInstance"
+	SysMLService_EvaluateCalc_FullMethodName           = "/sysml.SysMLService/EvaluateCalc"
+	SysMLService_RunAnalysis_FullMethodName            = "/sysml.SysMLService/RunAnalysis"
+	SysMLService_CheckBehavior_FullMethodName          = "/sysml.SysMLService/CheckBehavior"
+	SysMLService_RunSweep_FullMethodName               = "/sysml.SysMLService/RunSweep"
+	SysMLService_RunRuns_FullMethodName                = "/sysml.SysMLService/RunRuns"
+	SysMLService_SelfCheck_FullMethodName              = "/sysml.SysMLService/SelfCheck"
+	SysMLService_RecordRun_FullMethodName              = "/sysml.SysMLService/RecordRun"
+	SysMLService_ListEngines_FullMethodName            = "/sysml.SysMLService/ListEngines"
+	SysMLService_Query_FullMethodName                  = "/sysml.SysMLService/Query"
+	SysMLService_GetElementProperties_FullMethodName   = "/sysml.SysMLService/GetElementProperties"
+	SysMLService_InvokeElementOperation_FullMethodName = "/sysml.SysMLService/InvokeElementOperation"
+	SysMLService_RunDocumentQuery_FullMethodName       = "/sysml.SysMLService/RunDocumentQuery"
+	SysMLService_RenderDocument_FullMethodName         = "/sysml.SysMLService/RenderDocument"
+	SysMLService_RenderView_FullMethodName             = "/sysml.SysMLService/RenderView"
+	SysMLService_ExportGraphs_FullMethodName           = "/sysml.SysMLService/ExportGraphs"
+	SysMLService_ImportData_FullMethodName             = "/sysml.SysMLService/ImportData"
+	SysMLService_ImportDiagram_FullMethodName          = "/sysml.SysMLService/ImportDiagram"
+	SysMLService_CompareResults_FullMethodName         = "/sysml.SysMLService/CompareResults"
 )
 
 // SysMLServiceClient is the client API for SysMLService service.
@@ -165,6 +166,9 @@ type SysMLServiceClient interface {
 	// element form (Convert to api-json) spells them, without converting the
 	// whole model. Reported as the "element_properties" capability.
 	GetElementProperties(ctx context.Context, in *GetElementPropertiesRequest, opts ...grpc.CallOption) (*GetElementPropertiesResponse, error)
+	// Evaluate one operation the metamodel declares on an element, by its specification name
+	// (Type::specializes), with implied relationships included. Capability "element_operations".
+	InvokeElementOperation(ctx context.Context, in *InvokeElementOperationRequest, opts ...grpc.CallOption) (*InvokeElementOperationResponse, error)
 	// Run a document query named by query_id or written in inline_query as typed rows, the answer
 	// the REPL's %run-query gives; capabilities "document_query" and "inline_document_query".
 	RunDocumentQuery(ctx context.Context, in *RunDocumentQueryRequest, opts ...grpc.CallOption) (*RunDocumentQueryResponse, error)
@@ -481,6 +485,16 @@ func (c *sysMLServiceClient) GetElementProperties(ctx context.Context, in *GetEl
 	return out, nil
 }
 
+func (c *sysMLServiceClient) InvokeElementOperation(ctx context.Context, in *InvokeElementOperationRequest, opts ...grpc.CallOption) (*InvokeElementOperationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(InvokeElementOperationResponse)
+	err := c.cc.Invoke(ctx, SysMLService_InvokeElementOperation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *sysMLServiceClient) RunDocumentQuery(ctx context.Context, in *RunDocumentQueryRequest, opts ...grpc.CallOption) (*RunDocumentQueryResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RunDocumentQueryResponse)
@@ -660,6 +674,9 @@ type SysMLServiceServer interface {
 	// element form (Convert to api-json) spells them, without converting the
 	// whole model. Reported as the "element_properties" capability.
 	GetElementProperties(context.Context, *GetElementPropertiesRequest) (*GetElementPropertiesResponse, error)
+	// Evaluate one operation the metamodel declares on an element, by its specification name
+	// (Type::specializes), with implied relationships included. Capability "element_operations".
+	InvokeElementOperation(context.Context, *InvokeElementOperationRequest) (*InvokeElementOperationResponse, error)
 	// Run a document query named by query_id or written in inline_query as typed rows, the answer
 	// the REPL's %run-query gives; capabilities "document_query" and "inline_document_query".
 	RunDocumentQuery(context.Context, *RunDocumentQueryRequest) (*RunDocumentQueryResponse, error)
@@ -779,6 +796,9 @@ func (UnimplementedSysMLServiceServer) Query(context.Context, *QueryRequest) (*Q
 }
 func (UnimplementedSysMLServiceServer) GetElementProperties(context.Context, *GetElementPropertiesRequest) (*GetElementPropertiesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetElementProperties not implemented")
+}
+func (UnimplementedSysMLServiceServer) InvokeElementOperation(context.Context, *InvokeElementOperationRequest) (*InvokeElementOperationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method InvokeElementOperation not implemented")
 }
 func (UnimplementedSysMLServiceServer) RunDocumentQuery(context.Context, *RunDocumentQueryRequest) (*RunDocumentQueryResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RunDocumentQuery not implemented")
@@ -1326,6 +1346,24 @@ func _SysMLService_GetElementProperties_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SysMLService_InvokeElementOperation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(InvokeElementOperationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SysMLServiceServer).InvokeElementOperation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SysMLService_InvokeElementOperation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SysMLServiceServer).InvokeElementOperation(ctx, req.(*InvokeElementOperationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _SysMLService_RunDocumentQuery_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RunDocumentQueryRequest)
 	if err := dec(in); err != nil {
@@ -1570,6 +1608,10 @@ var SysMLService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetElementProperties",
 			Handler:    _SysMLService_GetElementProperties_Handler,
+		},
+		{
+			MethodName: "InvokeElementOperation",
+			Handler:    _SysMLService_InvokeElementOperation_Handler,
 		},
 		{
 			MethodName: "RunDocumentQuery",

@@ -61,8 +61,8 @@ type VerdictOutcome struct {
 	Witness []string
 }
 
-// VerdictExploration is how an exploration ended: whether every linearization
-// within the budget was run, and which budget stopped it when not.
+// VerdictExploration is how an exploration ended: whether every linearization within the budget
+// was run and every satisfaction evaluated, and which budget stopped it when not.
 type VerdictExploration struct {
 	Complete             bool
 	Runs                 int

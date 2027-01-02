@@ -985,6 +985,54 @@ class ElementPropertyValue(_message.Message):
     number: str
     def __init__(self, element: _Optional[_Union[ElementRef, _Mapping]] = ..., string_value: _Optional[str] = ..., bool_value: _Optional[bool] = ..., int_value: _Optional[int] = ..., real_value: _Optional[float] = ..., number: _Optional[str] = ...) -> None: ...
 
+class InvokeElementOperationRequest(_message.Message):
+    __slots__ = ("model_hash", "element_id", "lookup", "operation", "arguments")
+    MODEL_HASH_FIELD_NUMBER: _ClassVar[int]
+    ELEMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    LOOKUP_FIELD_NUMBER: _ClassVar[int]
+    OPERATION_FIELD_NUMBER: _ClassVar[int]
+    ARGUMENTS_FIELD_NUMBER: _ClassVar[int]
+    model_hash: str
+    element_id: str
+    lookup: LookupKind
+    operation: str
+    arguments: _containers.RepeatedCompositeFieldContainer[ElementOperationArgument]
+    def __init__(self, model_hash: _Optional[str] = ..., element_id: _Optional[str] = ..., lookup: _Optional[_Union[LookupKind, str]] = ..., operation: _Optional[str] = ..., arguments: _Optional[_Iterable[_Union[ElementOperationArgument, _Mapping]]] = ...) -> None: ...
+
+class ElementOperationArgument(_message.Message):
+    __slots__ = ("name", "values")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    VALUES_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    values: _containers.RepeatedCompositeFieldContainer[ElementPropertyValue]
+    def __init__(self, name: _Optional[str] = ..., values: _Optional[_Iterable[_Union[ElementPropertyValue, _Mapping]]] = ...) -> None: ...
+
+class InvokeElementOperationResponse(_message.Message):
+    __slots__ = ("element", "result", "error", "excluded_documents")
+    ELEMENT_FIELD_NUMBER: _ClassVar[int]
+    RESULT_FIELD_NUMBER: _ClassVar[int]
+    ERROR_FIELD_NUMBER: _ClassVar[int]
+    EXCLUDED_DOCUMENTS_FIELD_NUMBER: _ClassVar[int]
+    element: ElementRef
+    result: ElementOperationResult
+    error: str
+    excluded_documents: _containers.RepeatedCompositeFieldContainer[ExcludedDocument]
+    def __init__(self, element: _Optional[_Union[ElementRef, _Mapping]] = ..., result: _Optional[_Union[ElementOperationResult, _Mapping]] = ..., error: _Optional[str] = ..., excluded_documents: _Optional[_Iterable[_Union[ExcludedDocument, _Mapping]]] = ...) -> None: ...
+
+class ElementOperationResult(_message.Message):
+    __slots__ = ("name", "defining_class", "many", "values", "unsupported")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    DEFINING_CLASS_FIELD_NUMBER: _ClassVar[int]
+    MANY_FIELD_NUMBER: _ClassVar[int]
+    VALUES_FIELD_NUMBER: _ClassVar[int]
+    UNSUPPORTED_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    defining_class: str
+    many: bool
+    values: _containers.RepeatedCompositeFieldContainer[ElementPropertyValue]
+    unsupported: str
+    def __init__(self, name: _Optional[str] = ..., defining_class: _Optional[str] = ..., many: _Optional[bool] = ..., values: _Optional[_Iterable[_Union[ElementPropertyValue, _Mapping]]] = ..., unsupported: _Optional[str] = ...) -> None: ...
+
 class DiagnosticsRequest(_message.Message):
     __slots__ = ("model_hash", "disable_lint", "enable_lint", "user_library", "strict_conformance")
     MODEL_HASH_FIELD_NUMBER: _ClassVar[int]

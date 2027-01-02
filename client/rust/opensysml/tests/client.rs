@@ -9,7 +9,8 @@ use std::time::Duration;
 
 use opensysml::{
     wire, Complex, Connection, ElementRead, Error, EvalOptions, Function, Lookup, Magnitude,
-    Symbol, SymbolOptions, Value, Vector,
+    OperationArgument, PropertyValue, Symbol, SymbolOptions, Value, Vector,
+    CAPABILITY_ELEMENT_OPERATIONS,
 };
 
 fn service_or_skip() -> Option<Connection> {
@@ -973,6 +974,74 @@ fn killing_the_parent_leaves_no_private_service() {
         thread::sleep(Duration::from_millis(100));
     }
     panic!("private service {pid} survived parent SIGKILL");
+}
+
+#[test]
+fn metamodel_operations_are_invoked_by_their_specification_names() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    assert!(connection.capabilities().has(CAPABILITY_ELEMENT_OPERATIONS));
+    let model = connection
+        .parse_content(
+            "package EO {
+                port def CmdPort { out attribute cmd : ScalarValues::Integer; }
+                part def Unit { port p : CmdPort; }
+                part def Pair :> Unit { part u1 : Unit; }
+            }",
+            &Default::default(),
+        )
+        .unwrap_or_else(|error| panic!("parse failed: {error}"));
+    let invoke = |element: &str, operation: &str, arguments: &[OperationArgument]| {
+        model
+            .invoke_operation(element, operation, arguments)
+            .unwrap_or_else(|error| panic!("{operation} of {element} failed: {error}"))
+    };
+
+    let supertype = OperationArgument::elements("supertype", &["EO::Unit"]);
+    let specializes = invoke("EO::Pair", "specializes", &[supertype]);
+    assert_eq!(specializes.defining_class, "Type");
+    assert_eq!(specializes.element.metaclass, "PartDefinition");
+    assert_eq!(specializes.value(), Some(&PropertyValue::Bool(true)));
+
+    let supertypes = model
+        .invoke_operation_of("EO::Pair", Lookup::QualifiedName, "allSupertypes", &[])
+        .unwrap_or_else(|error| panic!("allSupertypes failed: {error}"));
+    assert!(supertypes.many);
+    let names: Vec<&str> = supertypes
+        .elements()
+        .iter()
+        .map(|element| element.qualified_name.as_str())
+        .collect();
+    for want in ["EO::Pair", "EO::Unit", "Parts::Part"] {
+        assert!(names.contains(&want), "{want} in {names:?}");
+    }
+    let unit = supertypes
+        .elements()
+        .into_iter()
+        .find(|element| element.qualified_name == "EO::Unit")
+        .expect("Unit is a supertype");
+    let by_id = OperationArgument::elements("supertype", &[&unit.id]);
+    assert_eq!(
+        invoke("EO::Pair", "specializes", &[by_id]).value(),
+        Some(&PropertyValue::Bool(true))
+    );
+
+    let feature = OperationArgument::elements("feature", &["EO::CmdPort::cmd"]);
+    assert_eq!(
+        invoke("EO::CmdPort", "directionOf", &[feature]).value(),
+        Some(&PropertyValue::String("out".to_owned()))
+    );
+
+    let undeclared = invoke("EO::Pair", "isSubactionUsage", &[]);
+    assert!(!undeclared.supported() && undeclared.values.is_empty());
+    assert!(undeclared.unsupported.contains("isSubactionUsage"));
+    let unfit = invoke("EO::Pair", "inheritedMemberships", &[]);
+    assert!(unfit.unsupported.contains("excludeImplied"), "{unfit:?}");
+    assert!(matches!(
+        model.invoke_operation("EO::Nowhere", "allSupertypes", &[]),
+        Err(Error::SymbolNotFound { .. })
+    ));
 }
 
 #[test]

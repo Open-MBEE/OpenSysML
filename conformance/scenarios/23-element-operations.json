@@ -1,0 +1,361 @@
+{
+  "scenarios": [
+    {
+      "id": "element_operations/specializes_follows_the_specialization_chain",
+      "description": "A type specializes its general, named by qualified name.",
+      "rpc": "InvokeElementOperation",
+      "requires_capabilities": [
+        "element_operations"
+      ],
+      "expect_without_capability": {
+        "status": "UNIMPLEMENTED",
+        "status_message_contains": "element_operations"
+      },
+      "model": {
+        "fixture": "element_properties.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "element_id": "Demo::Pair",
+        "operation": "specializes",
+        "arguments": [
+          {
+            "name": "supertype",
+            "values": [
+              {
+                "element": {
+                  "id": "Demo::Unit"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "response": {
+          "element": {
+            "qualified_name": "Demo::Pair",
+            "metaclass": "PartDefinition"
+          },
+          "result": {
+            "name": "specializes",
+            "defining_class": "Type",
+            "values": [
+              {
+                "bool_value": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "element_operations/specializes_is_false_for_an_unrelated_type",
+      "description": "A type does not specialize one outside its supertypes.",
+      "rpc": "InvokeElementOperation",
+      "requires_capabilities": [
+        "element_operations"
+      ],
+      "expect_without_capability": {
+        "status": "UNIMPLEMENTED",
+        "status_message_contains": "element_operations"
+      },
+      "model": {
+        "fixture": "element_properties.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "element_id": "Demo::Unit",
+        "operation": "specializes",
+        "arguments": [
+          {
+            "name": "supertype",
+            "values": [
+              {
+                "element": {
+                  "id": "Demo::Pair"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "response": {
+          "result": {
+            "name": "specializes",
+            "defining_class": "Type",
+            "values": [
+              {
+                "bool_value": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "element_operations/all_supertypes_include_the_type_and_the_library",
+      "description": "allSupertypes answers the type itself, its generals and the library types they specialize.",
+      "rpc": "InvokeElementOperation",
+      "requires_capabilities": [
+        "element_operations"
+      ],
+      "expect_without_capability": {
+        "status": "UNIMPLEMENTED",
+        "status_message_contains": "element_operations"
+      },
+      "model": {
+        "fixture": "element_properties.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "element_id": "Demo::Pair",
+        "operation": "allSupertypes"
+      },
+      "expect": {
+        "response": {
+          "result": {
+            "name": "allSupertypes",
+            "defining_class": "Type",
+            "many": true
+          }
+        },
+        "contains_all": {
+          "result.values.*.element.qualified_name": [
+            "Demo::Pair",
+            "Demo::Unit",
+            "Parts::Part"
+          ]
+        }
+      }
+    },
+    {
+      "id": "element_operations/inherited_memberships_name_the_generals_members",
+      "description": "inheritedMemberships answers the memberships of the general's features.",
+      "rpc": "InvokeElementOperation",
+      "requires_capabilities": [
+        "element_operations"
+      ],
+      "expect_without_capability": {
+        "status": "UNIMPLEMENTED",
+        "status_message_contains": "element_operations"
+      },
+      "model": {
+        "fixture": "element_properties.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "element_id": "Demo::Pair",
+        "operation": "inheritedMemberships",
+        "arguments": [
+          {
+            "name": "excludeImplied",
+            "values": [
+              {
+                "bool_value": false
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "response": {
+          "result": {
+            "name": "inheritedMemberships",
+            "defining_class": "Type",
+            "many": true
+          }
+        },
+        "min_counts": {
+          "result.values": 1
+        }
+      }
+    },
+    {
+      "id": "element_operations/resolve_finds_an_inherited_member",
+      "description": "A namespace resolves a name it inherits.",
+      "rpc": "InvokeElementOperation",
+      "requires_capabilities": [
+        "element_operations"
+      ],
+      "expect_without_capability": {
+        "status": "UNIMPLEMENTED",
+        "status_message_contains": "element_operations"
+      },
+      "model": {
+        "fixture": "element_properties.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "element_id": "Demo::Pair",
+        "operation": "resolve",
+        "arguments": [
+          {
+            "name": "qualifiedName",
+            "values": [
+              {
+                "string_value": "p"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "response": {
+          "result": {
+            "name": "resolve",
+            "defining_class": "Namespace"
+          }
+        },
+        "counts": {
+          "result.values": 1
+        }
+      }
+    },
+    {
+      "id": "element_operations/direction_of_reads_the_features_direction",
+      "description": "directionOf answers a feature's direction as its enumeration literal.",
+      "rpc": "InvokeElementOperation",
+      "requires_capabilities": [
+        "element_operations"
+      ],
+      "expect_without_capability": {
+        "status": "UNIMPLEMENTED",
+        "status_message_contains": "element_operations"
+      },
+      "model": {
+        "fixture": "element_properties.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "element_id": "Demo::CmdPort",
+        "operation": "directionOf",
+        "arguments": [
+          {
+            "name": "feature",
+            "values": [
+              {
+                "element": {
+                  "id": "Demo::CmdPort::cmd"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "response": {
+          "result": {
+            "name": "directionOf",
+            "defining_class": "Type",
+            "values": [
+              {
+                "string_value": "out"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "element_operations/an_undeclared_operation_says_so",
+      "description": "An operation the metaclass does not declare is unsupported, with the reason.",
+      "rpc": "InvokeElementOperation",
+      "requires_capabilities": [
+        "element_operations"
+      ],
+      "expect_without_capability": {
+        "status": "UNIMPLEMENTED",
+        "status_message_contains": "element_operations"
+      },
+      "model": {
+        "fixture": "element_properties.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "element_id": "Demo::Pair",
+        "operation": "isSubactionUsage"
+      },
+      "expect": {
+        "contains": {
+          "result.unsupported": "isSubactionUsage"
+        },
+        "absent": [
+          "result.values"
+        ]
+      }
+    },
+    {
+      "id": "element_operations/a_missing_required_argument_says_so",
+      "description": "A Boolean parameter left out is refused rather than defaulted.",
+      "rpc": "InvokeElementOperation",
+      "requires_capabilities": [
+        "element_operations"
+      ],
+      "expect_without_capability": {
+        "status": "UNIMPLEMENTED",
+        "status_message_contains": "element_operations"
+      },
+      "model": {
+        "fixture": "element_properties.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "element_id": "Demo::Pair",
+        "operation": "inheritedMemberships"
+      },
+      "expect": {
+        "contains": {
+          "result.unsupported": "excludeImplied"
+        },
+        "absent": [
+          "result.values"
+        ]
+      }
+    },
+    {
+      "id": "element_operations/an_unknown_element_is_reported_in_band",
+      "rpc": "InvokeElementOperation",
+      "requires_capabilities": [
+        "element_operations"
+      ],
+      "expect_without_capability": {
+        "status": "UNIMPLEMENTED",
+        "status_message_contains": "element_operations"
+      },
+      "model": {
+        "fixture": "element_properties.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "element_id": "Demo::Nope",
+        "operation": "allSupertypes"
+      },
+      "expect": {
+        "contains": {
+          "error": "element not found"
+        }
+      }
+    },
+    {
+      "id": "element_operations/an_unknown_model_is_not_found",
+      "rpc": "InvokeElementOperation",
+      "requires_capabilities": [
+        "element_operations"
+      ],
+      "expect_without_capability": {
+        "status": "UNIMPLEMENTED",
+        "status_message_contains": "element_operations"
+      },
+      "request": {
+        "model_hash": "no-such-model",
+        "element_id": "Demo",
+        "operation": "allSupertypes"
+      },
+      "expect": {
+        "status": "NOT_FOUND"
+      }
+    }
+  ]
+}

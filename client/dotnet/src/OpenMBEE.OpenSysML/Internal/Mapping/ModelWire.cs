@@ -127,6 +127,48 @@ internal static class ModelWire
             response.ExcludedDocuments.Select(excluded => new ExcludedDocument(excluded.Document, excluded.Error)));
     }
 
+    /// <summary>Reads what an InvokeElementOperation call answered without an error.</summary>
+    /// <param name="response">The message.</param>
+    /// <param name="method">The method answered, for an error.</param>
+    /// <exception cref="TransportException">The answer names no element or no result.</exception>
+    /// <exception cref="UnsupportedValueException">A value is of no kind this client knows.</exception>
+    internal static OperationResult OperationResult(Wire.InvokeElementOperationResponse response, string method)
+    {
+        if (response.Element is not { } element || response.Result is not { } result)
+        {
+            throw TransportException.Malformed(method, "neither an element with a result nor a failure");
+        }
+
+        return new OperationResult(
+            ElementRef(element),
+            result.Name,
+            result.DefiningClass,
+            result.Many,
+            result.Values.Select((value, i) => PropertyValue(value, method, $"result.values[{i}]")),
+            result.Unsupported,
+            response.ExcludedDocuments.Select(excluded => new ExcludedDocument(excluded.Document, excluded.Error)));
+    }
+
+    /// <summary>Writes one argument of an operation; an element is named by its id alone.</summary>
+    /// <param name="argument">The argument.</param>
+    internal static Wire.ElementOperationArgument OperationArgument(OperationArgument argument) => new()
+    {
+        Name = argument.Name,
+        Values =
+        {
+            argument.Values.Select(value => value switch
+            {
+                ElementPropertyValue.ElementValue element => new Wire.ElementPropertyValue { Element = new Wire.ElementRef { Id = element.Element.Id } },
+                ElementPropertyValue.TextValue text => new Wire.ElementPropertyValue { StringValue = text.Text },
+                ElementPropertyValue.BooleanValue boolean => new Wire.ElementPropertyValue { BoolValue = boolean.Value },
+                ElementPropertyValue.IntegerValue integer => new Wire.ElementPropertyValue { IntValue = integer.Value },
+                ElementPropertyValue.RealValue real => new Wire.ElementPropertyValue { RealValue = real.Value },
+                ElementPropertyValue.NumberValue number => new Wire.ElementPropertyValue { Number = number.Digits },
+                _ => throw new System.InvalidOperationException($"An argument value of type {value.GetType().Name} has no arm."),
+            }),
+        },
+    };
+
     /// <summary>Reads what an InstancePaths call answered without an error.</summary>
     /// <param name="response">The message.</param>
     /// <param name="method">The method answered, for an error.</param>

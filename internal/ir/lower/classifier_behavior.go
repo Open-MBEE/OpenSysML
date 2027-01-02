@@ -1,6 +1,7 @@
 package lower
 
 import (
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -126,6 +127,24 @@ func StartableBehaviorOf(member ast.Node) (ClassifierBehavior, bool) {
 		NamesBehavior: namesBehavior(usage),
 		Arguments:     behaviorArguments(usage.Members),
 	}, true
+}
+
+// DeclaresUnstartedBehavior reports whether sym declares an action or state its owner's objects
+// run only when asked to, valued by no expression and no reference.
+func DeclaresUnstartedBehavior(sym *symbols.Symbol) bool {
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Value != nil || usage.IsReference {
+		return false
+	}
+	_, startable := StartableBehaviorOf(usage)
+	_, started := ClassifierBehaviorOf(usage)
+	return startable && !started
+}
+
+// StatesValue reports whether sym declares a usage that states a value, bound or initial.
+func StatesValue(sym *symbols.Symbol) bool {
+	usage, ok := sym.Decl.(*ast.Usage)
+	return ok && usage.Value != nil
 }
 
 // classifierBehaviorKind reports which behavior an `exhibit` or `perform`

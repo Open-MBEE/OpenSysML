@@ -169,6 +169,40 @@ public sealed class ServiceElementTests(ServiceFixture services) : IClassFixture
 
     [Theory]
     [MemberData(nameof(Wires))]
+    public async Task MetamodelOperationsAreInvokedByTheirSpecificationNames(ClientWire wire)
+    {
+        await using var connection = await OpenAsync(wire);
+        var model = await LoadAsync(connection, File.ReadAllText(Fixture("element_properties.sysml")));
+
+        var specializes = await model.InvokeOperationAsync("Demo::Pair", "specializes", [OperationArgument.Elements("supertype", "Demo::Unit")], cancellationToken: Token);
+        var supertypes = await model.InvokeOperationAsync("Demo::Pair", "allSupertypes", lookup: Lookup.QualifiedName, cancellationToken: Token);
+        var unit = supertypes.Elements.Single(element => element.QualifiedName == "Demo::Unit");
+        var byId = await model.InvokeOperationAsync("Demo::Pair", "specializes", [OperationArgument.Elements("supertype", unit.Id)], cancellationToken: Token);
+        var direction = await model.InvokeOperationAsync("Demo::CmdPort", "directionOf", [OperationArgument.Elements("feature", "Demo::CmdPort::cmd")], cancellationToken: Token);
+        var inherited = await model.InvokeOperationAsync("Demo::Pair", "inheritedMemberships", [OperationArgument.Elements("excludedTypes"), OperationArgument.Boolean("excludeImplied", false)], cancellationToken: Token);
+        var undeclared = await model.InvokeOperationAsync("Demo::Pair", "isSubactionUsage", cancellationToken: Token);
+        var unfit = await model.InvokeOperationAsync("Demo::Pair", "inheritedMemberships", cancellationToken: Token);
+        var missing = await Assert.ThrowsAsync<SymbolNotFoundException>(() => model.InvokeOperationAsync("Demo::Nope", "allSupertypes", cancellationToken: Token));
+        var unheld = await Assert.ThrowsAsync<ModelNotFoundException>(() => connection.ModelByHash("no-such-model").InvokeOperationAsync("Demo", "allSupertypes", cancellationToken: Token));
+
+        Assert.Equal(("specializes", "Type", false, "PartDefinition"), (specializes.Name, specializes.DefiningClass, specializes.IsMany, specializes.Element.Metaclass));
+        Assert.Equal(new ElementPropertyValue.BooleanValue(true), specializes.Value);
+        Assert.True(supertypes.IsMany);
+        Assert.Contains("Demo::Pair", supertypes.Elements.Select(element => element.QualifiedName));
+        Assert.Contains("Parts::Part", supertypes.Elements.Select(element => element.QualifiedName));
+        Assert.Equal(new ElementPropertyValue.BooleanValue(true), byId.Value);
+        Assert.Equal(new ElementPropertyValue.TextValue("out"), direction.Value);
+        Assert.NotEmpty(inherited.Elements);
+        Assert.False(undeclared.IsSupported);
+        Assert.Null(undeclared.Value);
+        Assert.Contains("isSubactionUsage", undeclared.Unsupported, StringComparison.Ordinal);
+        Assert.Contains("excludeImplied", unfit.Unsupported, StringComparison.Ordinal);
+        Assert.Equal(Model.InvokeElementOperationMethod, missing.Method);
+        Assert.Equal(Model.InvokeElementOperationMethod, unheld.Method);
+    }
+
+    [Theory]
+    [MemberData(nameof(Wires))]
     public async Task ElementPropertiesAreReadBySpecificationNameAndWalkedByTheirIds(ClientWire wire)
     {
         await using var connection = await OpenAsync(wire);

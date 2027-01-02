@@ -167,6 +167,8 @@ const (
 	CheckViolation
 	// CheckDivergent found no violation and a feature whose final value the schedule decides.
 	CheckDivergent
+	// CheckUnevaluated found no violation, but a satisfaction it could not evaluate at every state.
+	CheckUnevaluated
 )
 
 func (v CheckVerdict) String() string {
@@ -179,6 +181,8 @@ func (v CheckVerdict) String() string {
 		return "violation"
 	case CheckDivergent:
 		return "divergent"
+	case CheckUnevaluated:
+		return "no violation found, not every satisfaction evaluated"
 	}
 	return fmt.Sprintf("CheckVerdict(%d)", int(v))
 }
@@ -210,6 +214,8 @@ type CheckReport struct {
 	// runs took in one order without a choice point, so a clean report observed
 	// rather than bounded the result.
 	Unenumerated []CoverageGap
+	// Unevaluated says why, for each satisfaction that could not be evaluated at a state searched.
+	Unevaluated []string
 	// Coverage is every state entered and transition taken over all the searched
 	// schedules, not only the witness of each final, with how many schedules did so.
 	Coverage Coverage
@@ -314,7 +320,7 @@ func CheckProgress(stop context.Context, fresh func() (*Context, error), start S
 	switch {
 	case result.Root != "":
 		r.Status = ProgressStalled
-	case len(search.BoundsHit)+len(search.Unenumerated)+len(search.Violations) != 0:
+	case len(search.BoundsHit)+len(search.Unenumerated)+len(search.Unevaluated)+len(search.Violations) != 0:
 		r.Status = ProgressInconclusive
 	case !r.Activated:
 		r.Status = ProgressVacuous
@@ -394,6 +400,9 @@ func (c *checker) searchFrom(stop context.Context, fresh func() (*Context, error
 	}
 	if ctx.Trace() == nil {
 		ctx.SetTrace(NewTraceRecorder())
+	}
+	if c.ctx != nil {
+		c.unevaluated = c.ctx.mergeUnevaluated(c.unevaluated)
 	}
 	c.ctx, c.budgets = ctx, ctx.Budgets()
 	c.bind(ctx)
@@ -494,6 +503,8 @@ type checker struct {
 	nested, untold map[string]bool
 	// gaps are the coverage gaps the searched runs left on their contexts.
 	gaps []CoverageGap
+	// unevaluated are the satisfactions left unevaluated in the contexts searched before ctx.
+	unevaluated []string
 	// coverage is what the schedules searched so far entered and took.
 	coverage Coverage
 	// scope is the reasons the finals so far were observed short of quiescence.
@@ -1605,6 +1616,7 @@ func (c *checker) result() *CheckReport {
 		Violations:   c.violations,
 		Finals:       slices.Clone(c.results),
 		Unenumerated: c.gaps,
+		Unevaluated:  c.ctx.mergeUnevaluated(c.unevaluated),
 		Coverage:     c.coverage,
 		Scope:        c.scope,
 		Asserted:     propertyNames(c.asserted),
@@ -1616,6 +1628,8 @@ func (c *checker) result() *CheckReport {
 		r.Verdict = CheckViolation
 	case len(r.Divergent) > 0:
 		r.Verdict = CheckDivergent
+	case len(r.Unevaluated) > 0:
+		r.Verdict = CheckUnevaluated
 	case len(r.BoundsHit) > 0:
 		r.Verdict = CheckWithinBounds
 	default:

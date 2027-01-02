@@ -186,6 +186,11 @@ func (a *ConnectAdapter) Query(ctx context.Context, req *connect.Request[pb.Quer
 	return connectCall(ctx, req, a.svc.Query)
 }
 
+// InvokeElementOperation evaluates a metamodel operation on one element.
+func (a *ConnectAdapter) InvokeElementOperation(ctx context.Context, req *connect.Request[pb.InvokeElementOperationRequest]) (*connect.Response[pb.InvokeElementOperationResponse], error) {
+	return connectCall(ctx, req, a.svc.InvokeElementOperation)
+}
+
 // GetElementProperties reads the metamodel properties of one element.
 func (a *ConnectAdapter) GetElementProperties(ctx context.Context, req *connect.Request[pb.GetElementPropertiesRequest]) (*connect.Response[pb.GetElementPropertiesResponse], error) {
 	return connectCall(ctx, req, a.svc.GetElementProperties)

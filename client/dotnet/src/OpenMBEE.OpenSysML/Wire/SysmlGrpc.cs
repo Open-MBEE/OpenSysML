@@ -161,6 +161,10 @@ namespace OpenMBEE.OpenSysML.Wire {
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.GetElementPropertiesResponse> __Marshaller_sysml_GetElementPropertiesResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.GetElementPropertiesResponse.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationRequest> __Marshaller_sysml_InvokeElementOperationRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationResponse> __Marshaller_sysml_InvokeElementOperationResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.RunDocumentQueryRequest> __Marshaller_sysml_RunDocumentQueryRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.RunDocumentQueryRequest.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.RunDocumentQueryResponse> __Marshaller_sysml_RunDocumentQueryResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.RunDocumentQueryResponse.Parser));
@@ -412,6 +416,14 @@ namespace OpenMBEE.OpenSysML.Wire {
         "GetElementProperties",
         __Marshaller_sysml_GetElementPropertiesRequest,
         __Marshaller_sysml_GetElementPropertiesResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationRequest, global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationResponse> __Method_InvokeElementOperation = new grpc::Method<global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationRequest, global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "InvokeElementOperation",
+        __Marshaller_sysml_InvokeElementOperationRequest,
+        __Marshaller_sysml_InvokeElementOperationResponse);
 
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Method<global::OpenMBEE.OpenSysML.Wire.RunDocumentQueryRequest, global::OpenMBEE.OpenSysML.Wire.RunDocumentQueryResponse> __Method_RunDocumentQuery = new grpc::Method<global::OpenMBEE.OpenSysML.Wire.RunDocumentQueryRequest, global::OpenMBEE.OpenSysML.Wire.RunDocumentQueryResponse>(
@@ -1865,6 +1877,58 @@ namespace OpenMBEE.OpenSysML.Wire {
       public virtual grpc::AsyncUnaryCall<global::OpenMBEE.OpenSysML.Wire.GetElementPropertiesResponse> GetElementPropertiesAsync(global::OpenMBEE.OpenSysML.Wire.GetElementPropertiesRequest request, grpc::CallOptions options)
       {
         return CallInvoker.AsyncUnaryCall(__Method_GetElementProperties, null, options, request);
+      }
+      /// <summary>
+      /// Evaluate one operation the metamodel declares on an element, by its specification name
+      /// (Type::specializes), with implied relationships included. Capability "element_operations".
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="headers">The initial metadata to send with the call. This parameter is optional.</param>
+      /// <param name="deadline">An optional deadline for the call. The call will be cancelled if deadline is hit.</param>
+      /// <param name="cancellationToken">An optional token for canceling the call.</param>
+      /// <returns>The response received from the server.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationResponse InvokeElementOperation(global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return InvokeElementOperation(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      /// <summary>
+      /// Evaluate one operation the metamodel declares on an element, by its specification name
+      /// (Type::specializes), with implied relationships included. Capability "element_operations".
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="options">The options for the call.</param>
+      /// <returns>The response received from the server.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationResponse InvokeElementOperation(global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_InvokeElementOperation, null, options, request);
+      }
+      /// <summary>
+      /// Evaluate one operation the metamodel declares on an element, by its specification name
+      /// (Type::specializes), with implied relationships included. Capability "element_operations".
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="headers">The initial metadata to send with the call. This parameter is optional.</param>
+      /// <param name="deadline">An optional deadline for the call. The call will be cancelled if deadline is hit.</param>
+      /// <param name="cancellationToken">An optional token for canceling the call.</param>
+      /// <returns>The call object.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationResponse> InvokeElementOperationAsync(global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return InvokeElementOperationAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      /// <summary>
+      /// Evaluate one operation the metamodel declares on an element, by its specification name
+      /// (Type::specializes), with implied relationships included. Capability "element_operations".
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="options">The options for the call.</param>
+      /// <returns>The call object.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationResponse> InvokeElementOperationAsync(global::OpenMBEE.OpenSysML.Wire.InvokeElementOperationRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_InvokeElementOperation, null, options, request);
       }
       /// <summary>
       /// Run a document query named by query_id or written in inline_query as typed rows, the answer

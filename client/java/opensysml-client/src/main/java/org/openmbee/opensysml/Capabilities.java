@@ -165,6 +165,9 @@ public final class Capabilities {
   /** {@code GetSymbol} derives the named properties and the supertype closure on request. */
   public static final String SYMBOL_DERIVED_READS = "symbol_derived_reads";
 
+  /** The {@code InvokeElementOperation} RPC: a metamodel operation evaluated on an element by its specification name. */
+  public static final String ELEMENT_OPERATIONS = "element_operations";
+
   /** The {@code GetElementProperties} RPC: an element's metamodel properties by their specification names. */
   public static final String ELEMENT_PROPERTIES = "element_properties";
 

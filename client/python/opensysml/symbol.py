@@ -409,6 +409,31 @@ class Symbol:
             return found
         return Members((m for m in found if m.kind.lower() in kinds), found.withheld_library)
 
+    def invoke(self, operation, arguments=None, /, **keywords):
+        """Evaluate an operation the metamodel declares on this element, by its specification
+        name, as :meth:`Model.invoke_operation` does.
+
+        ``operation`` and the ``arguments`` mapping are positional only, so a
+        keyword of any name is an argument of the operation.
+
+        Raises:
+            MissingCapabilityError: If the service lacks ``element_operations``
+            TypeError: If a parameter is given both in ``arguments`` and as a keyword
+        """
+        from opensysml.element_operations import merged_arguments
+
+        return self._client.invoke_element_operation(
+            self._model_hash, operation, arguments=merged_arguments(arguments, keywords), id=self.id)
+
+    @property
+    def operations(self):
+        """The element's metamodel operations under their specification names:
+        ``symbol.operations.specializes(supertype=other)``. See
+        :class:`~opensysml.element_operations.Operations`."""
+        from opensysml.element_operations import Operations
+
+        return Operations(self.invoke)
+
     def properties(self, *names):
         """Read this element's metamodel properties by their specification names.
 
