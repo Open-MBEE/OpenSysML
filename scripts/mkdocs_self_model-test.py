@@ -2,6 +2,7 @@
 """Tests for scripts/mkdocs_self_model.py. Run: python3 scripts/mkdocs_self_model-test.py"""
 
 import importlib.util
+import io
 import json
 import logging
 import pathlib
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("mkdocs_self_model", HERE / "mkdocs_self_model.py")
@@ -240,12 +242,32 @@ class DrawnTest(unittest.TestCase):
     def visits(self, steps: str) -> dict:
         """Run the limits script as a browser would over several visits to the page and return what the steps recorded."""
         node = shutil.which("node")
-        self.assertIsNotNone(node, "node is needed to run overrides/javascripts/mermaid-limits.js")
+        if node is None:
+            reason = f"node is not on PATH, so {hook.LIMITS_SCRIPT} is not run here; the docs job of pr.yml runs it"
+            print(f"{self.id()}: skipped: {reason}", file=sys.stderr)
+            self.skipTest(reason)
         result = subprocess.run(
             [node, "-e", VISITS + steps, str(hook.ROOT / hook.LIMITS_SCRIPT)], capture_output=True, text=True, timeout=60
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
+
+    def test_the_visits_are_skipped_only_where_node_is_absent(self):
+        ran = []
+
+        def run(command, **_):
+            ran.append(command[0])
+            return subprocess.CompletedProcess(command, 0, stdout="{}", stderr="")
+
+        with mock.patch.object(subprocess, "run", run):
+            with mock.patch.object(shutil, "which", lambda name: None), mock.patch.object(sys, "stderr", io.StringIO()) as said:
+                with self.assertRaises(unittest.SkipTest):
+                    self.visits("")
+            self.assertIn("node is not on PATH", said.getvalue())
+            self.assertEqual(ran, [])
+            with mock.patch.object(shutil, "which", lambda name: f"/opt/{name}"):
+                self.assertEqual(self.visits(""), {})
+            self.assertEqual(ran, ["/opt/node"])
 
     def test_a_return_visit_draws_under_the_same_settings_and_requests_the_release_once(self):
         seen = self.visits(
