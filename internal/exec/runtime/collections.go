@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -1545,37 +1546,37 @@ func truthOf(op string, args []Value, universal bool) (Value, error) {
 // kind: Integer elements sum to an Integer (IntegerFunctions::sum returns
 // `Integer[1]`), a Real anywhere makes the sum a Real.
 func builtinNumericalSum(ec *EvalContext, args []Value) (Value, error) {
-	return ec.ctx.aggregate("NumericalFunctions::sum", args, ast.OpAdd, aggregateNumber)
+	return ec.ctx.aggregate("NumericalFunctions::sum", args, program.OpAdd, aggregateNumber)
 }
 
 // builtinNumericalProduct is NumericalFunctions::product, with the
 // multiplicative identity for an empty collection (`product1(collection, 1)`).
 func builtinNumericalProduct(ec *EvalContext, args []Value) (Value, error) {
-	return ec.ctx.aggregate("NumericalFunctions::product", args, ast.OpMul, aggregateNumber)
+	return ec.ctx.aggregate("NumericalFunctions::product", args, program.OpMul, aggregateNumber)
 }
 
 // builtinRationalSum is RationalFunctions::sum, whose identity the library
 // writes `0.0` (`sum0(collection, 0.0)`), the Rational 0: an empty collection
 // sums to 0.0, not the Integer 0, and the sum is exact.
 func builtinRationalSum(ec *EvalContext, args []Value) (Value, error) {
-	return ec.ctx.aggregate("RationalFunctions::sum", args, ast.OpAdd, aggregateRational)
+	return ec.ctx.aggregate("RationalFunctions::sum", args, program.OpAdd, aggregateRational)
 }
 
 // builtinRationalProduct is RationalFunctions::product (`product1(collection, 1.0)`).
 func builtinRationalProduct(ec *EvalContext, args []Value) (Value, error) {
-	return ec.ctx.aggregate("RationalFunctions::product", args, ast.OpMul, aggregateRational)
+	return ec.ctx.aggregate("RationalFunctions::product", args, program.OpMul, aggregateRational)
 }
 
 // builtinRealSum is RealFunctions::sum, from the library's identity `0.0`
 // (`sum0(collection, 0.0)`): RealFunctions declares its operands and result
 // Real, so an exact element is rounded once to binary64.
 func builtinRealSum(ec *EvalContext, args []Value) (Value, error) {
-	return ec.ctx.aggregate("RealFunctions::sum", args, ast.OpAdd, aggregateReal)
+	return ec.ctx.aggregate("RealFunctions::sum", args, program.OpAdd, aggregateReal)
 }
 
 // builtinRealProduct is RealFunctions::product (`product1(collection, 1.0)`).
 func builtinRealProduct(ec *EvalContext, args []Value) (Value, error) {
-	return ec.ctx.aggregate("RealFunctions::product", args, ast.OpMul, aggregateReal)
+	return ec.ctx.aggregate("RealFunctions::product", args, program.OpMul, aggregateReal)
 }
 
 // aggregateKind is the number kind an aggregation's library declares its
@@ -1621,12 +1622,12 @@ func (k aggregateKind) element(v semantics.Value) semantics.Value {
 // identity element of kind: 0 for a sum, 1 for a product. A non-numeric element
 // is reported rather than skipped or coerced. The sum of no elements read from
 // a quantity-typed declaration is that quantity's zero.
-func (ctx *Context) aggregate(op string, args []Value, operator ast.OperatorKind, kind aggregateKind) (Value, error) {
+func (ctx *Context) aggregate(op string, args []Value, operator program.Operator, kind aggregateKind) (Value, error) {
 	if err := checkArity(op, args, 1); err != nil {
 		return Value{}, err
 	}
 	elements := elementsOf(args[0])
-	if operator == ast.OpAdd && len(elements) == 0 {
+	if operator == program.OpAdd && len(elements) == 0 {
 		if unit, ok := args[0].Sequence().emptyElementUnit(); ok {
 			return typedZero(unit, kind), nil
 		}
@@ -1640,10 +1641,10 @@ func (ctx *Context) aggregate(op string, args []Value, operator ast.OperatorKind
 	}
 	// A Complex is a Number, so a collection holding one folds as ComplexFunctions'.
 	if holdsComplex(elements) {
-		return ctx.aggregateComplex(op, args[0], lower.OperatorOf(operator))
+		return ctx.aggregateComplex(op, args[0], operator)
 	}
 	identity := int64(0)
-	if operator == ast.OpMul {
+	if operator == program.OpMul {
 		identity = 1
 	}
 	acc := kind.identity(identity)
@@ -1651,7 +1652,7 @@ func (ctx *Context) aggregate(op string, args []Value, operator ast.OperatorKind
 		if elem.Kind != ValConst || !elem.Const.IsExtendedNumeric() {
 			return Value{}, fmt.Errorf("%w: %s requires numeric elements, got %s", ErrTypeMismatch, op, DescribeValue(elem))
 		}
-		if a, ok := acc.Int64(); ok && operator == ast.OpAdd {
+		if a, ok := acc.Int64(); ok && operator == program.OpAdd {
 			if b, ok := elem.Const.Int64(); ok {
 				if sum := a + b; (sum^a)&(sum^b) >= 0 {
 					acc = semantics.IntValue(sum)
@@ -1676,7 +1677,7 @@ func typedZero(unit Unit, kind aggregateKind) Value {
 
 // aggregateQuantities folds quantities in the unit of the first, a bare number being of
 // dimension one; points have no sum or product, a cyclic ratio scale's values have.
-func (ctx *Context) aggregateQuantities(op string, elements []Value, operator ast.OperatorKind, kind aggregateKind) (Value, error) {
+func (ctx *Context) aggregateQuantities(op string, elements []Value, operator program.Operator, kind aggregateKind) (Value, error) {
 	var acc Value
 	for i, elem := range elements {
 		q, ok := asQuantity(elem)
@@ -1700,10 +1701,10 @@ func (ctx *Context) aggregateQuantities(op string, elements []Value, operator as
 			next Value
 			err  error
 		)
-		if operator == ast.OpAdd {
-			next, err = ctx.addQuantities(lower.OperatorOf(operator), accQ, q)
+		if operator == program.OpAdd {
+			next, err = ctx.addQuantities(operator, accQ, q)
 		} else {
-			next, err = ctx.scaleQuantities(lower.OperatorOf(operator), accQ, q)
+			next, err = ctx.scaleQuantities(operator, accQ, q)
 		}
 		if err != nil {
 			return Value{}, fmt.Errorf("%s: %w", op, err)
@@ -1715,9 +1716,9 @@ func (ctx *Context) aggregateQuantities(op string, elements []Value, operator as
 
 // foldNumeric applies one step of an aggregation, keeping Integer and Rational
 // arithmetic exact, refused only beyond maxBits.
-func foldNumeric(op string, operator ast.OperatorKind, acc, elem semantics.Value, maxBits int64) (semantics.Value, error) {
+func foldNumeric(op string, operator program.Operator, acc, elem semantics.Value, maxBits int64) (semantics.Value, error) {
 	if acc.Kind == semantics.ValInt && elem.Kind == semantics.ValInt {
-		res, err := semantics.IntArith(operator, acc, elem, maxBits)
+		res, err := semantics.IntArith(lower.OperatorKindOf(operator), acc, elem, maxBits)
 		if err != nil {
 			return semantics.Value{}, fmt.Errorf("%s: %w", op, integerSizeHint(err))
 		}
@@ -1725,14 +1726,14 @@ func foldNumeric(op string, operator ast.OperatorKind, acc, elem semantics.Value
 	}
 	// An infinite element makes the aggregation the extended reals' sum or product.
 	if acc.IsInfinite() || elem.IsInfinite() {
-		res, err := semantics.InfinityArith(operator, acc, elem)
+		res, err := semantics.InfinityArith(lower.OperatorKindOf(operator), acc, elem)
 		if err != nil {
 			return semantics.Value{}, fmt.Errorf("%s: %w", op, err)
 		}
 		return res, nil
 	}
 	if acc.IsExact() && elem.IsExact() {
-		res, err := semantics.RatArith(operator, acc, elem, maxBits)
+		res, err := semantics.RatArith(lower.OperatorKindOf(operator), acc, elem, maxBits)
 		if err != nil {
 			return semantics.Value{}, fmt.Errorf("%s: %w", op, integerSizeHint(err))
 		}
@@ -1740,9 +1741,9 @@ func foldNumeric(op string, operator ast.OperatorKind, acc, elem semantics.Value
 	}
 	var result float64
 	switch operator {
-	case ast.OpAdd:
+	case program.OpAdd:
 		result = toReal(acc) + toReal(elem)
-	case ast.OpMul:
+	case program.OpMul:
 		result = toReal(acc) * toReal(elem)
 	}
 	if math.IsInf(result, 0) {
