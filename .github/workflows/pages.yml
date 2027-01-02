@@ -30,6 +30,8 @@ on:
       - cmd/**
       - internal/**
       - examples/runtime-showcase/**
+      # The architecture page is rendered from the model.
+      - examples/self-model/**
       # The landing-page diagram.
       - client/node/**
       - editors/vscode/**

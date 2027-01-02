@@ -7,10 +7,17 @@ renders the document with COMMAND (`go run ./cmd/sysml examples/self-model/*.sys
 -render-documents <directory>`) and puts it in the marker's place, so the published
 architecture is what the model states on the commit the site is built from. A model that
 no longer renders fails the strict build rather than publishing the page without it.
+
+The diagrams are Mermaid blocks, and this page alone draws them: the hook states each as the
+element the theme draws and loads the one Mermaid release `extra.mermaid` in mkdocs.yml pins,
+checked against its integrity hash, so no other page's code blocks change and the theme never
+fetches a release of its own choosing.
 """
 
+import html
 import logging
 import pathlib
+import posixpath
 import re
 import subprocess
 import tempfile
@@ -23,8 +30,12 @@ PAGE = "internals/architecture-model.md"
 MARKER = "<!-- self-model:document -->"
 DOCUMENT = "OpenSysMLDocument-ArchitectureDocument.md"
 COMMAND = ("go", "run", "./cmd/sysml")
-# Mermaid's default limits refuse the larger diagrams; this script raises them for the site.
+# Mermaid's default limits refuse the larger diagrams; this script raises them for the page.
 LIMITS_SCRIPT = "overrides/javascripts/mermaid-limits.js"
+# Where the theme publishes LIMITS_SCRIPT, and the function in it a refused Mermaid script calls.
+LIMITS_URI = "javascripts/mermaid-limits.js"
+REFUSED = "mermaidRefused(this)"
+FENCE = re.compile(r"^```mermaid\n(.*?)^```$", re.M | re.S)
 
 _document: str | None = None
 
@@ -56,7 +67,7 @@ def render_document(command=COMMAND, root=ROOT, model_dir=MODEL_DIR, document=DO
 def check_diagrams_fit(text: str, document: str, limits: dict | None = None) -> None:
     """Refuse a document holding a diagram the site would not draw under LIMITS_SCRIPT."""
     limits = site_limits() if limits is None else limits
-    for number, diagram in enumerate(re.findall(r"^```mermaid\n(.*?)^```", text, re.M | re.S), 1):
+    for number, diagram in enumerate(FENCE.findall(text), 1):
         edges = sum(1 for line in diagram.splitlines() if re.search(r" (-->|---|-\.->|-\.-|===|~~~)[ |]|->>|-\)", line))
         if len(diagram) >= limits["maxTextSize"] or edges >= limits["maxEdges"]:
             raise ValueError(
@@ -83,6 +94,24 @@ def splice(markdown: str, page: str, document: str) -> str:
     return markdown.replace(MARKER, body.strip("\n"))
 
 
+def drawn(document: str, page_uri: str, mermaid: dict | None) -> str:
+    """Return the document with the pinned Mermaid script ahead of it and each diagram as the element the theme draws."""
+    pinned = {key: (mermaid or {}).get(key) for key in ("script", "integrity")}
+    missing = [key for key, value in pinned.items() if not value]
+    if missing:
+        raise ValueError(f"mkdocs.yml: extra.mermaid states no {' or '.join(missing)}")
+    if not re.fullmatch(r"sha(256|384|512)-[A-Za-z0-9+/]+=*", pinned["integrity"]):
+        raise ValueError(f"mkdocs.yml: extra.mermaid.integrity {pinned['integrity']!r} is not a subresource integrity hash")
+    limits = posixpath.relpath(LIMITS_URI, posixpath.dirname(page_uri.removesuffix(".md") + "/index.html"))
+    scripts = (
+        f'<script src="{html.escape(limits)}"></script>\n'
+        f'<script src="{html.escape(pinned["script"])}" integrity="{html.escape(pinned["integrity"])}"'
+        f' crossorigin="anonymous" onerror="{REFUSED}"></script>'
+    )
+    diagrams = FENCE.sub(lambda match: f'<pre class="mermaid"><code>{html.escape(match.group(1))}</code></pre>', document)
+    return f"{scripts}\n\n{diagrams}"
+
+
 def on_pre_build(**_kwargs) -> None:
     global _document
     try:
@@ -92,14 +121,16 @@ def on_pre_build(**_kwargs) -> None:
         log.warning("%s", e)
 
 
-def on_page_markdown(markdown: str, page, **_kwargs) -> str:
+def on_page_markdown(markdown: str, page, config=None, **_kwargs) -> str:
     if page.file.src_uri != PAGE:
         return markdown
     if _document is None:
         log.warning("%s: the architecture document was not rendered", PAGE)
         return markdown
     try:
-        return splice(markdown, page.file.src_uri, _document)
+        title, _, body = _document.lstrip().partition("\n")
+        mermaid = (config or {}).get("extra", {}).get("mermaid")
+        return splice(markdown, page.file.src_uri, f"{title}\n{drawn(body, page.file.src_uri, mermaid)}")
     except ValueError as e:
         log.warning("%s", e)
         return markdown

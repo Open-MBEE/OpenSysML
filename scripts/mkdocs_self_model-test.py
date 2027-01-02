@@ -108,10 +108,6 @@ class DiagramLimitsTest(unittest.TestCase):
         }
         self.assertEqual(hook.site_limits(), ceilings)
 
-    def test_the_site_loads_the_limits_script(self):
-        config = (hook.ROOT / "mkdocs.yml").read_text(encoding="utf-8")
-        self.assertIn("  - " + hook.LIMITS_SCRIPT.removeprefix("overrides/"), config)
-
     def test_the_site_draws_a_diagram_at_its_own_size_in_a_scrolling_box(self):
         config = (hook.ROOT / "mkdocs.yml").read_text(encoding="utf-8")
         self.assertIn("  - stylesheets/diagrams.css", config)
@@ -131,6 +127,81 @@ class DiagramLimitsTest(unittest.TestCase):
                 hook.site_limits(root=tmp)
 
 
+MERMAID = {"script": "https://cdn.example/mermaid@1.2.3/mermaid.min.js", "integrity": "sha384-AbC+/123="}
+CONFIG = {"extra": {"mermaid": MERMAID}}
+
+
+def site_mermaid() -> dict:
+    """The release mkdocs.yml pins under extra.mermaid."""
+    config = (hook.ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    block = re.search(r"^  mermaid:\n    script: (\S+)\n    integrity: (\S+)\n", config, re.M)
+    return {"script": block.group(1), "integrity": block.group(2)}
+
+
+class DrawnTest(unittest.TestCase):
+    DIAGRAM = 'Intro.\n\n```mermaid\nflowchart TD\n  a["x <b>"] --> b\n\n  b --> c\n```\n\nAfter.\n'
+
+    def test_a_diagram_becomes_the_element_the_theme_draws(self):
+        out = hook.drawn(self.DIAGRAM, hook.PAGE, MERMAID)
+        self.assertIn(
+            '<pre class="mermaid"><code>flowchart TD\n  a[&quot;x &lt;b&gt;&quot;] --&gt; b\n\n  b --&gt; c\n</code></pre>\n\nAfter.', out
+        )
+        self.assertNotIn("```", out)
+
+    def test_the_limits_script_is_loaded_ahead_of_the_pinned_release(self):
+        out = hook.drawn(self.DIAGRAM, hook.PAGE, MERMAID)
+        limits = '<script src="../../javascripts/mermaid-limits.js"></script>'
+        release = (
+            f'<script src="{MERMAID["script"]}" integrity="{MERMAID["integrity"]}"'
+            f' crossorigin="anonymous" onerror="{hook.REFUSED}"></script>'
+        )
+        self.assertTrue(out.startswith(f"{limits}\n{release}\n\nIntro."), out)
+        self.assertTrue((hook.ROOT / "overrides" / hook.LIMITS_URI).is_file())
+        self.assertEqual("overrides/" + hook.LIMITS_URI, hook.LIMITS_SCRIPT)
+
+    def test_a_release_without_an_integrity_hash_is_refused(self):
+        for mermaid in (None, {}, {"script": MERMAID["script"]}, {**MERMAID, "integrity": ""}):
+            with self.assertRaisesRegex(ValueError, "extra.mermaid states no .*integrity"):
+                hook.drawn(self.DIAGRAM, hook.PAGE, mermaid)
+        with self.assertRaisesRegex(ValueError, "extra.mermaid states no script"):
+            hook.drawn(self.DIAGRAM, hook.PAGE, {"integrity": MERMAID["integrity"]})
+
+    def test_an_integrity_value_that_is_not_a_hash_is_refused(self):
+        for integrity in ("aBQX", "md5-AbC=", 'sha384-AbC" onload="x'):
+            with self.assertRaisesRegex(ValueError, "is not a subresource integrity hash"):
+                hook.drawn(self.DIAGRAM, hook.PAGE, {**MERMAID, "integrity": integrity})
+
+    def test_the_site_pins_the_release_the_html_documents_load(self):
+        go = (hook.ROOT / "internal/doc/docrender/html.go").read_text(encoding="utf-8")
+        pinned = site_mermaid()
+        self.assertEqual(pinned["script"], re.search(r'MermaidScriptURL = "([^"]+)"', go).group(1))
+        self.assertRegex(pinned["script"], r"/mermaid@\d+\.\d+\.\d+/")
+        self.assertRegex(pinned["integrity"], r"^sha384-[A-Za-z0-9+/]{64}$")
+        hook.drawn(self.DIAGRAM, hook.PAGE, pinned)
+
+    def test_a_refused_release_is_reported_and_never_replaced(self):
+        script = (hook.ROOT / hook.LIMITS_SCRIPT).read_text(encoding="utf-8")
+        self.assertIn(f"window.{hook.REFUSED.partition('(')[0]} = (script) =>", script)
+        self.assertIn("loaded = { initialize: () => {}, render: () => Promise.reject(new Error(refusal)) };", script)
+        self.assertIn("script.after(notice);", script)
+
+    def test_no_other_page_draws_its_mermaid_blocks(self):
+        config = (hook.ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+        self.assertIn("\n  - pymdownx.superfences\n", config)
+        self.assertNotIn("custom_fences", config)
+        self.assertNotIn("extra_javascript", config)
+
+
+class SiteTest(unittest.TestCase):
+    def test_a_model_change_republishes_the_site(self):
+        pages = (hook.ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+        self.assertIn(f"\n      - {hook.MODEL_DIR}/**\n", pages)
+
+    def test_a_preview_watches_the_model(self):
+        config = (hook.ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+        self.assertIn(f"\nwatch:\n  - {hook.MODEL_DIR}\n", config)
+
+
 class HookTest(unittest.TestCase):
     def setUp(self):
         self.saved = hook._document
@@ -144,9 +215,18 @@ class HookTest(unittest.TestCase):
 
     def test_the_page_takes_the_document(self):
         hook._document = DOCUMENT
-        out = hook.on_page_markdown(f"# Page\n\n{hook.MARKER}\n", page(hook.PAGE))
+        out = hook.on_page_markdown(f"# Page\n\n{hook.MARKER}\n", page(hook.PAGE), config=CONFIG)
         self.assertIn("## The analysis pipeline", out)
         self.assertNotIn(hook.MARKER, out)
+        self.assertNotIn("# OpenSysML Architecture", out)
+        self.assertIn(f'<script src="{MERMAID["script"]}"', out)
+
+    def test_a_site_that_pins_no_release_warns_so_a_strict_build_fails(self):
+        hook._document = DOCUMENT
+        with self.assertLogs(hook.log, logging.WARNING) as logs:
+            out = hook.on_page_markdown(f"{hook.MARKER}\n", page(hook.PAGE), config={"extra": {}})
+        self.assertIn("extra.mermaid states no script or integrity", logs.output[0])
+        self.assertIn(hook.MARKER, out)
 
     def test_an_unrendered_document_warns_so_a_strict_build_fails(self):
         hook._document = None
