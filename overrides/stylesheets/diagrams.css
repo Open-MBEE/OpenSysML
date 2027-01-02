@@ -1,0 +1,7 @@
+/* A diagram is drawn at its own size (javascripts/mermaid-limits.js); one larger than the
+   page scrolls inside its own box, so every label stays readable. */
+.md-typeset div.mermaid {
+  max-height: 85vh;
+  overflow: auto;
+  text-align: left;
+}

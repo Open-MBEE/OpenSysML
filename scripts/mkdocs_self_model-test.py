@@ -112,6 +112,16 @@ class DiagramLimitsTest(unittest.TestCase):
         config = (hook.ROOT / "mkdocs.yml").read_text(encoding="utf-8")
         self.assertIn("  - " + hook.LIMITS_SCRIPT.removeprefix("overrides/"), config)
 
+    def test_the_site_draws_a_diagram_at_its_own_size_in_a_scrolling_box(self):
+        config = (hook.ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+        self.assertIn("  - stylesheets/diagrams.css", config)
+        style = (hook.ROOT / "overrides/stylesheets/diagrams.css").read_text(encoding="utf-8")
+        self.assertRegex(style, r"div\.mermaid \{[^}]*overflow: auto;")
+        script = (hook.ROOT / hook.LIMITS_SCRIPT).read_text(encoding="utf-8")
+        self.assertIn("useMaxWidth: false", script)
+        for kind in ("flowchart", "state", "sequence"):
+            self.assertIn(f"{kind}: {{ ...config?.{kind}, ...ownSize }}", script)
+
     def test_a_limits_script_without_a_limit_is_an_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             script = pathlib.Path(tmp) / hook.LIMITS_SCRIPT
