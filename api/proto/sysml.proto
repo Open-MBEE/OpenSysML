@@ -3965,8 +3965,8 @@ message ExportGraphsResponse {
 // EditElementsRequest is one transaction of element changes on a cached model.
 message EditElementsRequest {
   string model_hash = 1;
-  // The changes, made in order, each reading its document again. Every run of consecutive
-  // changes to one document must leave it valid before a change to another document is made.
+  // The changes, made in order. The model they leave is judged once, after the last of them, so
+  // any order that ends in a valid model is accepted, whichever documents the changes edit.
   repeated ElementChange changes = 2;
   // Report what committing the changes would do and change nothing: the
   // response then carries no documents, content or model hash.
@@ -3990,8 +3990,9 @@ message ElementChange {
 message EditElementRef {
   oneof ref {
     string qualified_name = 1;
-    // An element declaring no name, such as a connector `connect a to b` or a binding, is
-    // refused (EDIT_FAILURE_NOT_NAMED) under the id reported for it.
+    // The id GetSymbol reports, which also names an element declaring no name, such as a
+    // connector `connect a to b` or a binding; setting its `declaredName` is refused
+    // (EDIT_FAILURE_NOT_NAMED).
     string element_id = 2;
     string created = 3;
   }
@@ -4019,11 +4020,11 @@ message CreateElement {
   string document = 4;
 }
 
-// RemoveElement removes an element with everything it owns. There is no cascade: what an
-// unnamed connector or binding refers to goes only with their owner.
+// RemoveElement removes an element with everything it owns. There is no cascade: what refers
+// to it is removed or rewritten by another change of the transaction, before it or after.
 message RemoveElement {
-  // A reference from outside it refuses the change (EDIT_FAILURE_DELETE_REFERENCED): remove what
-  // refers to it first, and of two referring to each other the referring member first.
+  // A reference from outside it that the transaction leaves written refuses the change
+  // (EDIT_FAILURE_DELETE_REFERENCED), naming the referrers.
   EditElementRef element = 1;
 }
 

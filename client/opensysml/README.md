@@ -421,9 +421,10 @@ or `ElementPropertyDocumentation` of an element named by `ElementNamed` or
 `ElementWithID`, `Create` and `CreateRoot` state a new element as an `AddMember`
 and answer the `ElementTarget` later changes name it by (`CreateIn` names the
 document whose declaration of a package the element joins), and `Remove` removes
-an element with what it owns, after the changes removing what refers to it.
-Consecutive changes to one document must leave it valid before another document
-is changed. `Check` reports what committing would do and changes
+an element with what it owns, what refers to it being removed or rewritten by
+another change, before it or after. The model the changes leave is validated
+once, so any order that ends valid is accepted, and `ElementWithID` reaches an
+element that declares no name. `Check` reports what committing would do and changes
 nothing, `Commit` makes every change or none and moves the edit to the
 committed model, and `Abort` drops the collected changes. A refused transaction
 is an `*ElementEditError`, whose `Change` is the index of the change refused.

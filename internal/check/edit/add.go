@@ -501,11 +501,14 @@ func isStartLabel(decl ast.Node) bool {
 
 func (m Model) addOwner(fqn string) (ast.Node, *symbols.Scope, error) {
 	rootScope := m.Index.DocumentRoot(m.Source.Name())
-	if fqn == "" {
+	if fqn == "" && m.located == nil {
 		return m.Root, rootScope, nil
 	}
-	var local *symbols.Symbol
+	local := m.located
 	for _, sym := range m.declared(fqn) {
+		if m.located != nil {
+			break
+		}
 		if sym.DocName == m.Source.Name() {
 			if local != nil {
 				return nil, nil, &Error{Failure: FailureAmbiguousTarget,

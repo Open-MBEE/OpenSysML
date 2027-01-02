@@ -11421,8 +11421,8 @@ export type EditElementsRequest = Message<"sysml.EditElementsRequest"> & {
   modelHash: string;
 
   /**
-   * The changes, made in order, each reading its document again. Every run of consecutive
-   * changes to one document must leave it valid before a change to another document is made.
+   * The changes, made in order. The model they leave is judged once, after the last of them, so
+   * any order that ends in a valid model is accepted, whichever documents the changes edit.
    *
    * @generated from field: repeated sysml.ElementChange changes = 2;
    */
@@ -11507,8 +11507,9 @@ export type EditElementRef = Message<"sysml.EditElementRef"> & {
     case: "qualifiedName";
   } | {
     /**
-     * An element declaring no name, such as a connector `connect a to b` or a binding, is
-     * refused (EDIT_FAILURE_NOT_NAMED) under the id reported for it.
+     * The id GetSymbol reports, which also names an element declaring no name, such as a
+     * connector `connect a to b` or a binding; setting its `declaredName` is refused
+     * (EDIT_FAILURE_NOT_NAMED).
      *
      * @generated from field: string element_id = 2;
      */
@@ -11605,15 +11606,15 @@ export const CreateElementSchema: GenMessage<CreateElement> = /*@__PURE__*/
   messageDesc(file_sysml, 209);
 
 /**
- * RemoveElement removes an element with everything it owns. There is no cascade: what an
- * unnamed connector or binding refers to goes only with their owner.
+ * RemoveElement removes an element with everything it owns. There is no cascade: what refers
+ * to it is removed or rewritten by another change of the transaction, before it or after.
  *
  * @generated from message sysml.RemoveElement
  */
 export type RemoveElement = Message<"sysml.RemoveElement"> & {
   /**
-   * A reference from outside it refuses the change (EDIT_FAILURE_DELETE_REFERENCED): remove what
-   * refers to it first, and of two referring to each other the referring member first.
+   * A reference from outside it that the transaction leaves written refuses the change
+   * (EDIT_FAILURE_DELETE_REFERENCED), naming the referrers.
    *
    * @generated from field: sysml.EditElementRef element = 1;
    */

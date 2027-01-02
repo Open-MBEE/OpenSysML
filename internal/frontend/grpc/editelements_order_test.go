@@ -36,23 +36,27 @@ func acceptedElements(t *testing.T, srv *Service, hash string, changes ...*pb.El
 	return resp
 }
 
-// Each run of consecutive changes to one document must leave it valid: a usage
-// made before its type is accepted in one document and refused across two.
-func TestEditElementsValidatesEachDocumentRun(t *testing.T) {
+// The model is judged once, after the last change: a usage made in one document
+// before its type in another is accepted, and one left without its type is refused.
+func TestEditElementsValidatesOnceAfterTheLastChange(t *testing.T) {
 	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv,
 		"defs.sysml", "package P {\n\tpart def Old;\n}\n",
-		"use.sysml", "package C {\n\tprivate import P::*;\n}\n")
+		"use.sysml", "package C {\n\tprivate import P::*;\n\tattribute kept = 1;\n}\n")
 	usage := createChange("", elementNamed("C"), &pb.AddMemberEdit{Kind: "part", Name: "n", Type: "New"})
 	definition := createChange("", elementNamed("P"), &pb.AddMemberEdit{Kind: "part def", Name: "New"})
-	resp := refusedElements(t, srv, hash, pb.EditFailure_EDIT_FAILURE_RESULT_INVALID, 0, usage, definition)
-	for _, want := range []string{"New", "changes[0]", "use.sysml", "before changes[1]", "ordering the changes otherwise"} {
-		if !strings.Contains(resp.Error, want) {
-			t.Errorf("error %q lacks %q", resp.Error, want)
-		}
+	kept := setChange(elementNamed("C::kept"), "value", "2")
+	resp := acceptedElements(t, srv, hash, usage, definition, kept)
+	if len(resp.Documents) != 2 || !strings.Contains(resp.Documents[0].Content, "part def New;") ||
+		!strings.Contains(resp.Documents[1].Content, "part n : New;") || !strings.Contains(resp.Documents[1].Content, "kept = 2;") {
+		t.Errorf("documents = %v; want the definition in defs.sysml and the usage in use.sysml", resp.Documents)
 	}
 	acceptedElements(t, srv, hash, definition, usage)
+	resp = refusedElements(t, srv, hash, pb.EditFailure_EDIT_FAILURE_RESULT_INVALID, -1, usage, kept)
+	if !strings.Contains(resp.Error, "New") || strings.Contains(resp.Error, "ordering the changes") {
+		t.Errorf("error %q; want the missing type named and no advice to reorder", resp.Error)
+	}
 
 	hash = mustParse(t, srv, "package C {\n}")
 	acceptedElements(t, srv, hash,
@@ -60,51 +64,135 @@ func TestEditElementsValidatesEachDocumentRun(t *testing.T) {
 		createChange("", elementNamed("C"), &pb.AddMemberEdit{Kind: "part def", Name: "New"}))
 }
 
-// What refers to an element is removed before it, a mutual reference by its referring member first.
-func TestEditElementsRemovesReferrersFirst(t *testing.T) {
+// An element and what refers to it are removed in either order, mutual references included,
+// and across documents; a reference the transaction leaves written refuses the removal.
+func TestEditElementsRemovesInAnyOrder(t *testing.T) {
 	t.Parallel()
 	srv := mustNewService(t, 10)
-	hash := mustParse(t, srv, "package Demo {\n\tpart def Vehicle;\n\tpart car : Vehicle;\n}")
-	resp := refusedElements(t, srv, hash, pb.EditFailure_EDIT_FAILURE_DELETE_REFERENCED, 0,
-		removeChange(elementNamed("Demo::Vehicle")), removeChange(elementNamed("Demo::car")))
-	if strings.Contains(resp.Error, "cascade") || !strings.Contains(resp.Error, "Demo::car") || !strings.Contains(resp.Error, "earlier change") {
-		t.Errorf("error %q; want the referrer named and its earlier removal advised, not a cascade", resp.Error)
+	hash := mustParse(t, srv, "package Demo {\n\tpart def Vehicle;\n\tpart car : Vehicle;\n\tpart def Kept;\n}")
+	for _, order := range [][]string{{"Demo::Vehicle", "Demo::car"}, {"Demo::car", "Demo::Vehicle"}} {
+		resp := acceptedElements(t, srv, hash, removeChange(elementNamed(order[0])), removeChange(elementNamed(order[1])))
+		if strings.Contains(resp.Content, "Vehicle") || !strings.Contains(resp.Content, "part def Kept;") || len(resp.Removed) != 2 {
+			t.Errorf("removing %v: removed %v, content:\n%s", order, resp.Removed, resp.Content)
+		}
 	}
-	acceptedElements(t, srv, hash, removeChange(elementNamed("Demo::car")), removeChange(elementNamed("Demo::Vehicle")))
+	resp := refusedElements(t, srv, hash, pb.EditFailure_EDIT_FAILURE_DELETE_REFERENCED, 0,
+		removeChange(elementNamed("Demo::Vehicle")), removeChange(elementNamed("Demo::Kept")))
+	if strings.Contains(resp.Error, "cascade") || !strings.Contains(resp.Error, "Demo::car") || !strings.Contains(resp.Error, "same transaction") {
+		t.Errorf("error %q; want the referrer named and its removal in the same transaction advised, not a cascade", resp.Error)
+	}
+	if len(resp.Referrers) != 1 || resp.Referrers[0].Name != "Demo::car" {
+		t.Errorf("referrers = %v; want Demo::car", resp.Referrers)
+	}
+	// A reference rewritten to name another element is owed nothing more.
+	resp = acceptedElements(t, srv, hash, removeChange(elementNamed("Demo::Vehicle")),
+		removeChange(elementNamed("Demo::car")), createChange("", elementNamed("Demo"), &pb.AddMemberEdit{Kind: "part", Name: "car", Type: "Kept"}))
+	if !strings.Contains(resp.Content, "part car : Kept;") {
+		t.Errorf("content:\n%s", resp.Content)
+	}
 
 	hash = mustParse(t, srv, "package Demo {\n\tpart def A {\n\t\tpart b : B;\n\t}\n\tpart def B {\n\t\tpart a : A;\n\t}\n}")
-	refusedElements(t, srv, hash, pb.EditFailure_EDIT_FAILURE_DELETE_REFERENCED, 0,
-		removeChange(elementNamed("Demo::A")), removeChange(elementNamed("Demo::B")))
-	resp = acceptedElements(t, srv, hash,
-		removeChange(elementNamed("Demo::A::b")), removeChange(elementNamed("Demo::B")), removeChange(elementNamed("Demo::A")))
+	resp = acceptedElements(t, srv, hash, removeChange(elementNamed("Demo::A")), removeChange(elementNamed("Demo::B")))
 	if strings.Contains(resp.Content, "part def") {
 		t.Errorf("content keeps a removed definition:\n%s", resp.Content)
 	}
+	refusedElements(t, srv, hash, pb.EditFailure_EDIT_FAILURE_DELETE_REFERENCED, 0, removeChange(elementNamed("Demo::A")))
+
+	hash = mustParsedSources(t, srv,
+		"defs.sysml", "package P {\n\tpart def Old;\n}\n",
+		"use.sysml", "package C {\n\tpart o : P::Old;\n}\n")
+	resp = acceptedElements(t, srv, hash, removeChange(elementNamed("P::Old")), removeChange(elementNamed("C::o")))
+	if len(resp.Documents) != 2 {
+		t.Errorf("documents = %v; want both rewritten", resp.Documents)
+	}
+	refusedElements(t, srv, hash, pb.EditFailure_EDIT_FAILURE_DELETE_REFERENCED, 0, removeChange(elementNamed("P::Old")))
 }
 
-// An element declaring no name is not edited by the id reported for it, and
-// what it refers to is removed only with their owner.
-func TestEditElementsRefusesUnnamedElements(t *testing.T) {
+// An element declaring no name is edited by the id reported for it, and by the handle of the change that created it.
+func TestEditElementsEditsUnnamedElements(t *testing.T) {
 	t.Parallel()
 	srv := mustNewService(t, 10)
-	hash := mustParse(t, srv, "package D {\n\tpart def Sys {\n\t\tport def P;\n\t\tpart s {\n\t\t\tport p : P;\n\t\t}\n\t\tpart t {\n\t\t\tport p : P;\n\t\t}\n\t\tconnect s.p to t.p;\n\t}\n}")
+	src := "package D {\n\tpart def Sys {\n\t\tport def P;\n\t\tpart s {\n\t\t\tport p : P;\n\t\t}\n\t\tpart t {\n\t\t\tport p : P;\n\t\t}\n\t\tconnect s.p to t.p;\n\t\tattribute : ScalarValues::Integer = 1;\n\t}\n}"
+	hash := mustParse(t, srv, src)
 	cached := mustCached(t, srv, hash)
-	var connector string
-	for i := range 10 {
-		id := fmt.Sprintf("D::Sys::@%d", i)
-		if syms := cached.LookupElementID(id); len(syms) == 1 && syms[0].Name == "" {
-			connector = id
+	unnamed := func(notation string) string {
+		t.Helper()
+		for i := range 20 {
+			id := fmt.Sprintf("D::Sys::@%d", i)
+			if syms := cached.LookupElementID(id); len(syms) == 1 && syms[0].Name == "" &&
+				strings.HasPrefix(src[syms[0].DeclSpan.Offset:], notation) {
+				return id
+			}
 		}
+		t.Fatalf("no reported id for the unnamed %q", notation)
+		return ""
 	}
-	if connector == "" {
-		t.Fatal("the connector has no reported id")
+	connector, attribute := unnamed("connect"), unnamed("attribute")
+	resp := acceptedElements(t, srv, hash, removeChange(elementByID(connector)), setChange(elementByID(attribute), "value", "2"))
+	if strings.Contains(resp.Content, "connect") || !strings.Contains(resp.Content, "Integer = 2;") {
+		t.Errorf("content:\n%s", resp.Content)
 	}
-	resp := refusedElements(t, srv, hash, pb.EditFailure_EDIT_FAILURE_NOT_NAMED, 0, removeChange(elementByID(connector)))
+	if len(resp.Removed) != 1 || resp.Removed[0] != connector {
+		t.Errorf("removed = %v; want %s", resp.Removed, connector)
+	}
+	// The connector is removed before the part it connects, or after it.
+	acceptedElements(t, srv, hash, removeChange(elementNamed("D::Sys::s")), removeChange(elementByID(connector)))
+	refusedElements(t, srv, hash, pb.EditFailure_EDIT_FAILURE_DELETE_REFERENCED, 0, removeChange(elementNamed("D::Sys::s")))
+	resp = refusedElements(t, srv, hash, pb.EditFailure_EDIT_FAILURE_NOT_NAMED, 0, setChange(elementByID(connector), "declaredName", "link"))
 	if !strings.Contains(resp.Error, "declares no name") {
 		t.Errorf("error %q; want the missing name stated", resp.Error)
 	}
-	refusedElements(t, srv, hash, pb.EditFailure_EDIT_FAILURE_DELETE_REFERENCED, 0, removeChange(elementNamed("D::Sys::s")))
-	acceptedElements(t, srv, hash, removeChange(elementNamed("D::Sys")))
+
+	hash = mustParse(t, srv, "package D {\n\tpart def Sub {\n\t\tattribute v = 1;\n\t}\n}")
+	resp = acceptedElements(t, srv, hash,
+		createChange("made", elementNamed("D::Sub"), &pb.AddMemberEdit{Kind: "assert constraint", BodyExpression: "v > 0"}),
+		setChange(createdAs("made"), "documentation", "v is positive"))
+	if !strings.Contains(resp.Content, "v > 0") || !strings.Contains(resp.Content, "v is positive") {
+		t.Errorf("content:\n%s", resp.Content)
+	}
+	if len(resp.Created) != 1 || resp.Created[0].QualifiedName != "" || !strings.HasPrefix(resp.Created[0].ElementId, "D::Sub::@") {
+		t.Errorf("created = %v; want the unnamed element's id and no qualified name", resp.Created)
+	}
+}
+
+// Changes that cannot affect each other, which are made in one reading of their document, leave
+// what the same changes made one at a time do.
+func TestEditElementsMakesIndependentChangesTogether(t *testing.T) {
+	t.Parallel()
+	srv := mustNewService(t, 10)
+	var src strings.Builder
+	src.WriteString("package P {\n")
+	var changes []*pb.ElementChange
+	for i := range 40 {
+		fmt.Fprintf(&src, "\tpart def D%d {\n\t\tattribute a = 1;\n\t}\n", i)
+		changes = append(changes, setChange(elementNamed(fmt.Sprintf("P::D%d::a", i)), "value", "2"),
+			createChange("", elementNamed(fmt.Sprintf("P::D%d", i)), &pb.AddMemberEdit{Kind: "attribute", Name: "b"}))
+	}
+	src.WriteString("}\n")
+	hash := mustParse(t, srv, src.String())
+	resp := acceptedElements(t, srv, hash, changes...)
+	if got := strings.Count(resp.Content, "= 2;"); got != 40 {
+		t.Errorf("%d values set; want 40", got)
+	}
+	// The edits replay in request order, each into the text the ones before it left.
+	replayed, last := src.String(), int32(-1)
+	for _, e := range resp.TextEdits {
+		if e.OperationIndex < last {
+			t.Fatalf("the edit of change %d is reported after that of change %d", e.OperationIndex, last)
+		}
+		last = e.OperationIndex
+		start, end := int(e.Offset), int(e.Offset+e.Length)
+		if end > len(replayed) || replayed[start:end] != e.OldText {
+			t.Fatalf("the edit of change %d replaces %q where the text it found holds something else", e.OperationIndex, e.OldText)
+		}
+		replayed = replayed[:start] + e.NewText + replayed[end:]
+	}
+	if replayed != resp.Content {
+		t.Errorf("the text edits replayed in order do not make the content answered")
+	}
+	if got := strings.Count(resp.Content, "attribute b;"); got != 40 {
+		t.Errorf("%d attributes created; want 40", got)
+	}
 }
 
 func TestEditElementsReplacesDocumentation(t *testing.T) {

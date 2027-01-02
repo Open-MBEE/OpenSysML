@@ -5064,8 +5064,8 @@ pub struct ExportGraphsResponse {
 pub struct EditElementsRequest {
     #[prost(string, tag="1")]
     pub model_hash: ::prost::alloc::string::String,
-    /// The changes, made in order, each reading its document again. Every run of consecutive
-    /// changes to one document must leave it valid before a change to another document is made.
+    /// The changes, made in order. The model they leave is judged once, after the last of them, so
+    /// any order that ends in a valid model is accepted, whichever documents the changes edit.
     #[prost(message, repeated, tag="2")]
     pub changes: ::prost::alloc::vec::Vec<ElementChange>,
     /// Report what committing the changes would do and change nothing: the
@@ -5108,8 +5108,9 @@ pub mod edit_element_ref {
     pub enum Ref {
         #[prost(string, tag="1")]
         QualifiedName(::prost::alloc::string::String),
-        /// An element declaring no name, such as a connector `connect a to b` or a binding, is
-        /// refused (EDIT_FAILURE_NOT_NAMED) under the id reported for it.
+        /// The id GetSymbol reports, which also names an element declaring no name, such as a
+        /// connector `connect a to b` or a binding; setting its `declaredName` is refused
+        /// (EDIT_FAILURE_NOT_NAMED).
         #[prost(string, tag="2")]
         ElementId(::prost::alloc::string::String),
         #[prost(string, tag="3")]
@@ -5145,12 +5146,12 @@ pub struct CreateElement {
     #[prost(string, tag="4")]
     pub document: ::prost::alloc::string::String,
 }
-/// RemoveElement removes an element with everything it owns. There is no cascade: what an
-/// unnamed connector or binding refers to goes only with their owner.
+/// RemoveElement removes an element with everything it owns. There is no cascade: what refers
+/// to it is removed or rewritten by another change of the transaction, before it or after.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RemoveElement {
-    /// A reference from outside it refuses the change (EDIT_FAILURE_DELETE_REFERENCED): remove what
-    /// refers to it first, and of two referring to each other the referring member first.
+    /// A reference from outside it that the transaction leaves written refuses the change
+    /// (EDIT_FAILURE_DELETE_REFERENCED), naming the referrers.
     #[prost(message, optional, tag="1")]
     pub element: ::core::option::Option<EditElementRef>,
 }

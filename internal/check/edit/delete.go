@@ -20,9 +20,28 @@ func (m Model) deleteSplices(i int, op Operation) ([]splice, error) {
 	if err != nil {
 		return nil, err
 	}
+	if m.owed != nil && !op.Cascade {
+		// A session judges what refers to the element when it ends: a later operation may remove it.
+		r, _ := m.resolver()
+		first, ok := m.symbolDeletion(m.Source.Name(), sym)
+		if !ok {
+			return nil, nil
+		}
+		set := []deletion{first}
+		if _, elsewhere := m.referrers(r, set, set); len(elsewhere) > 0 {
+			out := make([]Referrer, 0, len(elsewhere))
+			for _, referrer := range elsewhere {
+				out = append(out, referrer.referrer())
+			}
+			sortReferrers(out)
+			return nil, referencedElsewhere(i, m.Source.Name(), m.label(op), out)
+		}
+		m.owe(i, m.label(op), r, first)
+		return []splice{{span: m.deleteSpan(first), opIndex: i, target: first.name}}, nil
+	}
 	targets, elsewhere := m.cascadeTargets(sym)
 	if len(elsewhere) > 0 {
-		return nil, referencedElsewhere(i, m.Source.Name(), op.Target, elsewhere)
+		return nil, referencedElsewhere(i, m.Source.Name(), m.label(op), elsewhere)
 	}
 	if len(targets) > 1 && !op.Cascade {
 		referrers := make([]Referrer, 0, len(targets)-1)
@@ -35,7 +54,7 @@ func (m Model) deleteSplices(i int, op Operation) ([]splice, error) {
 			OperationIndex: i,
 			Referring:      referring,
 			Referrers:      referrers,
-			Message:        op.Target + " is referenced by " + strings.Join(referring, ", ") + CascadeAdvice,
+			Message:        m.label(op) + " is referenced by " + strings.Join(referring, ", ") + CascadeAdvice,
 		}
 	}
 	out := make([]splice, 0, len(targets))

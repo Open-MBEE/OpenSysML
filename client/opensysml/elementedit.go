@@ -63,7 +63,7 @@ type ElementEditReport struct {
 }
 
 // CreatedElement is one element a transaction created: the id and qualified
-// name the edited model reports it under, both empty for an unnamed element.
+// name the edited model reports it under, the name empty for an unnamed element and both for a change that declared none.
 type CreatedElement struct {
 	ID            string
 	QualifiedName string
@@ -120,8 +120,8 @@ func (e *ElementEdit) create(create *pb.CreateElement, member AddMember) Element
 	return ElementTarget{&pb.EditElementRef{Ref: &pb.EditElementRef_Created{Created: create.Handle}}}
 }
 
-// Remove removes an element with everything it owns. What refers to it from outside is removed by
-// an earlier change, of two referring to each other the referring member first: there is no cascade.
+// Remove removes an element with everything it owns. What refers to it from outside is removed or
+// rewritten by another change of the transaction, before this one or after: there is no cascade.
 func (e *ElementEdit) Remove(element ElementTarget) {
 	e.changes = append(e.changes, &pb.ElementChange{Change: &pb.ElementChange_Remove{
 		Remove: &pb.RemoveElement{Element: element.ref},
