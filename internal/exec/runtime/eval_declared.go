@@ -269,9 +269,3 @@ func (ctx *Context) orderingGap(op program.Operator, val Value) string {
 	}
 	return notScalar(describeOperand(val))
 }
-
-// valueOperand evaluates an operand an operator needs one value of: one holding none is
-// reported as such, and a one-element collection is the value it holds.
-func (ec *EvalContext) valueOperand(node ast.Node) (Value, error) {
-	return ec.valueOperandExpr(ec.lowered(node))
-}

@@ -19,7 +19,7 @@ func (c *Compiler) widenUnset(s slot) {
 	}
 }
 
-// need is v as a concrete operand, failing as the interpreter's valueOperand
+// need is v as a concrete operand, failing as the interpreter's valueOperandExpr
 // does when v is unset.
 func (fc *funcCompiler) need(v Expr) Expr {
 	if !v.Type().MayUnset() {

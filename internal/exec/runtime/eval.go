@@ -2254,7 +2254,8 @@ func combineBooleans(op program.Operator, l, r bool) (Value, error) {
 	return Value{}, fmt.Errorf("%w: '%s' is not a Boolean operator", errUnsupportedOperator, op)
 }
 
-// valueOperandExpr is valueOperand of an expression already lowered for this context's scope.
+// valueOperandExpr evaluates an operand an operator needs one value of: one holding none is
+// reported as such, and a one-element collection is the value it holds.
 func (ec *EvalContext) valueOperandExpr(x lowered) (Value, error) {
 	val, err := ec.evalExpr(x)
 	if err != nil {
