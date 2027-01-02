@@ -50,6 +50,10 @@ type Compiler struct {
 	// numbers of either kind; widened is set when a pass adds one.
 	nums    map[slot]bool
 	widened bool
+	// omitted is why each attribute left out of a body ordering its steps does not compile;
+	// omitting is set when a pass adds one.
+	omitted  map[ast.Node]string
+	omitting bool
 	// unsets are the slots some write gives a value that may be unset.
 	unsets map[slot]bool
 	// enums are the enumerations compiled values are literals of, in the
@@ -91,7 +95,7 @@ type slot struct {
 
 // New returns a Compiler resolving names through resolver and typing through model.
 func New(model *semantics.Model, resolver *resolve.Resolver) *Compiler {
-	return &Compiler{model: model, resolver: resolver, nums: map[slot]bool{}, unsets: map[slot]bool{}, records: map[*symbols.Symbol]*Record{}, fnSlots: map[slot]*FnSet{}, literals: map[*symbols.Symbol]enumLiteral{}}
+	return &Compiler{model: model, resolver: resolver, nums: map[slot]bool{}, unsets: map[slot]bool{}, records: map[*symbols.Symbol]*Record{}, fnSlots: map[slot]*FnSet{}, literals: map[*symbols.Symbol]enumLiteral{}, omitted: map[ast.Node]string{}}
 }
 
 // ReadSteps is the evaluation steps a run of the interpreter spends evaluating
@@ -115,6 +119,10 @@ func (c *Compiler) Compile(entry *symbols.Symbol, target Target) (*Program, erro
 		c.recOrder, c.quantityArgs, c.firstReads = nil, map[slot]Type{}, map[*symbols.Symbol]int{}
 		c.pass++
 		fn, err := c.compileCalcWith(entry, nil)
+		if c.omitting {
+			c.restart()
+			return c.Compile(entry, target)
+		}
 		if c.widened {
 			continue
 		}
@@ -135,6 +143,21 @@ func (c *Compiler) Compile(entry *symbols.Symbol, target Target) (*Program, erro
 			return nil, err
 		}
 		return prog, nil
+	}
+}
+
+// restart drops all that compiling met but the attributes to leave out, which are then not met.
+func (c *Compiler) restart() {
+	fresh := New(c.model, c.resolver)
+	fresh.measure, fresh.readSteps, fresh.omitted = c.measure, c.readSteps, c.omitted
+	*c = *fresh
+}
+
+// omit leaves d out of the next pass where err refuses it in a pass that is otherwise complete.
+func (c *Compiler) omit(d lower.Declare, err error) {
+	var refused *UnsupportedError
+	if !c.omitting && !c.widened && errors.As(err, &refused) {
+		c.omitted[d.Declared()], c.omitting = refused.What, true
 	}
 }
 
@@ -218,14 +241,37 @@ type binding struct {
 	// holds is the quantity value type the feature is declared by, which every
 	// quantity written to it is held as; t is then the type of what was written.
 	holds *symbols.Symbol
+	// unread is why a body attribute in scope cannot be read, where it cannot.
+	unread string
+	// own is an attribute of a body ordering its steps, which no calc declared outside that body
+	// reads; variable names what stores it, apart from an outer feature of its name.
+	own      bool
+	variable string
+}
+
+// stored is the variable holding the feature name, bound to b.
+func (b binding) stored(name string) string {
+	if b.variable != "" {
+		return b.variable
+	}
+	return name
 }
 
 func (e *env) push()                    { e.frames = append(e.frames, map[string]binding{}) }
 func (e *env) pop()                     { e.frames = e.frames[:len(e.frames)-1] }
 func (e *env) bind(n string, b binding) { e.frames[len(e.frames)-1][n] = b }
 func (e *env) lookup(n string) (binding, bool) {
+	return e.find(n, func(binding) bool { return true })
+}
+
+// captured is the binding of n a calc declared in the calc body reads, wherever it is invoked.
+func (e *env) captured(n string) (binding, bool) {
+	return e.find(n, func(b binding) bool { return !b.own })
+}
+
+func (e *env) find(n string, visible func(binding) bool) (binding, bool) {
 	for i := len(e.frames) - 1; i >= 0; i-- {
-		if b, ok := e.frames[i][n]; ok {
+		if b, ok := e.frames[i][n]; ok && visible(b) {
 			return b, true
 		}
 	}
@@ -416,14 +462,14 @@ func (c *Compiler) compileFuncWith(fn *Func, key specKey, sym *symbols.Symbol, b
 	}
 	if outer != nil {
 		for _, p := range seed {
-			b, ok := outer.env.lookup(p.Name)
+			b, ok := outer.env.captured(p.Name)
 			if !ok {
 				return nil, fc.unsupported(fmt.Sprintf("%s, which it reads, is no longer bound", p.Name))
 			}
 			fc.capture(p.Name, b)
 		}
 		fc.env.outer = func(name string) (binding, bool) {
-			b, ok := outer.env.lookup(name)
+			b, ok := outer.env.captured(name)
 			if !ok {
 				return binding{}, false
 			}
@@ -873,14 +919,65 @@ func (fc *funcCompiler) compileSteps(block lower.Block) ([]Stmt, error) {
 			}
 		}
 	}
-	decls := block.Declarations()
+	decls, err := fc.compileAttributes(block.Declarations())
+	if err != nil {
+		return nil, err
+	}
+	steps, err := fc.compileBlock(block.Steps())
+	return append(decls, steps...), err
+}
+
+// compileAttributes declares the attributes of a body ordering its steps. One that does not
+// compile is left out and refused where it is read, so one nothing reads refuses no program.
+func (fc *funcCompiler) compileAttributes(decls []lower.Statement) ([]Stmt, error) {
 	for _, stmt := range decls {
-		// A `=` value follows what it reads, which a compiled declaration would not.
-		if d, ok := stmt.(lower.Declare); ok && d.Binding {
-			return nil, fc.unsupported(fmt.Sprintf("attribute %s bound with `=` in a body ordering its steps", d.Name))
+		if d, ok := stmt.(lower.Declare); ok {
+			fc.env.bind(d.Name, binding{own: true, unread: "read before its value is computed"})
 		}
 	}
-	return fc.compileBlock(append(decls, block.Steps()...))
+	var out []Stmt
+	for _, stmt := range decls {
+		d, ok := stmt.(lower.Declare)
+		if !ok {
+			continue
+		}
+		if !d.Valued() {
+			fc.env.bind(d.Name, binding{own: true, unread: "declared without a value in a body ordering its steps"})
+			continue
+		}
+		if why, ok := fc.c.omitted[d.Declared()]; ok {
+			fc.env.bind(d.Name, binding{own: true, unread: "which does not compile: " + why})
+			continue
+		}
+		compiled, err := fc.compileDeclare(d)
+		if err != nil {
+			fc.c.omit(d, err)
+			return nil, err
+		}
+		out = append(out, fc.ownVariable(d.Name, compiled)...)
+		if d.Binding {
+			// A `=` value follows what it reads, which the compiled variable does not.
+			fc.env.bind(d.Name, binding{own: true, unread: "bound with `=` in a body ordering its steps"})
+		}
+	}
+	return out, nil
+}
+
+// ownVariable stores the attribute name, which compiled declares, in a variable of its own.
+func (fc *funcCompiler) ownVariable(name string, compiled []Stmt) []Stmt {
+	b, _ := fc.env.lookup(name)
+	b.own = true
+	for i, s := range compiled {
+		if d, ok := s.(Declare); ok {
+			d.Name = fc.temp(d.T).Name
+			b.variable, compiled[i] = d.Name, d
+			if b.fn != nil {
+				b.fn = &funcValue{dyn: b.fn.dyn, read: Var{Name: d.Name, T: d.T}}
+			}
+		}
+	}
+	fc.env.bind(name, b)
+	return compiled
 }
 
 func (fc *funcCompiler) compileBlock(stmts []lower.Statement) ([]Stmt, error) {
@@ -915,6 +1012,9 @@ func (fc *funcCompiler) compileStmt(s lower.Statement) (Stmt, error) {
 		if !ok {
 			return nil, fc.unsupported(fmt.Sprintf("assignment to %s, which the body does not declare", s.Target))
 		}
+		if b.unread != "" {
+			return nil, fc.unsupported(fmt.Sprintf("assignment to attribute %s, %s", s.Target, b.unread))
+		}
 		if b.fn != nil && (b.slot == nil || fc.captured[s.Target]) {
 			return nil, fc.unsupported(fmt.Sprintf("assignment to %s, an `in calc` parameter", s.Target))
 		}
@@ -933,9 +1033,9 @@ func (fc *funcCompiler) compileStmt(s lower.Statement) (Stmt, error) {
 			return nil, err
 		}
 		if b.t.Many() {
-			return Assign{Name: s.Target, Value: v}, nil
+			return Assign{Name: b.stored(s.Target), Value: v}, nil
 		}
-		return Assign{Name: s.Target, Range: b.r, Value: v}, nil
+		return Assign{Name: b.stored(s.Target), Range: b.r, Value: v}, nil
 	case lower.If:
 		cond, err := fc.compileBool(s.ConditionSyntax(), "condition of if", failStmtCondition("if"))
 		if err != nil {
@@ -1362,8 +1462,10 @@ func (fc *funcCompiler) compileName(qn *ast.QualifiedName) (Expr, error) {
 // readBinding is a read of name, bound to b.
 func (fc *funcCompiler) readBinding(name string, b binding) (Expr, error) {
 	switch {
+	case b.unread != "":
+		return nil, fc.unsupported(fmt.Sprintf("attribute %s, %s", name, b.unread))
 	case b.fn != nil && b.fn.dyn.IsFn():
-		return Var{Name: name, T: b.t}, nil
+		return Var{Name: b.stored(name), T: b.t}, nil
 	case b.fn != nil:
 		return fc.fnRead(*b.fn), nil
 	case b.sampled != nil:
@@ -1371,7 +1473,7 @@ func (fc *funcCompiler) readBinding(name string, b binding) (Expr, error) {
 	case b.inline != nil:
 		return b.inline, nil
 	}
-	return Var{Name: name, T: b.t}, nil
+	return Var{Name: b.stored(name), T: b.t}, nil
 }
 
 func (fc *funcCompiler) compileOperator(n *ast.OperatorExpr) (Expr, error) {
@@ -1833,7 +1935,7 @@ func (fc *funcCompiler) compileCall(n *ast.InvocationExpr) (Expr, error) {
 			return nil, fc.unsupported("an invocation of a function value with a receiver (`x->f()`)")
 		}
 		if f.dyn.IsFn() {
-			return fc.dispatch(Var{Name: n.Type.Parts[len(n.Type.Parts)-1].Text, T: f.dyn}, n)
+			return fc.dispatch(f.read, n)
 		}
 		return fc.applyFunction(*f, n)
 	}
