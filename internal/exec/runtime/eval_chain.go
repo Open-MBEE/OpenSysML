@@ -489,7 +489,7 @@ func (ec *EvalContext) runMember(run ownedRun, self *Instance, name string, part
 	}
 	val, held, err := ec.runValue(run, name)
 	if err == nil && !held && (unheld || ec.givesSubsetter(run, name)) {
-		val, held, err = ec.unsetRunMember(run, self, name)
+		return ec.unsetRunMember(run, self, name, parts)
 	}
 	if err != nil || !held {
 		return Value{}, err != nil, err
@@ -517,56 +517,84 @@ func (ec *EvalContext) givesSubsetter(run ownedRun, name string, within ...strin
 	})
 }
 
-// unsetRunMember is the data feature name of run, reached through self, which nothing gives a value: what the features
-// subsetting it hold, and the unset values it declares beside them. within are the features being read.
-func (ec *EvalContext) unsetRunMember(run ownedRun, self *Instance, name string, within ...string) (Value, bool, error) {
-	typ := run.feature.Feature.Symbol
-	member, ok := ec.ctx.declaredMember(typ, name)
+// unsetRunMember reads the chain parts from the data feature name of run, reached through self, which nothing gives
+// a value: from each value of it unsetRunElements lists; false where name is no data feature.
+func (ec *EvalContext) unsetRunMember(run ownedRun, self *Instance, name string, parts []ast.NameSegment) (Value, bool, error) {
+	member, ok := ec.ctx.declaredMember(run.feature.Feature.Symbol, name)
 	if !ok || !semantics.IsDataKind(member) || lower.StatesValue(member) {
 		return Value{}, false, nil
 	}
+	held, err := ec.unsetRunElements(run, self, member, name)
+	if err != nil {
+		return Value{}, true, err
+	}
+	count := ec.ctx.featureMultiplicity(member, nil)
+	var val Value
+	switch _, open := undeterminedIn(held...); {
+	case len(held) == 0 && semantics.IsBehaviorParameter(member): // A parameter nothing bound is unbound, not empty.
+		val = unsetFeatureValue(run.feature.Feature.Name+"."+name, count, member)
+	case len(held) == 0:
+		if val, ok = ec.ctx.emptyOfSymbol(member); !ok {
+			val = sequenceOf(nil)
+		}
+	case len(held) == 1 && (open || mostOf(count) == 1):
+		val = held[0]
+	case open:
+		// Each element's own type says what it holds of the rest of the chain.
+		var read []Value
+		for _, elem := range held {
+			val, err := ec.chainMemberValue(elem, parts[1:], name)
+			if err != nil {
+				return Value{}, true, err
+			}
+			read = append(read, elementsOf(val)...)
+		}
+		if _, open := undeterminedIn(read...); open {
+			return undeterminedElements(read), true, nil
+		}
+		val, _, err := ec.ctx.answerSequence(read)
+		return val, true, err
+	default:
+		if val, _, err = ec.ctx.answerSequence(held); err != nil {
+			return Value{}, true, err
+		}
+	}
+	val, err = ec.chainMemberValue(val, parts[1:], name)
+	return val, true, err
+}
+
+// unsetRunElements lists what the features subsetting member, the data feature name of run, hold, and the unset
+// values it declares beside them; an unbound parameter that may be empty adds none. within are the features being read.
+func (ec *EvalContext) unsetRunElements(run ownedRun, self *Instance, member *symbols.Symbol, name string, within ...string) ([]Value, error) {
+	typ := run.feature.Feature.Symbol
 	if slices.Contains(within, name) {
-		return Value{}, true, fmt.Errorf("%w: %s.%s", ErrCyclicFeatureValue, typ.Name, name)
+		return nil, fmt.Errorf("%w: %s.%s", ErrCyclicFeatureValue, typ.Name, name)
 	}
 	var held []Value
 	for _, feat := range ec.ctx.SubsettingFeatures(nil, typ, name) {
 		val, ok, err := ec.runValue(run, feat.Name)
+		elems := elementsOf(val)
 		if err == nil && !ok {
-			val, ok, err = ec.unsetRunMember(run, self, feat.Name, append(within, name)...)
+			elems = nil
+			if sub, ok := ec.ctx.declaredMember(typ, feat.Name); ok && semantics.IsDataKind(sub) && !lower.StatesValue(sub) {
+				elems, err = ec.unsetRunElements(run, self, sub, feat.Name, append(within, name)...)
+			}
 		}
 		if err != nil {
-			return Value{}, true, err
+			return nil, err
 		}
-		if ok {
-			held = append(held, elementsOf(val)...)
-		}
+		held = append(held, elems...)
 	}
-	count := ec.ctx.featureMultiplicity(member, nil)
-	scalar, beside := mostOf(count) == 1, fewestOf(countOfAll(held))
-	switch short := fewestOf(count) - beside; {
-	case short > 0:
+	count, beside := ec.ctx.featureMultiplicity(member, nil), fewestOf(countOfAll(held))
+	if short := fewestOf(count) - beside; short > 0 {
 		if _, exact := count.Exactly(); exact || !ec.modelReads(self) {
 			count = semantics.CountRange(short)
 		} else if count.Lower.Value = short; !count.Upper.Infinite {
 			count.Upper.Value -= beside
 		}
 		held = append(held, unsetFeatureValue(run.feature.Feature.Name+"."+name, count, member))
-	case len(held) == 0 && semantics.IsBehaviorParameter(member): // A parameter nothing bound is unbound, not empty.
-		return unsetFeatureValue(run.feature.Feature.Name+"."+name, count, member), true, nil
-	case len(held) == 0:
-		if typed, ok := ec.ctx.emptyOfSymbol(member); ok {
-			return typed, true, nil
-		}
-		return sequenceOf(nil), true, nil
 	}
-	if len(held) == 1 && (scalar || held[0].Kind == ValUndetermined) {
-		return held[0], true, nil
-	}
-	if _, open := undeterminedIn(held...); open {
-		return undeterminedElements(held), true, nil
-	}
-	val, _, err := ec.ctx.answerSequence(held)
-	return val, true, err
+	return held, nil
 }
 
 // unheldRunsMember reads the chain parts from what self holds under name: its objects, then each

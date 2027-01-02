@@ -374,6 +374,8 @@ func TestRuntimeRobustnessUnwrittenAttributesOfRuns(t *testing.T) {
 		written   = "attribute o : Integer [0..1]; attribute v : Integer :> o = z;"
 		parameter = "out attribute o : Integer [0..1]; attribute v : Integer :> o = 5;"
 		short     = "attribute o : Integer [3]; attribute v : Integer :> o = 5;"
+		several   = "attribute o : Wide [0..*]; attribute v : Pair :> o; attribute w : Pair :> o;"
+		unbound   = "attribute o : Integer [2]; out attribute w : Integer [0..1] :> o;"
 		filled    = "KIND run : Run [2]; KIND s : Run :> run; KIND u : Run :> run;"
 		room      = "KIND run : Run [0..*]; KIND s : Run :> run;"
 	)
@@ -406,6 +408,15 @@ func TestRuntimeRobustnessUnwrittenAttributesOfRuns(t *testing.T) {
 		{"parameter/optional", parameter, "KIND run : Run [0..1];", "size(c.run.o) == 1", CheckExhaustive},
 		{"short/optional", short, "KIND run : Run [0..1];", "size(c.run.o) == 3 and includes(c.run.o, 5)", CheckExhaustive},
 		{"short/optional/wrong", short, "KIND run : Run [0..1];", "size(c.run.o) == 1", CheckViolation},
+		{"several/nested/filled", several, filled, "size(c.run.o.a) == 8", CheckExhaustive},
+		{"several/nested/filled/wrong", several, filled, "size(c.run.o.a) == 4", CheckViolation},
+		{"several/nested/optional", several, "KIND run : Run [0..1];", "size(c.run.o.a) == 4", CheckExhaustive},
+		{"unbound/alone", unbound, "KIND run : Run;", "size(c.run.o) == 2", CheckExhaustive},
+		{"unbound/filled", unbound, filled, "size(c.run.o) == 4", CheckExhaustive},
+		{"unbound/filled/wrong", unbound, filled, "size(c.run.o) == 2", CheckViolation},
+		{"unbound/optional", unbound, "KIND run : Run [0..1];", "size(c.run.o) == 2", CheckExhaustive},
+		{"unbound/several/filled", "attribute o : Integer [1..3]; out attribute w : Integer [0..1] :> o; attribute v : Integer :> o = 5;", filled, "size(c.run.o) == 2", CheckExhaustive},
+		{"unbound/any/filled", "attribute o : Integer [0..*]; out attribute w : Integer [0..1] :> o;", filled, "isEmpty(c.run.o)", CheckExhaustive},
 	} {
 		for behavior, body := range map[string]string{
 			"action": "first start; then action raise { assign z := 1; } then done;",
@@ -415,7 +426,8 @@ func TestRuntimeRobustnessUnwrittenAttributesOfRuns(t *testing.T) {
 				m := parseLibraryModel(t, fmt.Sprintf(`package test {
 	private import ScalarValues::*;
 	private import SequenceFunctions::*;
-	attribute def Pair { attribute a : Integer [2]; attribute q : Box; }
+	attribute def Wide { attribute a : Integer [0..*]; }
+	attribute def Pair :> Wide { attribute :>> a : Integer [2]; attribute q : Box; }
 	attribute def Box { attribute a : Integer [2]; }
 	%[1]s def Run { attribute z : Integer := 0; %[2]s %[3]s }
 	requirement def Limit { subject c : C; require constraint { %[4]s } }
