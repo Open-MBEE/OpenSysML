@@ -854,12 +854,34 @@ between build machines, so a row compares only with the rows beside it:
 | Parameter directions as IR values in the tools and a framed quantity read from the record | 16,248,861 | 1,722 |
 | Aggregates folded over the IR's operator | 16,247,938 | -925 |
 | What holds a subsetted event named by a chain, interned beside the chain | 16,247,355 | -583 |
-| A run-to-completion literal, two footprints and a subsetted event with what holds it, read by expression id | 16,247,888 | 536 |
+| A run-to-completion literal, two footprints and a subsetted event with what holds it, read by expression id | 16,248,376 | 1,024 |
 
 The last two rows were taken beside a second measurement of the row above them (16,248,863). Why
 either falls is not explained: both add code, the first measured 262 bytes fewer and then 1,132
 bytes more on another machine over two bases, and neither is to be read as a saving. The row after them was
 taken beside a third measurement of the row above it (16,247,352).
+
+Those rows were built with the commit stamp the Go build writes into a binary (the revision and
+whether the tree is modified), and the stamp alone moves the gzipped size: the tree of the last row
+measures 16,248,376 clean and 16,247,888 with one unrelated line modified, which is the figure
+first recorded for it. The rows above therefore compare only to within about 500 bytes. That the
+stamp also explains the two falls is a hypothesis: neither row has been measured again both ways.
+
+From that row on, a slice is measured with the stamp off, which gives one figure for a clean and a
+modified tree:
+
+```bash
+GOFLAGS=-buildvcs=false OPENSYSML_REQUIRE_WASM=1 go test -count=1 -v -run 'TestBrowserREPLWalkthroughs/fits' ./tests/wasm
+```
+
+Measured so, `develop` at `8a6bf6ec1c` is 16,240,948 bytes. The size budget the test enforces is
+still read from a stamped build.
+
+| Slice, stamp off | Gzipped REPL, bytes | Added |
+|---|---|---|
+| Every slice above, up to what holds a subsetted event | 16,247,345 | 6,397 |
+| A run-to-completion literal, two footprints and a subsetted event with what holds it, read by expression id | 16,248,135 | 790 |
+| A body binding and a guard's statement orders taken by expression id, and the unit, frame and library-conformance questions of a lowered expression | 16,248,330 | 195 |
 
 Most slices leave every closed form of the conformance cases byte-identical. The ones that do not
 are listed here with the forms they move:
