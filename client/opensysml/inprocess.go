@@ -317,6 +317,10 @@ func recoverToError(err *error) {
 	}
 }
 
+func (p *inprocess) editElements(ctx context.Context, req *pb.EditElementsRequest) (*pb.EditElementsResponse, error) {
+	return answer(ctx, req, p.svc.EditElements)
+}
+
 func (p *inprocess) importData(ctx context.Context, req *pb.ImportDataRequest) (*pb.ImportDataResponse, error) {
 	return answer(ctx, req, p.svc.ImportData)
 }

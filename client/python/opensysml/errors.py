@@ -397,16 +397,20 @@ class EditError(OpenSysMLError):
             with its document in parentheses when that is not the edited one
         referrers (list[Referrer]): The same referrers, each with the document
             declaring it as a field of its own
+        change_index (int): For a refused element transaction, the position of
+            the change refused; -1 when the transaction was refused as a whole
+            or the edit was not an element transaction
     """
 
     def __init__(self, message, failure="", diagnostics=None, referring_elements=None,
-                 referrers=None):
+                 referrers=None, change_index=-1):
         super().__init__(message)
         self.message = message
         self.failure = failure
         self.diagnostics = diagnostics or []
         self.referring_elements = list(referring_elements or [])
         self.referrers = list(referrers or [])
+        self.change_index = change_index
 
 
 class Referrer:

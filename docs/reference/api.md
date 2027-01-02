@@ -1335,6 +1335,7 @@ rpc RunRuns(RunRunsRequest) returns (RunRunsResponse);
 rpc SelfCheck(SelfCheckRequest) returns (SelfCheckResponse);
 rpc RecordRun(RecordRunRequest) returns (RecordRunResponse);
 rpc ImportData(ImportDataRequest) returns (ImportDataResponse);
+rpc EditElements(EditElementsRequest) returns (EditElementsResponse);
 rpc ImportDiagram(ImportDiagramRequest) returns (ImportDiagramResponse);
 rpc CompareResults(CompareResultsRequest) returns (CompareResultsResponse);
 rpc CheckBehavior(CheckBehaviorRequest) returns (CheckBehaviorResponse);
@@ -1692,6 +1693,26 @@ value the feature cannot take, a library element, or an edit that would leave
 the model with new errors is answered in band through `error` with nothing
 changed — on a dry run too, which validates each file's edited model as an
 import does. The service advertises this method as the `import_data` capability.
+
+`EditElements` (`internal/frontend/grpc/editelements.go`, `Service.EditElements`)
+makes a transaction of element changes: `set` an element's `declaredName`,
+`value` or `documentation`, `create` an element in an owner or a document
+root, and `remove` an element with what it owns. An element is named by
+qualified name, by element id, or by the `handle` of an earlier `create` of
+the same transaction. The changes are lowered to the source edits `ApplyEdits`
+makes and applied in order, each on the notation the ones before it left. Each
+run of consecutive changes to one document must leave that document valid before
+a change to another document is made, and the model is validated again at the
+end; what refers to an element is removed before it, and an element declaring
+no name is not edited. A change the model refuses is
+answered in band through `error`, `failure` and `change_index` with nothing
+changed. `check` answers the report (`text_edits`, `created`, `removed`,
+`findings`) and keeps nothing; a commit also caches the edited model and
+answers its `model_hash` and edited `documents`. The service holds no
+transaction between calls, so a client aborts by sending nothing. The Go client
+wraps it as `Client.EditElements`, whose `ElementEdit` collects changes for
+`Check`, `Commit` and `Abort`. The service advertises this method as the
+`element_edits` capability; see the [wire contract](wire-contract.md#editelements-a-transaction-of-element-changes).
 
 `ImportDiagram` reads a draw.io file back into the model, as
 `sysml -import-diagram`, the LSP's `opensysml/importDiagram` and the REPL's

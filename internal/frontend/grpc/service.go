@@ -131,6 +131,10 @@ const CapabilityExportGraphs = "export_graphs"
 // a CSV, TSV, JSON or JSON Lines file assigns, one row per element.
 const CapabilityImportData = "import_data"
 
+// CapabilityElementEdits names the EditElements RPC, which sets, creates and
+// removes elements as one transaction that a request checks or commits.
+const CapabilityElementEdits = "element_edits"
+
 // CapabilityImportDiagram names the ImportDiagram RPC, which imports an edited
 // draw.io file of a view as DiagramLayout annotations and renames.
 const CapabilityImportDiagram = "import_diagram"
@@ -510,6 +514,7 @@ var capabilities = []string{
 	CapabilityRenderView,
 	CapabilityExportGraphs,
 	CapabilityImportData,
+	CapabilityElementEdits,
 	CapabilityImportDiagram,
 	CapabilityCompareResults,
 	CapabilityInstancePaths,

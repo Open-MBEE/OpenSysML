@@ -167,12 +167,7 @@ func (c *refCollector) addChainMember(scope *symbols.Scope, decl ast.Node, chain
 }
 
 func (c *refCollector) childScope(scope *symbols.Scope, decl ast.Node) *symbols.Scope {
-	for _, ch := range scope.Children() {
-		if ch.Node() == decl {
-			return ch
-		}
-	}
-	return nil
+	return scope.ChildFor(decl)
 }
 
 // bodyScope is the scope the body of an action node resolves against: its own

@@ -414,6 +414,33 @@ a base it no longer holds is not an error. The option needs
 `CapabilityParseSourcesAffected`, applies to `ParseDocuments` alone — `ParseFile`
 and `ParseSource` refuse it as `CodeInvalidArgument` — and a nil base is no base.
 
+`EditElements` begins a transaction of element changes on a model
+(`CapabilityElementEdits`). The `ElementEdit` it answers collects changes and
+sends nothing: `Set` sets `ElementPropertyDeclaredName`, `ElementPropertyValue`
+or `ElementPropertyDocumentation` of an element named by `ElementNamed` or
+`ElementWithID`, `Create` and `CreateRoot` state a new element as an `AddMember`
+and answer the `ElementTarget` later changes name it by (`CreateIn` names the
+document whose declaration of a package the element joins), and `Remove` removes
+an element with what it owns, after the changes removing what refers to it.
+Consecutive changes to one document must leave it valid before another document
+is changed. `Check` reports what committing would do and changes
+nothing, `Commit` makes every change or none and moves the edit to the
+committed model, and `Abort` drops the collected changes. A refused transaction
+is an `*ElementEditError`, whose `Change` is the index of the change refused.
+
+```go
+edit := client.EditElements(model)
+edit.Set(opensysml.ElementNamed("Demo::Vehicle::mass"), opensysml.ElementPropertyValue, "2.5")
+seat := edit.Create(opensysml.ElementNamed("Demo::Vehicle"), opensysml.AddMember{Kind: "part", Name: "seat"})
+edit.Set(seat, opensysml.ElementPropertyDocumentation, "where the driver sits")
+edit.Remove(opensysml.ElementNamed("Demo::Vehicle::engine"))
+if _, err := edit.Check(ctx); err != nil {
+	edit.Abort()
+	return err
+}
+report, err := edit.Commit(ctx)
+```
+
 `ImportData` sets the feature values tabular or JSON data assigns; `ImportAs`
 names what each row is made into, `ImportAsValues` being the default and so far
 the only form, `ImportDryRun()` reports the assignments without changing the

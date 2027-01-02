@@ -1,0 +1,11 @@
+{
+  "rpc": "EditElements",
+  "check": true,
+  "changes": [
+    {"set": {"element": {"qualifiedName": "V::Vehicle::mass"}, "property": "value", "value": "2.5"}},
+    {"create": {"handle": "seat", "owner": {"qualifiedName": "V::Vehicle"}, "member": {"kind": "part", "name": "seat"}}},
+    {"set": {"element": {"created": "seat"}, "property": "declaredName", "value": "bench"}},
+    {"remove": {"element": {"qualifiedName": "V::Vehicle::engine"}}}
+  ],
+  "expected_created": ["V::Vehicle::bench"]
+}

@@ -306,7 +306,7 @@ func TestEveryToolTakingAModelTakesPathsAndSources(t *testing.T) {
 		t.Errorf("%d tools take a model, want the model tools: %v", modelTools, names)
 	}
 	slices.Sort(names)
-	want := []string{"apply_edits", "check_behavior", "compare_results", "convert", "diagnostics", "element_properties", "evaluate", "evaluate_calc", "execute_action", "execute_state", "explain_diagnostic", "export_graphs", "get_instance", "import_data", "import_model_diagram", "instance_paths", "instantiate", "list_engines", "migrate", "parse", "query", "record_run", "reference_lookup", "reference_releases", "reference_search", "render_model_document", "render_model_view", "run_analysis", "run_document_query", "run_runs", "run_sweep", "self_check", "server_info", "symbol", "validate_instance", "verify_constraint", "verify_requirement", "verify_satisfaction"}
+	want := []string{"apply_edits", "check_behavior", "compare_results", "convert", "diagnostics", "edit_elements", "element_properties", "evaluate", "evaluate_calc", "execute_action", "execute_state", "explain_diagnostic", "export_graphs", "get_instance", "import_data", "import_model_diagram", "instance_paths", "instantiate", "list_engines", "migrate", "parse", "query", "record_run", "reference_lookup", "reference_releases", "reference_search", "render_model_document", "render_model_view", "run_analysis", "run_document_query", "run_runs", "run_sweep", "self_check", "server_info", "symbol", "validate_instance", "verify_constraint", "verify_requirement", "verify_satisfaction"}
 	if !slices.Equal(names, want) {
 		t.Errorf("tools = %v, want %v", names, want)
 	}
@@ -1016,6 +1016,64 @@ func TestConvertMigrateAndApplyEditsAnswerText(t *testing.T) {
 	if msg := h.fails("apply_edits", map[string]any{"modelHash": hash, "operations": []any{map[string]any{"setvalue": map[string]any{}}}}); !strings.Contains(msg, "ApplyEditsRequest") {
 		t.Errorf("a misspelled operation arm: %s", msg)
 	}
+
+	changes := []any{
+		map[string]any{"set": map[string]any{"element": map[string]any{"qualifiedName": "Demo::sedan::mass"}, "property": "value", "value": "1400.0"}},
+		map[string]any{"create": map[string]any{"handle": "spare", "owner": map[string]any{"qualifiedName": "Demo"}, "member": map[string]any{"kind": "part", "name": "spare"}}},
+		map[string]any{"set": map[string]any{"element": map[string]any{"created": "spare"}, "property": "documentation", "value": "a spare"}},
+	}
+	var transaction pb.EditElementsResponse
+	_, out = h.ok("edit_elements", map[string]any{"modelHash": hash, "changes": changes, "check": true}, &transaction)
+	if transaction.GetError() != "" || transaction.GetModelHash() != "" || transaction.GetContent() != "" || len(transaction.GetCreated()) != 1 {
+		t.Errorf("check: error %q, hash %q, %d created", transaction.GetError(), transaction.GetModelHash(), len(transaction.GetCreated()))
+	}
+	if !strings.Contains(out, "created Demo::spare") || strings.Contains(out, "model hash") {
+		t.Errorf("check text:\n%s", out)
+	}
+	_, out = h.ok("edit_elements", map[string]any{"modelHash": hash, "changes": changes}, &transaction)
+	if transaction.GetError() != "" || transaction.GetModelHash() == "" || !strings.Contains(transaction.GetContent(), "mass = 1400.0") ||
+		!strings.Contains(transaction.GetContent(), "part spare") {
+		t.Errorf("commit: error %q, hash %q\n%s", transaction.GetError(), transaction.GetModelHash(), transaction.GetContent())
+	}
+	if !strings.Contains(out, "model hash "+transaction.GetModelHash()) {
+		t.Errorf("commit text:\n%s", out)
+	}
+	_, out = h.ok("edit_elements", map[string]any{"modelHash": hash, "changes": append(changes[:1:1],
+		map[string]any{"remove": map[string]any{"element": map[string]any{"qualifiedName": "Demo::nowhere"}}})}, &transaction)
+	if transaction.GetFailure() != pb.EditFailure_EDIT_FAILURE_UNKNOWN_TARGET || transaction.GetChangeIndex() != 1 || !strings.Contains(out, "change 1") {
+		t.Errorf("refusal: %q %v at %d\n%s", transaction.GetError(), transaction.GetFailure(), transaction.GetChangeIndex(), out)
+	}
+}
+
+func TestEditElementsToolFollowsElementsAndReplacesDocumentation(t *testing.T) {
+	h := attach(t, newService(t))
+	var parsed pb.ParseSourcesResponse
+	h.ok("parse", map[string]any{"sources": []map[string]any{{"path": "d.sysml", "text": "package D {\n\tpart def A {\n\t\tdoc /* old */\n\t\tattribute n;\n\t}\n" +
+		"\tpart def B :> A {\n\t\tattribute :>> n = 2;\n\t}\n}\n"}}}, &parsed)
+	named := func(name string) map[string]any { return map[string]any{"qualifiedName": name} }
+	set := func(name, property, value string) map[string]any {
+		return map[string]any{"set": map[string]any{"element": named(name), "property": property, "value": value}}
+	}
+	var transaction pb.EditElementsResponse
+	h.ok("edit_elements", map[string]any{"modelHash": parsed.GetModelHash(), "changes": []any{
+		set("D::A", "documentation", "first"),
+		set("D::A", "documentation", "second"),
+		set("D::A::n", "declaredName", "num"),
+		map[string]any{"create": map[string]any{"handle": "c", "owner": named("D::B"), "member": map[string]any{"kind": "attribute", "name": "n"}}},
+		map[string]any{"remove": map[string]any{"element": named("D::B::n")}},
+	}}, &transaction)
+	content := transaction.GetContent()
+	if transaction.GetError() != "" || strings.Contains(content, "old") || strings.Contains(content, "first") ||
+		strings.Count(content, "doc ") != 1 || !strings.Contains(content, "second") {
+		t.Errorf("documentation set twice: %q\n%s", transaction.GetError(), content)
+	}
+	if strings.Contains(content, ":>> num") || !strings.Contains(content, "attribute n;") || len(transaction.GetCreated()) != 1 {
+		t.Errorf("the redefinition stays or the created attribute is gone:\n%s", content)
+	}
+	h.ok("edit_elements", map[string]any{"modelHash": transaction.GetModelHash(), "changes": []any{set("D::A", "documentation", "third")}}, &transaction)
+	if content = transaction.GetContent(); strings.Contains(content, "second") || !strings.Contains(content, "third") {
+		t.Errorf("documentation on a second commit: %q\n%s", transaction.GetError(), content)
+	}
 }
 
 func TestListEnginesAndServerInfo(t *testing.T) {
@@ -1068,6 +1126,7 @@ func TestAnUnknownModelHashIsNotFound(t *testing.T) {
 		"convert":               {"toFormat": "ttl"},
 		"apply_edits":           {"operations": []any{map[string]any{"setValue": map[string]any{"target": "x", "value": "1"}}}},
 		"import_model_diagram":  {"content": "<mxfile/>"},
+		"edit_elements":         {"changes": []any{map[string]any{"remove": map[string]any{"element": map[string]any{"qualifiedName": "x"}}}}},
 		"import_data":           {"imports": []any{map[string]any{"name": "d.csv", "content": "element,x\n"}}},
 		"compare_results":       {"results": `{"source":"t","configurations":[]}`},
 	} {

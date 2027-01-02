@@ -3366,6 +3366,104 @@ class ExportGraphsResponse(_message.Message):
     subject: str
     def __init__(self, content: _Optional[str] = ..., version: _Optional[int] = ..., subject: _Optional[str] = ...) -> None: ...
 
+class EditElementsRequest(_message.Message):
+    __slots__ = ("model_hash", "changes", "check", "accept_documents")
+    MODEL_HASH_FIELD_NUMBER: _ClassVar[int]
+    CHANGES_FIELD_NUMBER: _ClassVar[int]
+    CHECK_FIELD_NUMBER: _ClassVar[int]
+    ACCEPT_DOCUMENTS_FIELD_NUMBER: _ClassVar[int]
+    model_hash: str
+    changes: _containers.RepeatedCompositeFieldContainer[ElementChange]
+    check: bool
+    accept_documents: bool
+    def __init__(self, model_hash: _Optional[str] = ..., changes: _Optional[_Iterable[_Union[ElementChange, _Mapping]]] = ..., check: _Optional[bool] = ..., accept_documents: _Optional[bool] = ...) -> None: ...
+
+class ElementChange(_message.Message):
+    __slots__ = ("set", "create", "remove")
+    SET_FIELD_NUMBER: _ClassVar[int]
+    CREATE_FIELD_NUMBER: _ClassVar[int]
+    REMOVE_FIELD_NUMBER: _ClassVar[int]
+    set: SetElementProperty
+    create: CreateElement
+    remove: RemoveElement
+    def __init__(self, set: _Optional[_Union[SetElementProperty, _Mapping]] = ..., create: _Optional[_Union[CreateElement, _Mapping]] = ..., remove: _Optional[_Union[RemoveElement, _Mapping]] = ...) -> None: ...
+
+class EditElementRef(_message.Message):
+    __slots__ = ("qualified_name", "element_id", "created")
+    QUALIFIED_NAME_FIELD_NUMBER: _ClassVar[int]
+    ELEMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    CREATED_FIELD_NUMBER: _ClassVar[int]
+    qualified_name: str
+    element_id: str
+    created: str
+    def __init__(self, qualified_name: _Optional[str] = ..., element_id: _Optional[str] = ..., created: _Optional[str] = ...) -> None: ...
+
+class SetElementProperty(_message.Message):
+    __slots__ = ("element", "property", "value")
+    ELEMENT_FIELD_NUMBER: _ClassVar[int]
+    PROPERTY_FIELD_NUMBER: _ClassVar[int]
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    element: EditElementRef
+    property: str
+    value: str
+    def __init__(self, element: _Optional[_Union[EditElementRef, _Mapping]] = ..., property: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
+
+class CreateElement(_message.Message):
+    __slots__ = ("handle", "owner", "member", "document")
+    HANDLE_FIELD_NUMBER: _ClassVar[int]
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    MEMBER_FIELD_NUMBER: _ClassVar[int]
+    DOCUMENT_FIELD_NUMBER: _ClassVar[int]
+    handle: str
+    owner: EditElementRef
+    member: AddMemberEdit
+    document: str
+    def __init__(self, handle: _Optional[str] = ..., owner: _Optional[_Union[EditElementRef, _Mapping]] = ..., member: _Optional[_Union[AddMemberEdit, _Mapping]] = ..., document: _Optional[str] = ...) -> None: ...
+
+class RemoveElement(_message.Message):
+    __slots__ = ("element",)
+    ELEMENT_FIELD_NUMBER: _ClassVar[int]
+    element: EditElementRef
+    def __init__(self, element: _Optional[_Union[EditElementRef, _Mapping]] = ...) -> None: ...
+
+class EditElementsResponse(_message.Message):
+    __slots__ = ("text_edits", "created", "removed", "findings", "documents", "content", "model_hash", "error", "failure", "change_index", "diagnostics", "referrers")
+    TEXT_EDITS_FIELD_NUMBER: _ClassVar[int]
+    CREATED_FIELD_NUMBER: _ClassVar[int]
+    REMOVED_FIELD_NUMBER: _ClassVar[int]
+    FINDINGS_FIELD_NUMBER: _ClassVar[int]
+    DOCUMENTS_FIELD_NUMBER: _ClassVar[int]
+    CONTENT_FIELD_NUMBER: _ClassVar[int]
+    MODEL_HASH_FIELD_NUMBER: _ClassVar[int]
+    ERROR_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_FIELD_NUMBER: _ClassVar[int]
+    CHANGE_INDEX_FIELD_NUMBER: _ClassVar[int]
+    DIAGNOSTICS_FIELD_NUMBER: _ClassVar[int]
+    REFERRERS_FIELD_NUMBER: _ClassVar[int]
+    text_edits: _containers.RepeatedCompositeFieldContainer[AppliedEdit]
+    created: _containers.RepeatedCompositeFieldContainer[CreatedElement]
+    removed: _containers.RepeatedScalarFieldContainer[str]
+    findings: _containers.RepeatedCompositeFieldContainer[Diagnostic]
+    documents: _containers.RepeatedCompositeFieldContainer[EditedDocument]
+    content: str
+    model_hash: str
+    error: str
+    failure: EditFailure
+    change_index: int
+    diagnostics: _containers.RepeatedCompositeFieldContainer[Diagnostic]
+    referrers: _containers.RepeatedCompositeFieldContainer[Referrer]
+    def __init__(self, text_edits: _Optional[_Iterable[_Union[AppliedEdit, _Mapping]]] = ..., created: _Optional[_Iterable[_Union[CreatedElement, _Mapping]]] = ..., removed: _Optional[_Iterable[str]] = ..., findings: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., documents: _Optional[_Iterable[_Union[EditedDocument, _Mapping]]] = ..., content: _Optional[str] = ..., model_hash: _Optional[str] = ..., error: _Optional[str] = ..., failure: _Optional[_Union[EditFailure, str]] = ..., change_index: _Optional[int] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., referrers: _Optional[_Iterable[_Union[Referrer, _Mapping]]] = ...) -> None: ...
+
+class CreatedElement(_message.Message):
+    __slots__ = ("handle", "element_id", "qualified_name")
+    HANDLE_FIELD_NUMBER: _ClassVar[int]
+    ELEMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    QUALIFIED_NAME_FIELD_NUMBER: _ClassVar[int]
+    handle: str
+    element_id: str
+    qualified_name: str
+    def __init__(self, handle: _Optional[str] = ..., element_id: _Optional[str] = ..., qualified_name: _Optional[str] = ...) -> None: ...
+
 class ImportDataRequest(_message.Message):
     __slots__ = ("model_hash", "imports", "import_as", "import_dry_run", "accept_documents")
     MODEL_HASH_FIELD_NUMBER: _ClassVar[int]

@@ -69,6 +69,9 @@ const (
 	SysMLServiceMigrateProcedure = "/sysml.SysMLService/Migrate"
 	// SysMLServiceApplyEditsProcedure is the fully-qualified name of the SysMLService's ApplyEdits RPC.
 	SysMLServiceApplyEditsProcedure = "/sysml.SysMLService/ApplyEdits"
+	// SysMLServiceEditElementsProcedure is the fully-qualified name of the SysMLService's EditElements
+	// RPC.
+	SysMLServiceEditElementsProcedure = "/sysml.SysMLService/EditElements"
 	// SysMLServiceVerifyConstraintProcedure is the fully-qualified name of the SysMLService's
 	// VerifyConstraint RPC.
 	SysMLServiceVerifyConstraintProcedure = "/sysml.SysMLService/VerifyConstraint"
@@ -173,6 +176,9 @@ type SysMLServiceClient interface {
 	// spans, and the result is re-parsed and validated before it is returned.
 	// Reported as the "apply_edits" capability.
 	ApplyEdits(context.Context, *connect.Request[proto.ApplyEditsRequest]) (*connect.Response[proto.ApplyEditsResponse], error)
+	// Edit a parsed model element by element: set, create and remove changes made in order, all or none.
+	// `check` reports and changes nothing; a commit caches the edited model. The "element_edits" capability.
+	EditElements(context.Context, *connect.Request[proto.EditElementsRequest]) (*connect.Response[proto.EditElementsResponse], error)
 	// Verification: the answers the REPL's %constraint, %requirement, %satisfy,
 	// %calc and %analysis give, so "does this model satisfy its requirements?"
 	// can be asked by a script. Each evaluates the same runtime paths the prompt
@@ -355,6 +361,12 @@ func NewSysMLServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(sysMLServiceMethods.ByName("ApplyEdits")),
 			connect.WithClientOptions(opts...),
 		),
+		editElements: connect.NewClient[proto.EditElementsRequest, proto.EditElementsResponse](
+			httpClient,
+			baseURL+SysMLServiceEditElementsProcedure,
+			connect.WithSchema(sysMLServiceMethods.ByName("EditElements")),
+			connect.WithClientOptions(opts...),
+		),
 		verifyConstraint: connect.NewClient[proto.VerifyConstraintRequest, proto.VerifyConstraintResponse](
 			httpClient,
 			baseURL+SysMLServiceVerifyConstraintProcedure,
@@ -500,6 +512,7 @@ type sysMLServiceClient struct {
 	convert              *connect.Client[proto.ConvertRequest, proto.ConvertResponse]
 	migrate              *connect.Client[proto.MigrateRequest, proto.MigrateResponse]
 	applyEdits           *connect.Client[proto.ApplyEditsRequest, proto.ApplyEditsResponse]
+	editElements         *connect.Client[proto.EditElementsRequest, proto.EditElementsResponse]
 	verifyConstraint     *connect.Client[proto.VerifyConstraintRequest, proto.VerifyConstraintResponse]
 	verifyRequirement    *connect.Client[proto.VerifyRequirementRequest, proto.VerifyRequirementResponse]
 	verifySatisfaction   *connect.Client[proto.VerifySatisfactionRequest, proto.VerifySatisfactionResponse]
@@ -591,6 +604,11 @@ func (c *sysMLServiceClient) Migrate(ctx context.Context, req *connect.Request[p
 // ApplyEdits calls sysml.SysMLService.ApplyEdits.
 func (c *sysMLServiceClient) ApplyEdits(ctx context.Context, req *connect.Request[proto.ApplyEditsRequest]) (*connect.Response[proto.ApplyEditsResponse], error) {
 	return c.applyEdits.CallUnary(ctx, req)
+}
+
+// EditElements calls sysml.SysMLService.EditElements.
+func (c *sysMLServiceClient) EditElements(ctx context.Context, req *connect.Request[proto.EditElementsRequest]) (*connect.Response[proto.EditElementsResponse], error) {
+	return c.editElements.CallUnary(ctx, req)
 }
 
 // VerifyConstraint calls sysml.SysMLService.VerifyConstraint.
@@ -744,6 +762,9 @@ type SysMLServiceHandler interface {
 	// spans, and the result is re-parsed and validated before it is returned.
 	// Reported as the "apply_edits" capability.
 	ApplyEdits(context.Context, *connect.Request[proto.ApplyEditsRequest]) (*connect.Response[proto.ApplyEditsResponse], error)
+	// Edit a parsed model element by element: set, create and remove changes made in order, all or none.
+	// `check` reports and changes nothing; a commit caches the edited model. The "element_edits" capability.
+	EditElements(context.Context, *connect.Request[proto.EditElementsRequest]) (*connect.Response[proto.EditElementsResponse], error)
 	// Verification: the answers the REPL's %constraint, %requirement, %satisfy,
 	// %calc and %analysis give, so "does this model satisfy its requirements?"
 	// can be asked by a script. Each evaluates the same runtime paths the prompt
@@ -922,6 +943,12 @@ func NewSysMLServiceHandler(svc SysMLServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(sysMLServiceMethods.ByName("ApplyEdits")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sysMLServiceEditElementsHandler := connect.NewUnaryHandler(
+		SysMLServiceEditElementsProcedure,
+		svc.EditElements,
+		connect.WithSchema(sysMLServiceMethods.ByName("EditElements")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sysMLServiceVerifyConstraintHandler := connect.NewUnaryHandler(
 		SysMLServiceVerifyConstraintProcedure,
 		svc.VerifyConstraint,
@@ -1078,6 +1105,8 @@ func NewSysMLServiceHandler(svc SysMLServiceHandler, opts ...connect.HandlerOpti
 			sysMLServiceMigrateHandler.ServeHTTP(w, r)
 		case SysMLServiceApplyEditsProcedure:
 			sysMLServiceApplyEditsHandler.ServeHTTP(w, r)
+		case SysMLServiceEditElementsProcedure:
+			sysMLServiceEditElementsHandler.ServeHTTP(w, r)
 		case SysMLServiceVerifyConstraintProcedure:
 			sysMLServiceVerifyConstraintHandler.ServeHTTP(w, r)
 		case SysMLServiceVerifyRequirementProcedure:
@@ -1183,6 +1212,10 @@ func (UnimplementedSysMLServiceHandler) Migrate(context.Context, *connect.Reques
 
 func (UnimplementedSysMLServiceHandler) ApplyEdits(context.Context, *connect.Request[proto.ApplyEditsRequest]) (*connect.Response[proto.ApplyEditsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sysml.SysMLService.ApplyEdits is not implemented"))
+}
+
+func (UnimplementedSysMLServiceHandler) EditElements(context.Context, *connect.Request[proto.EditElementsRequest]) (*connect.Response[proto.EditElementsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sysml.SysMLService.EditElements is not implemented"))
 }
 
 func (UnimplementedSysMLServiceHandler) VerifyConstraint(context.Context, *connect.Request[proto.VerifyConstraintRequest]) (*connect.Response[proto.VerifyConstraintResponse], error) {

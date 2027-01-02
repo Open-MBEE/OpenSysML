@@ -59,6 +59,10 @@ service SysMLService {
   // Reported as the "apply_edits" capability.
   rpc ApplyEdits(ApplyEditsRequest) returns (ApplyEditsResponse);
 
+  // Edit a parsed model element by element: set, create and remove changes made in order, all or none.
+  // `check` reports and changes nothing; a commit caches the edited model. The "element_edits" capability.
+  rpc EditElements(EditElementsRequest) returns (EditElementsResponse);
+
   // Verification: the answers the REPL's %constraint, %requirement, %satisfy,
   // %calc and %analysis give, so "does this model satisfy its requirements?"
   // can be asked by a script. Each evaluates the same runtime paths the prompt
@@ -3956,6 +3960,115 @@ message ExportGraphsResponse {
   int32 version = 2;
   // The subject's qualified name as resolved.
   string subject = 3;
+}
+
+// EditElementsRequest is one transaction of element changes on a cached model.
+message EditElementsRequest {
+  string model_hash = 1;
+  // The changes, made in order, each reading its document again. Every run of consecutive
+  // changes to one document must leave it valid before a change to another document is made.
+  repeated ElementChange changes = 2;
+  // Report what committing the changes would do and change nothing: the
+  // response then carries no documents, content or model hash.
+  bool check = 3;
+  // Accept every edited document in documents when the model has several;
+  // without it, a model of several documents is refused as ApplyEdits refuses it.
+  bool accept_documents = 4;
+}
+
+// ElementChange is one change of a transaction.
+message ElementChange {
+  oneof change {
+    SetElementProperty set = 1;
+    CreateElement create = 2;
+    RemoveElement remove = 3;
+  }
+}
+
+// EditElementRef names an element of the model, or one an earlier change created by its handle.
+// An element of the model stays named as the model names it, whatever the transaction renamed.
+message EditElementRef {
+  oneof ref {
+    string qualified_name = 1;
+    // An element declaring no name, such as a connector `connect a to b` or a binding, is
+    // refused (EDIT_FAILURE_NOT_NAMED) under the id reported for it.
+    string element_id = 2;
+    string created = 3;
+  }
+}
+
+// SetElementProperty sets `declaredName` (references are respelled), `value` (an expression in
+// notation) or `documentation` (plain text) of an element.
+message SetElementProperty {
+  EditElementRef element = 1;
+  string property = 2;
+  string value = 3;
+}
+
+// CreateElement creates an element its owner comes to own.
+message CreateElement {
+  // A name of the client's choosing, unique in the transaction, by which later
+  // changes name the element (EditElementRef.created); may be empty when none does.
+  string handle = 1;
+  // The owning namespace; unset for the root of `document`.
+  EditElementRef owner = 2;
+  // The element, as ApplyEdits' add_member states it; its own `owner` is unset.
+  AddMemberEdit member = 3;
+  // The document a root element is created in; empty for a one-document model.
+  // With `owner`, the document declaring it, which chooses among namesake packages.
+  string document = 4;
+}
+
+// RemoveElement removes an element with everything it owns. There is no cascade: what an
+// unnamed connector or binding refers to goes only with their owner.
+message RemoveElement {
+  // A reference from outside it refuses the change (EDIT_FAILURE_DELETE_REFERENCED): remove what
+  // refers to it first, and of two referring to each other the referring member first.
+  EditElementRef element = 1;
+}
+
+// EditElementsResponse is the report of a transaction: what committing it
+// changed, or on a check would change, or why it was refused.
+message EditElementsResponse {
+  // The text each change replaced. `operation_index` is the index of the change
+  // in the request; offsets are into the document as that change found it.
+  repeated AppliedEdit text_edits = 1;
+  // The created elements, in request order, each under the handle its change
+  // gave it and the id the edited model reports it under.
+  repeated CreatedElement created = 2;
+  // The ids of the elements the removals named, as the model before the edit
+  // reported them; what each owned went with it.
+  repeated string removed = 3;
+  // Every diagnostic of the edited model, so a client sees what the
+  // transaction leaves as well as what it changed.
+  repeated Diagnostic findings = 4;
+  // The notation of every document the transaction rewrote, and of a single-document
+  // model whatever it left of the text; unset on a check and on a refusal.
+  repeated EditedDocument documents = 5;
+  // The notation of a single-document model; unset on a check and on a refusal.
+  string content = 6;
+  // The hash the edited model is cached under; unset on a check and on a refusal.
+  string model_hash = 7;
+  // Why the transaction was refused, "" when it was not; nothing was changed.
+  string error = 8;
+  // Which kind of refusal `error` reports.
+  EditFailure failure = 9;
+  // The index in the request of the change that was refused, or -1 when the
+  // refusal is of the transaction as a whole. Meaningful only with `error`.
+  int32 change_index = 10;
+  // Diagnostics behind a refusal, as ApplyEditsResponse.diagnostics.
+  repeated Diagnostic diagnostics = 11;
+  // The declarations referring to the target of a refused rename or removal.
+  repeated Referrer referrers = 12;
+}
+
+// CreatedElement is one element a transaction created.
+message CreatedElement {
+  string handle = 1;
+  // The element's id in the edited model, naming it under LOOKUP_KIND_ELEMENT_ID.
+  string element_id = 2;
+  // Its qualified name; empty for an element declared without a name.
+  string qualified_name = 3;
 }
 
 // ImportDataRequest is the data `sysml -import` sets the feature values of, one

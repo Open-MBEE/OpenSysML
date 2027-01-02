@@ -105,6 +105,11 @@ class SysMLServiceStub:
                 request_serializer=sysml__pb2.ApplyEditsRequest.SerializeToString,
                 response_deserializer=sysml__pb2.ApplyEditsResponse.FromString,
                 _registered_method=True)
+        self.EditElements = channel.unary_unary(
+                '/sysml.SysMLService/EditElements',
+                request_serializer=sysml__pb2.EditElementsRequest.SerializeToString,
+                response_deserializer=sysml__pb2.EditElementsResponse.FromString,
+                _registered_method=True)
         self.VerifyConstraint = channel.unary_unary(
                 '/sysml.SysMLService/VerifyConstraint',
                 request_serializer=sysml__pb2.VerifyConstraintRequest.SerializeToString,
@@ -325,6 +330,14 @@ class SysMLServiceServicer:
         layout intact. Edits are byte ranges the service locates from the parsed
         spans, and the result is re-parsed and validated before it is returned.
         Reported as the "apply_edits" capability.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def EditElements(self, request, context):
+        """Edit a parsed model element by element: set, create and remove changes made in order, all or none.
+        `check` reports and changes nothing; a commit caches the edited model. The "element_edits" capability.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -592,6 +605,11 @@ def add_SysMLServiceServicer_to_server(servicer, server):
                     servicer.ApplyEdits,
                     request_deserializer=sysml__pb2.ApplyEditsRequest.FromString,
                     response_serializer=sysml__pb2.ApplyEditsResponse.SerializeToString,
+            ),
+            'EditElements': grpc.unary_unary_rpc_method_handler(
+                    servicer.EditElements,
+                    request_deserializer=sysml__pb2.EditElementsRequest.FromString,
+                    response_serializer=sysml__pb2.EditElementsResponse.SerializeToString,
             ),
             'VerifyConstraint': grpc.unary_unary_rpc_method_handler(
                     servicer.VerifyConstraint,
@@ -1078,6 +1096,33 @@ class SysMLService:
             '/sysml.SysMLService/ApplyEdits',
             sysml__pb2.ApplyEditsRequest.SerializeToString,
             sysml__pb2.ApplyEditsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def EditElements(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/sysml.SysMLService/EditElements',
+            sysml__pb2.EditElementsRequest.SerializeToString,
+            sysml__pb2.EditElementsResponse.FromString,
             options,
             channel_credentials,
             insecure,

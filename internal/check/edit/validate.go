@@ -394,6 +394,15 @@ func relocationsOf(ops []Operation) *relocations {
 	return out
 }
 
+// operation adds op, numbered i, to the operations followed.
+func (r *relocations) operation(i int, op Operation) {
+	for len(r.kinds) <= i {
+		r.kinds = append(r.kinds, op.Kind)
+	}
+	r.mixed = r.mixed || op.Kind != OpRename
+	r.unplaced = r.unplaced || op.Kind == OpExtractDefinition || op.Kind == OpInlineDefinition
+}
+
 // renamed records that sym, declared and quoted by name, is now named to in the elements in.
 func (r *relocations) renamed(sym *symbols.Symbol, name, to string, in [][]string) {
 	if r == nil {

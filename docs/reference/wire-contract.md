@@ -3074,6 +3074,78 @@ holds; unset on a dry run), `diagnostics` and `error`. A request with no `import
 `content` and `model_hash` unset and the model unchanged. The service advertises this method as
 the `import_data` capability, and one without it refuses the call with `UNIMPLEMENTED`.
 
+## `EditElements`: a transaction of element changes
+
+`EditElements` changes elements rather than text: where `ApplyEdits` takes edit operations on
+the notation, `EditElements` takes an ordered transaction of `set`, `create` and `remove`
+changes on elements and makes all of them or none. `EditElementsRequest` carries `model_hash`,
+`changes` (repeated `ElementChange`), `check` and `accept_documents`. Each `ElementChange` has
+one arm:
+
+- `set` (`SetElementProperty`): `element`, `property` and `value`. The properties set are
+  `declaredName` (the element is renamed and every reference to it respelled), `value` (a
+  feature's value expression, in notation) and `documentation` (plain text).
+- `create` (`CreateElement`): `member`, the `AddMemberEdit` stating the element with its
+  `owner` unset; `owner`, the element to own it, or `document` for an element in the root of
+  a document (optional for a one-document model); and `handle`, a name unique in the
+  transaction that later changes refer to the element by. With an `owner`, `document` is the
+  document declaring it: of a package declared in several documents, which is otherwise
+  refused as `AMBIGUOUS_TARGET`, it chooses the declaration the element is created in.
+- `remove` (`RemoveElement`): `element`, removed with everything it owns. There is no
+  cascade: a reference to the element from outside it refuses the change, so what refers to
+  an element is removed by an earlier change, and of two elements referring to each other the
+  referring member is removed first.
+
+An `EditElementRef` names an element by `qualified_name`, by `element_id` (the id `GetSymbol`
+reports) or by `created`, the handle of an earlier `create` of the same transaction. A
+`qualified_name` and an `element_id` are read against the model `model_hash` names for the whole
+transaction: an element an earlier change renamed is still named as that model names it, and
+the service follows the element, not the name: a name another element takes after a rename
+does not stand in for it, and a change that would reach two elements under one name is
+refused as `AMBIGUOUS_TARGET`. Only an element the notation names is edited. One declaring no
+name, such as a connector `connect a to b` or a binding, is refused as `NOT_NAMED` under the id
+reported for it, so it is neither changed nor removed on its own, and an element it refers to
+is removed only with their owner; `ApplyEdits` removes both with a `cascade` delete. A member
+named through what it redefines or performs (`attribute :>> n`, `perform P::go`) is an element
+under that name.
+
+The changes are made in order on the source the service parsed, each on the notation the
+ones before it left, so every byte outside what they rewrite is kept. Each run of consecutive
+changes to one document must leave that document valid before a change to another document
+is made, and the edited model is validated again at the end: within one document a usage
+may be created before its type, and across two documents the type's document is changed
+first. Each change reads its document again, so a transaction costs its number of changes
+times the size of the documents they edit, and a cancelled call stops between two changes. With `check` unset
+the transaction is committed: the edited model is cached and `EditElementsResponse` carries
+its `model_hash`, the rewritten `documents` (`EditedDocument`) and, for a one-document model,
+`content`. A one-document model is answered in both whatever the changes left of its text, a
+change that sets what was there included, as `ApplyEdits` answers it. With `check` set the same report is answered and nothing is kept: `model_hash`,
+`documents` and `content` are unset, and the model is as it was. Either way the report carries
+`text_edits` (`AppliedEdit`, `operation_index` being the index of the change in `changes`,
+and offsets being into the document as that change found it, so the edits replay in order),
+`created` (one `CreatedElement` per element the transaction left in the model, none for one
+a later change removed with its owner: `handle`, `qualified_name` and `element_id`, the last
+two empty for an unnamed element), `removed` (the
+ids of the model's elements the transaction removed) and `findings` (every diagnostic of the
+edited model). To abort a transaction, a client sends nothing: the service holds no
+transaction between calls.
+
+A transaction the model refuses is answered in band and changes nothing: `error` says why,
+`failure` is the `EditFailure` (`UNKNOWN_TARGET` for an element the model lacks, one a library
+declares or one an earlier change removed; `DELETE_REFERENCED` with `referrers` for a removal
+of an element something outside it still refers to when the change is made, a referrer a later
+change removes included; `RESULT_INVALID` with `diagnostics` for changes that leave a document
+or the model with new errors; the others as `ApplyEdits` reports them),
+and `change_index` is the index of the change refused, the last change of a run that left its
+document invalid (`error` then names the run and says that another order may be accepted), or
+-1 when the transaction was refused as a whole. Setting `documentation`, like a `create` whose
+member has a `doc`, needs the `documentation_authoring` capability. A malformed request (no `changes`, a change with no arm, a `property` that is not
+one of the three, a `created` naming no earlier handle, a repeated `handle`) is
+`INVALID_ARGUMENT`; an evicted `model_hash` is `NOT_FOUND`; a model of several documents
+without `accept_documents` is refused as `ApplyEdits` refuses it. The service advertises this
+method as the `element_edits` capability, and one without it refuses the call with
+`UNIMPLEMENTED`.
+
 ## `ImportDiagram`
 
 `ImportDiagram` writes the edits of a draw.io file back into the model: what

@@ -42,6 +42,7 @@ const (
 	CapabilitySymbolMemberDirection          = sysmlgrpc.CapabilitySymbolMemberDirection
 	CapabilitySymbolWrittenFacts             = sysmlgrpc.CapabilitySymbolWrittenFacts
 	CapabilitySymbolDerivedReads             = sysmlgrpc.CapabilitySymbolDerivedReads
+	CapabilityElementEdits                   = sysmlgrpc.CapabilityElementEdits
 	CapabilityImportData                     = sysmlgrpc.CapabilityImportData
 	CapabilityImportDiagram                  = sysmlgrpc.CapabilityImportDiagram
 	CapabilityImportDiagramStructure         = sysmlgrpc.CapabilityImportDiagramStructure

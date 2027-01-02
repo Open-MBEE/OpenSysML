@@ -102,6 +102,8 @@ connecting to models.
 
 ::: opensysml.CAPABILITY_RENDER_VIEW_ROLES
 
+::: opensysml.CAPABILITY_ELEMENT_EDITS
+
 ::: opensysml.CAPABILITY_IMPORT_DATA
 
 ::: opensysml.CAPABILITY_IMPORT_DIAGRAM
@@ -665,6 +667,26 @@ Typed operations for changing a model's original notation.
       heading_level: 3
 
 ::: opensysml.EditedDocument
+    options:
+      heading_level: 3
+
+::: opensysml.ElementEdit
+    options:
+      heading_level: 3
+
+::: opensysml.ElementEditReport
+    options:
+      heading_level: 3
+
+::: opensysml.ElementId
+    options:
+      heading_level: 3
+
+::: opensysml.CreatedRef
+    options:
+      heading_level: 3
+
+::: opensysml.CreatedElement
     options:
       heading_level: 3
 

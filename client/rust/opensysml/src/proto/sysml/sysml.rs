@@ -5059,6 +5059,160 @@ pub struct ExportGraphsResponse {
     #[prost(string, tag="3")]
     pub subject: ::prost::alloc::string::String,
 }
+/// EditElementsRequest is one transaction of element changes on a cached model.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct EditElementsRequest {
+    #[prost(string, tag="1")]
+    pub model_hash: ::prost::alloc::string::String,
+    /// The changes, made in order, each reading its document again. Every run of consecutive
+    /// changes to one document must leave it valid before a change to another document is made.
+    #[prost(message, repeated, tag="2")]
+    pub changes: ::prost::alloc::vec::Vec<ElementChange>,
+    /// Report what committing the changes would do and change nothing: the
+    /// response then carries no documents, content or model hash.
+    #[prost(bool, tag="3")]
+    pub check: bool,
+    /// Accept every edited document in documents when the model has several;
+    /// without it, a model of several documents is refused as ApplyEdits refuses it.
+    #[prost(bool, tag="4")]
+    pub accept_documents: bool,
+}
+/// ElementChange is one change of a transaction.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ElementChange {
+    #[prost(oneof="element_change::Change", tags="1, 2, 3")]
+    pub change: ::core::option::Option<element_change::Change>,
+}
+/// Nested message and enum types in `ElementChange`.
+pub mod element_change {
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Oneof)]
+    pub enum Change {
+        #[prost(message, tag="1")]
+        Set(super::SetElementProperty),
+        #[prost(message, tag="2")]
+        Create(super::CreateElement),
+        #[prost(message, tag="3")]
+        Remove(super::RemoveElement),
+    }
+}
+/// EditElementRef names an element of the model, or one an earlier change created by its handle.
+/// An element of the model stays named as the model names it, whatever the transaction renamed.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EditElementRef {
+    #[prost(oneof="edit_element_ref::Ref", tags="1, 2, 3")]
+    pub r#ref: ::core::option::Option<edit_element_ref::Ref>,
+}
+/// Nested message and enum types in `EditElementRef`.
+pub mod edit_element_ref {
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Oneof)]
+    pub enum Ref {
+        #[prost(string, tag="1")]
+        QualifiedName(::prost::alloc::string::String),
+        /// An element declaring no name, such as a connector `connect a to b` or a binding, is
+        /// refused (EDIT_FAILURE_NOT_NAMED) under the id reported for it.
+        #[prost(string, tag="2")]
+        ElementId(::prost::alloc::string::String),
+        #[prost(string, tag="3")]
+        Created(::prost::alloc::string::String),
+    }
+}
+/// SetElementProperty sets `declaredName` (references are respelled), `value` (an expression in
+/// notation) or `documentation` (plain text) of an element.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetElementProperty {
+    #[prost(message, optional, tag="1")]
+    pub element: ::core::option::Option<EditElementRef>,
+    #[prost(string, tag="2")]
+    pub property: ::prost::alloc::string::String,
+    #[prost(string, tag="3")]
+    pub value: ::prost::alloc::string::String,
+}
+/// CreateElement creates an element its owner comes to own.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreateElement {
+    /// A name of the client's choosing, unique in the transaction, by which later
+    /// changes name the element (EditElementRef.created); may be empty when none does.
+    #[prost(string, tag="1")]
+    pub handle: ::prost::alloc::string::String,
+    /// The owning namespace; unset for the root of `document`.
+    #[prost(message, optional, tag="2")]
+    pub owner: ::core::option::Option<EditElementRef>,
+    /// The element, as ApplyEdits' add_member states it; its own `owner` is unset.
+    #[prost(message, optional, tag="3")]
+    pub member: ::core::option::Option<AddMemberEdit>,
+    /// The document a root element is created in; empty for a one-document model.
+    /// With `owner`, the document declaring it, which chooses among namesake packages.
+    #[prost(string, tag="4")]
+    pub document: ::prost::alloc::string::String,
+}
+/// RemoveElement removes an element with everything it owns. There is no cascade: what an
+/// unnamed connector or binding refers to goes only with their owner.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RemoveElement {
+    /// A reference from outside it refuses the change (EDIT_FAILURE_DELETE_REFERENCED): remove what
+    /// refers to it first, and of two referring to each other the referring member first.
+    #[prost(message, optional, tag="1")]
+    pub element: ::core::option::Option<EditElementRef>,
+}
+/// EditElementsResponse is the report of a transaction: what committing it
+/// changed, or on a check would change, or why it was refused.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct EditElementsResponse {
+    /// The text each change replaced. `operation_index` is the index of the change
+    /// in the request; offsets are into the document as that change found it.
+    #[prost(message, repeated, tag="1")]
+    pub text_edits: ::prost::alloc::vec::Vec<AppliedEdit>,
+    /// The created elements, in request order, each under the handle its change
+    /// gave it and the id the edited model reports it under.
+    #[prost(message, repeated, tag="2")]
+    pub created: ::prost::alloc::vec::Vec<CreatedElement>,
+    /// The ids of the elements the removals named, as the model before the edit
+    /// reported them; what each owned went with it.
+    #[prost(string, repeated, tag="3")]
+    pub removed: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Every diagnostic of the edited model, so a client sees what the
+    /// transaction leaves as well as what it changed.
+    #[prost(message, repeated, tag="4")]
+    pub findings: ::prost::alloc::vec::Vec<Diagnostic>,
+    /// The notation of every document the transaction rewrote, and of a single-document
+    /// model whatever it left of the text; unset on a check and on a refusal.
+    #[prost(message, repeated, tag="5")]
+    pub documents: ::prost::alloc::vec::Vec<EditedDocument>,
+    /// The notation of a single-document model; unset on a check and on a refusal.
+    #[prost(string, tag="6")]
+    pub content: ::prost::alloc::string::String,
+    /// The hash the edited model is cached under; unset on a check and on a refusal.
+    #[prost(string, tag="7")]
+    pub model_hash: ::prost::alloc::string::String,
+    /// Why the transaction was refused, "" when it was not; nothing was changed.
+    #[prost(string, tag="8")]
+    pub error: ::prost::alloc::string::String,
+    /// Which kind of refusal `error` reports.
+    #[prost(enumeration="EditFailure", tag="9")]
+    pub failure: i32,
+    /// The index in the request of the change that was refused, or -1 when the
+    /// refusal is of the transaction as a whole. Meaningful only with `error`.
+    #[prost(int32, tag="10")]
+    pub change_index: i32,
+    /// Diagnostics behind a refusal, as ApplyEditsResponse.diagnostics.
+    #[prost(message, repeated, tag="11")]
+    pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
+    /// The declarations referring to the target of a refused rename or removal.
+    #[prost(message, repeated, tag="12")]
+    pub referrers: ::prost::alloc::vec::Vec<Referrer>,
+}
+/// CreatedElement is one element a transaction created.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CreatedElement {
+    #[prost(string, tag="1")]
+    pub handle: ::prost::alloc::string::String,
+    /// The element's id in the edited model, naming it under LOOKUP_KIND_ELEMENT_ID.
+    #[prost(string, tag="2")]
+    pub element_id: ::prost::alloc::string::String,
+    /// Its qualified name; empty for an element declared without a name.
+    #[prost(string, tag="3")]
+    pub qualified_name: ::prost::alloc::string::String,
+}
 /// ImportDataRequest is the data `sysml -import` sets the feature values of, one
 /// file per -import, applied in order as one edit each.
 #[derive(Clone, PartialEq, ::prost::Message)]

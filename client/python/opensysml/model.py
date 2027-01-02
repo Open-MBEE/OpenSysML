@@ -13,6 +13,7 @@ from opensysml.diagnostic import Diagnostic
 from opensysml.check import CheckResult
 from opensysml.document import Graphs, RenderedView
 from opensysml.edit import Editor
+from opensysml.elementedit import ElementEdit
 from opensysml.errors import ModelError, ServiceError, SymbolNotFoundError
 from opensysml.proto import sysml_pb2
 from opensysml.query import TYPE_PRIMITIVE_CONSTRAINT
@@ -738,6 +739,18 @@ class Model:
         """
         return self.connection.export_graphs(self._hash, subject)
 
+
+    def edit_elements(self) -> ElementEdit:
+        """Begin a transaction of element changes on this model.
+
+        ``set``, ``create`` and ``remove`` collect changes; ``check`` reports
+        what committing them would do, ``commit`` makes all of them or none,
+        and ``abort`` drops them. Nothing is sent before a check or a commit.
+
+        Returns:
+            ElementEdit: The transaction, empty
+        """
+        return ElementEdit(self._client, self._hash)
 
     def import_data(self, imports, import_as="values", dry_run=False, accept_documents=False) -> ImportResult:
         """Set the feature values data files assign into this model.

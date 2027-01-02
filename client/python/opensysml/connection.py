@@ -100,6 +100,8 @@ from opensysml.capabilities import (
     CAPABILITY_VERIFICATION,
     CAPABILITY_VERIFICATION_QUESTIONS,
     CAPABILITY_VERIFICATION_ARGUMENTS,
+    CAPABILITY_EDIT_DOCUMENTS,
+    CAPABILITY_ELEMENT_EDITS,
     CAPABILITY_IMPORT_DATA,
     CAPABILITY_IMPORT_DIAGRAM,
     CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,
@@ -135,6 +137,7 @@ from opensysml.document import (
     result_of as document_result,
 )
 from opensysml.edit import EditedDocument, error_for_failure, failure_name, referrers_of, result_of
+from opensysml.elementedit import report_of as element_edit_report
 from opensysml.importcompare import comparison_result, diagram_import_result, import_result
 from opensysml.wasm import WasmChannel, module_label
 from opensysml.enumeration import EnumLiteral
@@ -2932,6 +2935,46 @@ class Connection:
         ):
             response = self._stub.ExportGraphs(request)
         return graphs_result(response)
+
+    def edit_elements(self, model_hash, changes, check=False):
+        """Check or commit a transaction of element changes, as
+        :class:`~opensysml.elementedit.ElementEdit` collects them.
+
+        Args:
+            model_hash (str): Hash of the model to edit
+            changes (list): ``sysml_pb2.ElementChange`` messages, in order
+            check (bool): Report what the changes would do, changing nothing
+
+        Returns:
+            ElementEditReport: The text replaced, the elements created and
+            removed, the edited model's diagnostics and, for a commit, the
+            edited documents and the hash of the committed model
+
+        Raises:
+            EditError: If the model refused the transaction; nothing was
+                changed, and ``change_index`` names the change refused
+            InvalidRequestError: If a change is malformed
+            MissingCapabilityError: If the service predates ``element_edits``
+            ModelNotFoundError: If the service no longer holds the model
+        """
+        info = self.server_info()
+        # This client reads ``documents``, so a model of several may be edited.
+        for capability in (CAPABILITY_ELEMENT_EDITS, CAPABILITY_EDIT_DOCUMENTS):
+            require(info, capability, upgrade_remedy(capability))
+        request = sysml_pb2.EditElementsRequest(
+            model_hash=model_hash, changes=changes, check=check, accept_documents=True)
+        with translate_rpc_errors(unimplemented=self._capability_refusal((CAPABILITY_ELEMENT_EDITS,))):
+            response = self._stub.EditElements(request)
+        if response.error:
+            error = error_for_failure(
+                failure_name(response.failure),
+                response.error,
+                diagnostics=[Diagnostic(d) for d in response.diagnostics],
+                referrers=referrers_of(response),
+            )
+            error.change_index = response.change_index
+            raise error
+        return element_edit_report(response)
 
     def import_data(self, model_hash, imports, import_as="values", dry_run=False, accept_documents=False):
         """Set the feature values data files assign, one edit of the model per
