@@ -234,24 +234,31 @@ func (ec *EvalContext) writtenEnv(scope *symbols.Scope, stating *symbols.Symbol)
 // are copied since an invocation's frame storage is reused once it returns, and
 // the calc evaluation whose outputs it may name is detached from that storage.
 func (ec *EvalContext) closure() *EvalContext {
-	out := ec.over(ec.scope, snapshotFrames(ec.frames))
-	out.ranBody = snapshotFrames(ec.ranBody)
+	out := ec.over(ec.scope, ec.snapshotOver(nil, ec.frames))
+	out.ranBody = ec.snapshotOver(out.frames, ec.ranBody)
 	out.calcRun = ec.calcRun.detached()
 	return out
 }
 
 // calledHere is val, an expression closed over this environment for a function called before
-// anything changes: a bound value found out of date is derived where it is kept, once read.
+// anything changes, reading the bound values of the run where the run keeps them.
 func (ec *EvalContext) calledHere(val Value) Value {
 	if closure, ok := val.ref.(*exprValue); ok {
-		for i := range closure.env.frames {
-			closure.env.frames[i].stale = ec.frames[i].staleBindings()
-		}
-		for i := range closure.env.ranBody {
-			closure.env.ranBody[i].stale = ec.ranBody[i].staleBindings()
-		}
+		readLive(closure.env.frames, ec.frames)
+		readLive(closure.env.ranBody, ec.ranBody)
 	}
 	return val
+}
+
+// readLive has each of snapshots read the bindings of the frame it copies, through its cells.
+func readLive(snapshots, frames []frame) {
+	for i, f := range frames {
+		live := &snapshots[i]
+		live.cells, live.ensureCells, live.masked = f.cells, f.ensureCells, f.masked
+		if f.cells != nil || f.ensureCells != nil {
+			live.vars, live.stale = f.vars, nil
+		}
+	}
 }
 
 // snapshotFrames copies the bindings of frames, which their runs may reuse or drop.
@@ -262,6 +269,35 @@ func snapshotFrames(frames []frame) []frame {
 	out := make([]frame, len(frames))
 	for i, f := range frames {
 		out[i] = f.snapshot()
+	}
+	return out
+}
+
+// snapshotOver is snapshotFrames of frames inside around, each bound value found out of
+// date to be derived from the copies, in which its source changes no more.
+func (ec *EvalContext) snapshotOver(around, frames []frame) []frame {
+	out := snapshotFrames(frames)
+	for i, f := range frames {
+		if f.cells == nil {
+			continue
+		}
+		var stale map[string]*staleBinding
+		f.cells.outOfDate(func(name string, binding *bodyBinding) {
+			if stale == nil {
+				stale = make(map[string]*staleBinding)
+			}
+			env := ec.over(binding.scope, slices.Concat(around, out[:i+1]))
+			env.ranBody, env.resolving, env.valuing = nil, nil, nil
+			stale[name] = &staleBinding{binding: *binding, env: env}
+		})
+		out[i].stale = stale
+		for name, bound := range stale {
+			own := &bound.env.frames[len(bound.env.frames)-1]
+			own.stale = stale
+			if bound.binding.context != nil {
+				own.masked = map[string]bool{name: true}
+			}
+		}
 	}
 	return out
 }

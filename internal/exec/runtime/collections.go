@@ -551,7 +551,9 @@ func (ec *EvalContext) applyBody(val Value, args ...Value) (Value, error) {
 	for i := range body.Params {
 		bindings[body.Params[i].Name] = args[i]
 	}
-	ec.Push(bindings)
+	params := mapFrame(bindings)
+	params.body = body
+	ec.pushFrame(params)
 	defer ec.Pop()
 	// Each application is its own activation, so a calc usage read from the body
 	// is evaluated once per element rather than once for the whole collection.

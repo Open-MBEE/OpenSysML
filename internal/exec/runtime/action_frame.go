@@ -1059,10 +1059,8 @@ func usagesNamed(nodes []ast.Node, name string) []ast.Node {
 	return named
 }
 
-// subaction returns the latest performance of f's node named name; declared reports
-// whether f has such a node, one not yet performed is errNodeNotPerformed. Among
-// same-named nodes (one per branch of a conditional), decl names the reader's own,
-// else the one performed latest answers, unless exact asks for the reader's own alone.
+// subaction returns the latest performance of f's node named name, if f declares one. Of
+// same-named nodes the one decl declares answers, else the latest performed, unless exact.
 func (f *actionFrame) subaction(name string, decl ast.Node, exact bool) (perf *actionFrame, declared bool, err error) {
 	named := f.nodesNamed(name)
 	if len(named) == 0 {

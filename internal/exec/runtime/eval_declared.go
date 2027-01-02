@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
@@ -156,6 +157,26 @@ func (ec *EvalContext) declaredCount(scope *symbols.Scope, x lowered) semantics.
 	return openRange()
 }
 
+// aroundBodyMember is ec without the frames of what the body expression declaring sym
+// encloses, whose names its value does not see; ec where no such expression declares it.
+func (ec *EvalContext) aroundBodyMember(sym *symbols.Symbol) *EvalContext {
+	if sym.OwnerScope == nil {
+		return ec
+	}
+	body, ok := sym.OwnerScope.Node().(*ast.BodyExpr)
+	if !ok {
+		return ec
+	}
+	for i := len(ec.frames) - 1; i >= 0; i-- {
+		if ec.frames[i].body == body {
+			out := *ec
+			out.frames = slices.Clip(ec.frames[:i+1])
+			return &out
+		}
+	}
+	return ec
+}
+
 // declaredValue evaluates a declaration's bound value in its declaring scope, answering to the
 // declared type; a namespace-level object usage's is one binding (KerML 1.0 §7.4.11), kept for the run.
 func (ec *EvalContext) declaredValue(sym *symbols.Symbol, value ast.Node) (Value, error) {
@@ -248,7 +269,7 @@ type heldConstruction struct {
 
 // evaluateDeclared evaluates a declaration's value anew, answering to its declared type.
 func (ec *EvalContext) evaluateDeclared(sym *symbols.Symbol, value ast.Node) (Value, error) {
-	val, err := ec.evalIn(sym.OwnerScope).Eval(value)
+	val, err := ec.aroundBodyMember(sym).evalIn(sym.OwnerScope).Eval(value)
 	if err != nil {
 		return Value{}, err
 	}

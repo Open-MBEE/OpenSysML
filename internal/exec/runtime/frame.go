@@ -1,12 +1,14 @@
 package runtime
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // frame is one level of local bindings an evaluation reads: a calc invocation's
@@ -24,9 +26,11 @@ type frame struct {
 	// stated marks names a calc body stated without a value and nothing has written
 	// since: the null the frame holds for one is the run's, not a value of the model.
 	stated map[string]bool
-	// stale are the stores deriving the bound values a snapshot found out of date, by name,
-	// where nothing changes before the snapshot is read (EvalContext.calledHere).
-	stale map[string]*bodyCells
+	// stale are the bound values a snapshot found out of date, by name: a read derives
+	// one from what the snapshot holds.
+	stale map[string]*staleBinding
+	// body is the body expression whose parameters the frame binds, nil for another's.
+	body *ast.BodyExpr
 	// aliases map the name of a redefined feature to the name of the feature
 	// redefining it, which the frame binds it under (`in g :>> x` holds x as g).
 	aliases map[string]string
@@ -204,12 +208,6 @@ func (f frame) read(ctx *Context, name string) (Value, bool, error) {
 	var ok bool
 	if f.cells == nil {
 		value, ok = f.vars[name]
-		if cells := f.stale[name]; !ok && cells != nil {
-			var err error
-			if value, ok, err = ctx.readBodyCell(cells, name); err != nil {
-				return Value{}, false, err
-			}
-		}
 	} else {
 		var err error
 		if value, ok, err = ctx.readBodyCell(f.cells, name); err != nil {
@@ -222,6 +220,13 @@ func (f frame) read(ctx *Context, name string) (Value, bool, error) {
 				ctx.noteRead(nil, &f.cells.cell(name).fv)
 			}
 		}
+	}
+	if stale := f.stale[name]; !ok && stale != nil {
+		var err error
+		if value, err = stale.derive(ctx, name); err != nil {
+			return Value{}, false, err
+		}
+		ok = true
 	}
 	if held, ok := f.occurrenceValue(name, ok); ok {
 		f.set(name, held) // the run's data mirrors what its occurrence holds
@@ -374,23 +379,38 @@ func (f frame) eachCurrent(ctx *Context, fn func(name string, value Value)) erro
 	return nil
 }
 
-// staleBindings are the stores of the frame's bound values that are to be derived again, by name.
-func (f frame) staleBindings() map[string]*bodyCells {
-	if f.cells == nil {
-		return f.stale
+// staleBinding is a bound value a snapshot found out of date, and the environment
+// around it as the snapshot holds it.
+type staleBinding struct {
+	binding  bodyBinding
+	env      *EvalContext
+	deriving bool
+}
+
+// derive is the value the binding gives, of the feature name, in what the snapshot holds.
+func (s *staleBinding) derive(ctx *Context, name string) (Value, error) {
+	if s.deriving {
+		return Value{}, fmt.Errorf("%w: %s", ErrCyclicFeatureValue, name)
 	}
-	stale := maps.Clone(f.stale)
-	for _, name := range f.cells.order {
-		cell := f.cells.cells[name]
-		if cell.binding == nil || cell.binding.frozen || cell.fv.Written || cell.fv.Materialized {
-			continue
-		}
-		if stale == nil {
-			stale = make(map[string]*bodyCells)
-		}
-		stale[name] = f.cells
+	s.deriving = true
+	defer func() { s.deriving = false }()
+	env := *s.env
+	env.trace = ctx.trace // the reader's, as of any deferred expression (Value.exprEnv)
+	value, err := s.binding.within(&env).Eval(s.binding.value)
+	if err == nil && s.binding.check != nil {
+		err = s.binding.check(&value)
 	}
-	return stale
+	return value, err
+}
+
+// outOfDate yields the names whose bound values the store is to derive again.
+func (cells *bodyCells) outOfDate(yield func(name string, binding *bodyBinding)) {
+	for _, name := range cells.order {
+		cell := cells.cells[name]
+		if cell.binding != nil && !cell.binding.frozen && !cell.fv.Written && !cell.fv.Materialized {
+			yield(name, cell.binding)
+		}
+	}
 }
 
 // snapshot copies the frame's bindings, and the aliases they are read through,
@@ -409,6 +429,7 @@ func (f frame) snapshot() frame {
 	}
 	out.unvalued = maps.Clone(f.unvalued)
 	out.stated = maps.Clone(f.stated)
+	out.stale, out.body = f.stale, f.body
 	if len(f.aliases) > 0 {
 		out.aliases = make(map[string]string, len(f.aliases))
 		for name, alias := range f.aliases {
