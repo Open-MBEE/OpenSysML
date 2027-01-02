@@ -1,0 +1,48 @@
+step 1: token 1@f
+step 2: token 2@s1, token 3@s2
+stmt assign r
+    enter calc test::K
+      stmt declare x
+        eval literal 0 -> 0
+      stmt declare y
+        eval literal 1 -> 1
+      stmt action body
+enter action node: calc test::K
+        stmt assign x
+            enter calc test::L
+              stmt declare x
+                eval literal 1 -> 1
+              stmt action body
+enter action node: calc test::L
+                stmt assign x
+                    eval feature x -> 1
+                    eval literal 10 -> 10
+                  eval operator * -> 10
+                stmt assign x
+                    eval feature x -> 10
+                    eval literal 2 -> 2
+                  eval operator + -> 12
+choice step 3: tokens 2@s1, 3@s2 (unordered; took 2@s1 first; order-dependent: x)
+leave action node: calc test::L
+              stmt return
+                eval feature x -> 12
+            exit calc test::L -> (12)
+          eval invoke L -> (12)
+        stmt assign y
+            eval feature y -> 1
+            eval literal 2 -> 2
+          eval operator + -> 3
+choice step 3: tokens 2@s1, 3@s2 (unordered; took 2@s1 first; order-dependent: x, y)
+leave action node: calc test::K
+      stmt return
+        eval feature x -> (12)
+    exit calc test::K -> (12)
+  eval invoke K -> (12)
+stmt assign q
+    eval feature q -> 1
+    eval literal 2 -> 2
+  eval operator + -> 3
+choice step 3: tokens 2@s1, 3@s2 (unordered; took 2@s1 first; order-dependent: q, r)
+step 3: token 2@j, token 3@j
+step 4: token 4@done
+step 5: no active tokens

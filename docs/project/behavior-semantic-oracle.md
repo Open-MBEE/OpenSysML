@@ -511,7 +511,11 @@ Fixtures: `action_fork_branches_write_one_feature` (golden),
 the fork is in a case usage an expression reads), `calc_explore_invoked_fork`,
 `calc_explore_invoked_fork_guard`, `calc_explore_invoked_fork_beside_step`,
 `analysis_explore_invoked_fork` and `analysis_explore_invoked_fork_guard` (explored: it is in a
-definition an expression invokes).
+definition an expression invokes),
+`action_explore_nested_fork_same_labels` (explored: the fork is in a calculation a branch of
+another fork invokes, with the same step number and branch names),
+`action_explore_nested_fork_two_levels_same_labels` (a third such fork, in a calculation that
+one invokes) and `action_explore_nested_fork_three_branches_same_labels` (three branches each).
 
 ```
 start → split ⇉ left  { x := 1; leftRan := true  } ─┐

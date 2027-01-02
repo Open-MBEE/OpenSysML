@@ -340,6 +340,18 @@ func (ctx *Context) noteFrom(n RunNote, self *Instance, behavior *symbols.Symbol
 	}
 }
 
+// leadChoice moves the choice taken last, a step's token order, ahead of those its move
+// made since from, in place: a snapshot is taken between steps, so none holds them.
+func (ctx *Context) leadChoice(from int) {
+	last := len(ctx.choices) - 1
+	if from < 0 || from >= last {
+		return
+	}
+	led := ctx.choices[last]
+	copy(ctx.choices[from+1:], ctx.choices[from:last])
+	ctx.choices[from] = led
+}
+
 // choicesTaken returns the choices every run of the context took, in order, as
 // a witness lists them: what a `replay` policy over them follows run by run.
 func (ctx *Context) choicesTaken() []ChoiceTaken {

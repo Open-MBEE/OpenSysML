@@ -327,6 +327,10 @@ per statement, an `assign` writing when it ends. Another performance may run bet
   them is an ordinary `ChoiceTokenOrder`. No new choice kind is added, so a witness, a replay
   file, a snapshot and a held image name a body boundary as they name any token move, and the
   body frame is resumed where it paused.
+- **Order of a witness.** A step's token order is known once its token has moved, after the
+  choices that move made. The run lists it ahead of them (`Context.leadChoice`), the order a
+  replay resolves them in, so a flow the move performs whose step number and token names equal
+  the step's own cannot be taken for it.
 - **Where a body divides.** `lower.BodyDivides` lists a body's moves (its start shot, then each
   statement, a conditional's guard by itself and a loop counted twice) with their footprints
   (`Footprint`, the reduction's), and the footprints of every node of the outermost flow and its
