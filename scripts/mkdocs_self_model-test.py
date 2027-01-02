@@ -100,6 +100,26 @@ class DiagramLimitsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "2 edges"):
             hook.check_diagrams_fit(self.DIAGRAM, "Doc.md", {"maxTextSize": 1000, "maxEdges": 2})
 
+    def test_the_expected_diagrams_are_accepted(self):
+        hook.check_diagram_count(self.DIAGRAM, "Doc.md", 1)
+        self.assertEqual(hook.DIAGRAMS, 22)
+
+    def test_a_diagram_more_or_fewer_is_an_error(self):
+        for text in (self.DIAGRAM * 2, "# T\n"):
+            with self.assertRaisesRegex(ValueError, r"Doc.md: [02] diagrams, 1 expected; look at each new one"):
+                hook.check_diagram_count(text, "Doc.md", 1)
+
+    def test_a_build_refuses_a_document_with_another_count(self):
+        saved, render = hook._document, hook.render_document
+        hook.render_document = lambda: self.DIAGRAM
+        try:
+            with self.assertLogs(hook.log, logging.WARNING) as logs:
+                hook.on_pre_build()
+            self.assertIn("1 diagrams, 22 expected", logs.output[0])
+            self.assertIsNone(hook._document)
+        finally:
+            hook._document, hook.render_document = saved, render
+
     def test_the_site_limits_are_the_ceilings_the_html_documents_draw_under(self):
         go = (hook.ROOT / "internal/ir/view/mermaid.go").read_text(encoding="utf-8")
         ceilings = {
@@ -112,7 +132,7 @@ class DiagramLimitsTest(unittest.TestCase):
         config = (hook.ROOT / "mkdocs.yml").read_text(encoding="utf-8")
         self.assertIn("  - stylesheets/diagrams.css", config)
         style = (hook.ROOT / "overrides/stylesheets/diagrams.css").read_text(encoding="utf-8")
-        self.assertRegex(style, r"div\.mermaid \{[^}]*overflow: auto;")
+        self.assertRegex(style, r"\.md-typeset \.diagram \{[^}]*overflow: auto;")
         script = (hook.ROOT / hook.LIMITS_SCRIPT).read_text(encoding="utf-8")
         self.assertIn("useMaxWidth: false", script)
         for kind in ("flowchart", "state", "sequence"):
@@ -144,9 +164,20 @@ class DrawnTest(unittest.TestCase):
     def test_a_diagram_becomes_the_element_the_theme_draws(self):
         out = hook.drawn(self.DIAGRAM, hook.PAGE, MERMAID)
         self.assertIn(
-            '<pre class="mermaid"><code>flowchart TD\n  a[&quot;x &lt;b&gt;&quot;] --&gt; b\n\n  b --&gt; c\n</code></pre>\n\nAfter.', out
+            '<pre class="mermaid"><code>flowchart TD\n  a[&quot;x &lt;b&gt;&quot;] --&gt; b\n\n  b --&gt; c\n</code></pre></div>\n\nAfter.', out
         )
         self.assertNotIn("```", out)
+
+    def test_a_diagram_is_in_a_box_a_keyboard_reaches_named_by_its_caption(self):
+        captioned = 'Intro.\n\n*The "tier" ladder & more*\n\n```mermaid\nflowchart TD\n```\n\n```mermaid\nflowchart LR\n```\n'
+        out = hook.drawn(captioned, hook.PAGE, MERMAID)
+        self.assertIn(
+            '*The "tier" ladder & more*\n\n<div class="diagram" tabindex="0" role="group"'
+            ' aria-label="Diagram: The &quot;tier&quot; ladder &amp; more"><pre class="mermaid">',
+            out,
+        )
+        self.assertIn('<div class="diagram" tabindex="0" role="group" aria-label="Diagram 2"><pre class="mermaid">', out)
+        self.assertEqual(out.count('tabindex="0"'), 2)
 
     def test_the_limits_script_is_loaded_ahead_of_the_pinned_release(self):
         out = hook.drawn(self.DIAGRAM, hook.PAGE, MERMAID)
@@ -193,6 +224,24 @@ class DrawnTest(unittest.TestCase):
 
 
 class SiteTest(unittest.TestCase):
+    def test_a_diagram_on_another_page_warns_so_a_strict_build_fails(self):
+        for drawn in ('<pre class="mermaid"><code>flowchart TD</code></pre>', '<div id="x" class="a mermaid">'):
+            with self.assertLogs(hook.log, logging.WARNING) as logs:
+                self.assertEqual(hook.on_post_page(drawn, page("manual/examples/observatory.md")), drawn)
+            self.assertIn("manual/examples/observatory.md: the page holds a diagram the theme would draw", logs.output[0])
+
+    def test_mermaid_shown_as_source_or_named_in_prose_is_left_alone(self):
+        for shown in (
+            '<div class="language-mermaid highlight"><pre><code>flowchart TD</code></pre></div>',
+            "<code>&lt;pre class=&quot;mermaid&quot;&gt;</code>",
+        ):
+            with self.assertNoLogs(hook.log, logging.WARNING):
+                hook.on_post_page(shown, page("manual/outputs.md"))
+
+    def test_the_architecture_page_draws_its_diagrams(self):
+        with self.assertNoLogs(hook.log, logging.WARNING):
+            hook.on_post_page('<pre class="mermaid"><code>flowchart TD</code></pre>', page(hook.PAGE))
+
     def test_a_model_change_republishes_the_site(self):
         pages = (hook.ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
         self.assertIn(f"\n      - {hook.MODEL_DIR}/**\n", pages)

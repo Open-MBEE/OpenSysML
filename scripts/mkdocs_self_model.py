@@ -35,7 +35,13 @@ LIMITS_SCRIPT = "overrides/javascripts/mermaid-limits.js"
 # Where the theme publishes LIMITS_SCRIPT, and the function in it a refused Mermaid script calls.
 LIMITS_URI = "javascripts/mermaid-limits.js"
 REFUSED = "mermaidRefused(this)"
-FENCE = re.compile(r"^```mermaid\n(.*?)^```$", re.M | re.S)
+# The diagrams the document holds. One more or fewer fails the build until this says so: a new
+# diagram is looked at on the built page first, since one too large to read opens on a blank box.
+DIAGRAMS = 22
+# A diagram, with the caption the document states on the line before it.
+FENCE = re.compile(r"(?:^\*(?P<caption>[^*\n]+)\*\n\n)?^```mermaid\n(?P<source>.*?)^```$", re.M | re.S)
+# An element the theme would draw as a diagram.
+DRAWN = re.compile(r'<(?:pre|div)\b[^>]*\bclass="(?:[^"]*\s)?mermaid(?:\s[^"]*)?"')
 
 _document: str | None = None
 
@@ -67,13 +73,23 @@ def render_document(command=COMMAND, root=ROOT, model_dir=MODEL_DIR, document=DO
 def check_diagrams_fit(text: str, document: str, limits: dict | None = None) -> None:
     """Refuse a document holding a diagram the site would not draw under LIMITS_SCRIPT."""
     limits = site_limits() if limits is None else limits
-    for number, diagram in enumerate(FENCE.findall(text), 1):
+    for number, diagram in enumerate((match["source"] for match in FENCE.finditer(text)), 1):
         edges = sum(1 for line in diagram.splitlines() if re.search(r" (-->|---|-\.->|-\.-|===|~~~)[ |]|->>|-\)", line))
         if len(diagram) >= limits["maxTextSize"] or edges >= limits["maxEdges"]:
             raise ValueError(
                 f"{document}: diagram {number} ({len(diagram)} characters, {edges} edges) is over the limits"
                 f" {LIMITS_SCRIPT} draws under ({limits['maxTextSize']}, {limits['maxEdges']})"
             )
+
+
+def check_diagram_count(text: str, document: str, expected: int = DIAGRAMS) -> None:
+    """Refuse a document whose diagrams are not the ones this hook was last told of."""
+    found = sum(1 for _ in FENCE.finditer(text))
+    if found != expected:
+        raise ValueError(
+            f"{document}: {found} diagrams, {expected} expected; look at each new one on the built page"
+            f" ({PAGE}), then state the new count as DIAGRAMS in scripts/mkdocs_self_model.py"
+        )
 
 
 def site_limits(root=ROOT) -> dict:
@@ -108,14 +124,28 @@ def drawn(document: str, page_uri: str, mermaid: dict | None) -> str:
         f'<script src="{html.escape(pinned["script"])}" integrity="{html.escape(pinned["integrity"])}"'
         f' crossorigin="anonymous" onerror="{REFUSED}"></script>'
     )
-    diagrams = FENCE.sub(lambda match: f'<pre class="mermaid"><code>{html.escape(match.group(1))}</code></pre>', document)
-    return f"{scripts}\n\n{diagrams}"
+    count = 0
+
+    def box(match: re.Match) -> str:
+        """The diagram in a box a keyboard can reach and scroll, named by its caption."""
+        nonlocal count
+        count += 1
+        caption = match["caption"]
+        label = html.escape(f"Diagram: {caption}" if caption else f"Diagram {count}")
+        return (
+            (f"*{caption}*\n\n" if caption else "")
+            + f'<div class="diagram" tabindex="0" role="group" aria-label="{label}">'
+            + f'<pre class="mermaid"><code>{html.escape(match["source"])}</code></pre></div>'
+        )
+
+    return f"{scripts}\n\n{FENCE.sub(box, document)}"
 
 
 def on_pre_build(**_kwargs) -> None:
     global _document
     try:
         _document = render_document()
+        check_diagram_count(_document, DOCUMENT)
     except ValueError as e:
         _document = None
         log.warning("%s", e)
@@ -134,3 +164,10 @@ def on_page_markdown(markdown: str, page, config=None, **_kwargs) -> str:
     except ValueError as e:
         log.warning("%s", e)
         return markdown
+
+
+def on_post_page(output: str, page, **_kwargs) -> str:
+    """Hold every other page to what it was: only the architecture page draws diagrams."""
+    if page.file.src_uri != PAGE and DRAWN.search(output):
+        log.warning("%s: the page holds a diagram the theme would draw; only %s loads Mermaid", page.file.src_uri, PAGE)
+    return output

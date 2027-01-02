@@ -267,13 +267,10 @@ package OpenSysMLDocument {
             rep language "markdown" /* Text becomes tokens, a tree, a symbol index, resolved names,
              * types, diagnostics and finally an execution graph. Each stage owns
              * one artifact and hands it on; nothing downstream reaches back.
+             *
+             * The diagram of the whole pipeline's structure is not shown yet: drawn
+             * in one piece it is too large to read.
              */
-
-            part structure : Diagram {
-                attribute redefines caption = "The stages and the artifacts that travel between them";
-                attribute redefines direction = "LR";
-                ref redefines source = OpenSysMLViews::pipelineStructure;
-            }
 
             part stages : Table {
                 attribute redefines caption = "Each stage and the package that implements it";
@@ -532,13 +529,10 @@ package OpenSysMLDocument {
              * view engine writes
              * [](sysml:value:OpenSysMLSurfaces::opensysml.forms.formCount)
              * rendering forms, of which draw.io is read back as edits.
+             *
+             * The diagram of the whole toolchain's structure is not shown yet: drawn
+             * in one piece it is too large to read.
              */
-
-            part toolchain : Diagram {
-                attribute redefines caption = "The whole toolchain";
-                attribute redefines direction = "LR";
-                ref redefines source = OpenSysMLViews::toolchainStructure;
-            }
 
             part commands : Table {
                 attribute redefines caption = "Every surface, with the command that serves it and the protocol it speaks";

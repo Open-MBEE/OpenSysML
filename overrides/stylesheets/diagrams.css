@@ -1,7 +1,14 @@
-/* A diagram is drawn at its own size (javascripts/mermaid-limits.js); one larger than the
-   page scrolls inside its own box, so every label stays readable. */
-.md-typeset div.mermaid {
+/* A diagram of the architecture page is drawn at its own size (javascripts/mermaid-limits.js);
+   one larger than the page scrolls inside its own box, so every label stays readable. The box
+   is the element scripts/mkdocs_self_model.py writes around each diagram. */
+.md-typeset .diagram {
   max-height: 85vh;
   overflow: auto;
+}
+
+.md-typeset .diagram > .mermaid {
+  margin: 0;
+  overflow: visible;
   text-align: left;
+  width: max-content;
 }
