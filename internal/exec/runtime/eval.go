@@ -121,7 +121,7 @@ func (ec *EvalContext) evalIn(scope *symbols.Scope) *EvalContext {
 		return ec
 	}
 	return &EvalContext{
-		ctx: ec.ctx, scope: scope, self: ec.self, frames: ec.frames, trace: ec.trace,
+		ctx: ec.ctx, scope: scope, self: ec.self, frames: ec.frames, ranBody: ec.ranBody, trace: ec.trace,
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
 		features: ec.features, resolving: ec.resolving, gathering: ec.gathering, calcRun: ec.calcRun,
 		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,
@@ -235,6 +235,7 @@ func (ec *EvalContext) writtenEnv(scope *symbols.Scope, stating *symbols.Symbol)
 // the calc evaluation whose outputs it may name is detached from that storage.
 func (ec *EvalContext) closure() *EvalContext {
 	out := ec.over(ec.scope, snapshotFrames(ec.frames))
+	out.ranBody = snapshotFrames(ec.ranBody)
 	out.calcRun = ec.calcRun.detached()
 	return out
 }
@@ -254,7 +255,7 @@ func snapshotFrames(frames []frame) []frame {
 // over is this environment resolving names in scope over frames of its own.
 func (ec *EvalContext) over(scope *symbols.Scope, frames []frame) *EvalContext {
 	return &EvalContext{
-		ctx: ec.ctx, scope: scope, self: ec.self, frames: frames, trace: ec.trace,
+		ctx: ec.ctx, scope: scope, self: ec.self, frames: frames, ranBody: ec.ranBody, trace: ec.trace,
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
 		features: ec.features, resolving: ec.resolving, gathering: ec.gathering, calcRun: ec.calcRun,
 		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,

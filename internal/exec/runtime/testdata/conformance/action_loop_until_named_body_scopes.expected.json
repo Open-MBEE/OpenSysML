@@ -1,0 +1,10 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"inner": {"type": "Integer", "value": 1},
+		"got": {"type": "Integer", "value": 10},
+		"matched": {"type": "Integer", "value": 2},
+		"repeats": {"type": "Integer", "value": 6}
+	}
+}

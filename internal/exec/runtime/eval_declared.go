@@ -14,6 +14,11 @@ import (
 // lookupSubaction is the latest performance of the node named name in a performance on the stack,
 // innermost first: the declaration's node where name resolves, none where a feature shadows it.
 func (ec *EvalContext) lookupSubaction(name string) (perf *actionFrame, declared bool, err error) {
+	return ec.lookupSubactionOf(name, false)
+}
+
+// lookupSubactionOf is lookupSubaction; exact, a same-named node of a performance further in does not answer.
+func (ec *EvalContext) lookupSubactionOf(name string, exact bool) (perf *actionFrame, declared bool, err error) {
 	if !ec.hasPerformanceFrame() {
 		return nil, false, nil
 	}
@@ -37,7 +42,7 @@ func (ec *EvalContext) lookupSubaction(name string) (perf *actionFrame, declared
 			if owner == nil {
 				break
 			}
-			perf, declared, err = owner.subaction(name, decl)
+			perf, declared, err = owner.subaction(name, decl, exact)
 			if !errors.Is(err, errNodeNotPerformed) {
 				break
 			}
@@ -57,7 +62,7 @@ func (ec *EvalContext) lookupSubaction(name string) (perf *actionFrame, declared
 // the path past a pin chains through its value, and one ending at a node reads its result.
 func (ec *EvalContext) evalSubactionPath(perf *actionFrame, parts []ast.NameSegment) (Value, error) {
 	for i, part := range parts {
-		if inner, declared, err := perf.subaction(part.Text, nil); declared {
+		if inner, declared, err := perf.subaction(part.Text, nil, false); declared {
 			if err != nil {
 				return Value{}, err
 			}

@@ -46,7 +46,7 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 		}
 	}
 	if name != "" {
-		if perf, declared, err := reader.lookupSubaction(name); declared {
+		if perf, declared, err := reader.lookupSubactionOf(name, skip > 0); declared {
 			if err != nil {
 				return Value{}, err
 			}
