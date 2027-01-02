@@ -199,16 +199,16 @@ func (ec *EvalContext) undeterminedClassification(
 
 // classifyUndetermined answers `istype`, `hastype` and `@` over values the model
 // leaves open by what their declared types and count settle; the rest stays open.
-func classifyUndetermined(op ast.OperatorKind, value Value, verdict semantics.TypeClassification) Value {
+func classifyUndetermined(op program.Operator, value Value, verdict semantics.TypeClassification) Value {
 	lower := countOf(value).Lower
 	nonEmpty := lower.Known && lower.Value > 0
 	switch verdict {
 	case semantics.ClassifiesNone:
-		if op == ast.OpAt || nonEmpty {
+		if op == program.OpAt || nonEmpty {
 			return boolValue(false)
 		}
 	case semantics.ClassifiesAll:
-		if op == ast.OpIsType || (op == ast.OpAt && nonEmpty) {
+		if op == program.OpIsType || (op == program.OpAt && nonEmpty) {
 			return boolValue(true)
 		}
 	}

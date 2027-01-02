@@ -75,11 +75,7 @@ func (ec *EvalContext) evaluateTree(node ast.Node, keep bool) (Value, error) {
 // evalPayload evaluates the expression a lowered payload states, behind id in the
 // table of the flow or body it was lowered for.
 func (ec *EvalContext) evalPayload(id program.ExprID) (Value, error) {
-	x, err := ec.ctx.tableExpr(ec.exprs, id, ec.scope)
-	if err != nil {
-		return Value{}, err
-	}
-	return ec.evalExpr(x)
+	return ec.EvalID(ec.exprs, id)
 }
 
 // reading is this context evaluating the payloads whose ids index exprs.
@@ -180,6 +176,15 @@ func (ec *EvalContext) valueArgument(val Value, name *ast.QualifiedName) semanti
 	arg.Type, arg.Also = common[0], common[1:]
 	arg.Prim = ec.ctx.model.semantics.PrimTypeOf(common[0])
 	return arg
+}
+
+// valueArgumentNamed is valueArgument of the argument bound to the parameter named param,
+// "" for one bound by position.
+func (ec *EvalContext) valueArgumentNamed(val Value, param string) semantics.Argument {
+	if param == "" {
+		return ec.valueArgument(val, nil)
+	}
+	return ec.valueArgument(val, ast.QualifiedNameOf(param))
 }
 
 // subjectName is the qualified name a classification's subject is written as, or

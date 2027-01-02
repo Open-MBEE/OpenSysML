@@ -266,6 +266,15 @@ func (ec *EvalContext) chainMembersDeclared(base ast.Node, parts []ast.NameSegme
 	return nil
 }
 
+// chainBaseSymbolID is chainBaseSymbol of the base behind id in table, none for no expression.
+func (ec *EvalContext) chainBaseSymbolID(table *lower.ExprTable, id program.ExprID) (*symbols.Symbol, bool) {
+	base, ok := exprOf(table, id)
+	if !ok {
+		return nil, false
+	}
+	return ec.chainBaseSymbol(base.tree())
+}
+
 // chainBaseSymbol is the feature a chain's base names, when it names one, or
 // the type a cast base (`x as T`) classifies its values by.
 func (ec *EvalContext) chainBaseSymbol(base ast.Node) (*symbols.Symbol, bool) {

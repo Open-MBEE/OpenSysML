@@ -708,6 +708,12 @@ func setAssumed(conds []Condition, assumed bool) {
 	}
 }
 
+// referencedRequirementOf is referencedRequirement of the member a symbol declares, read
+// where it is declared.
+func (ctx *Context) referencedRequirementOf(member *symbols.Symbol) *symbols.Symbol {
+	return ctx.referencedRequirement(member.OwnerScope, member.Decl, ast.ConditionReference(member.Decl))
+}
+
 // referencedRequirement resolves the requirement or constraint the require/assume
 // member decl reference-subsets, and returns nil when the reference names
 // anything else or does not resolve.

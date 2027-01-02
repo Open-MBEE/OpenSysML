@@ -3,9 +3,9 @@ package runtime
 import (
 	"fmt"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -131,8 +131,8 @@ func (ctx *Context) openNumericIndex(op string, val Value) error {
 
 // openUnaryOperand rejects an open operand of the unary operator op whose declared
 // type admits nothing the operator is defined for.
-func (ctx *Context) openUnaryOperand(op ast.OperatorKind, val Value) error {
-	if op == ast.OpNot {
+func (ctx *Context) openUnaryOperand(op program.Operator, val Value) error {
+	if op == program.OpNot {
 		if ctx.openOperandAdmits(val, booleanTypeFQN) {
 			return nil
 		}
@@ -149,7 +149,7 @@ func (ctx *Context) openUnaryOperand(op ast.OperatorKind, val Value) error {
 // gives the types acceptable beside a determined operand, and whether that operand
 // alone puts the operation outside the operator's definition.
 func (ctx *Context) openBinaryOperands(
-	op ast.OperatorKind, left, right Value, span source.Span,
+	op program.Operator, left, right Value, span source.Span,
 	domain func(other Value) (accepts []string, defined bool),
 ) error {
 	for i, operand := range []Value{left, right} {
@@ -188,11 +188,11 @@ func (ctx *Context) admittedBy(val Value, accepts []string) []string {
 
 // arithmeticDomain is the types an open operand of op may hold beside other: a
 // String pairs only with a String under `+`, a number with a number or an array.
-func arithmeticDomain(op ast.OperatorKind) func(other Value) ([]string, bool) {
+func arithmeticDomain(op program.Operator) func(other Value) ([]string, bool) {
 	return func(other Value) ([]string, bool) {
 		switch other.Kind {
 		case ValString:
-			return []string{stringTypeFQN}, op == ast.OpAdd
+			return []string{stringTypeFQN}, op == program.OpAdd
 		case ValComplex, ValQuantity, ValVector, ValVectorQuantity, ValTensorQuantity, ValMeasurementRef,
 			ValCoordinateFrame, ValArray:
 			return []string{numericalValueTypeFQN, arrayTypeFQN}, true
@@ -202,7 +202,7 @@ func arithmeticDomain(op ast.OperatorKind) func(other Value) ([]string, bool) {
 			}
 		}
 		accepts := []string{numericalValueTypeFQN, arrayTypeFQN}
-		if op == ast.OpAdd {
+		if op == program.OpAdd {
 			accepts = append(accepts, stringTypeFQN)
 		}
 		return accepts, true

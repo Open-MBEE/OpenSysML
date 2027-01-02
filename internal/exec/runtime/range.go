@@ -3,8 +3,9 @@ package runtime
 import (
 	"fmt"
 
+	irlower "github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // A range is not a value kind of its own: the Kernel Function Library declares
@@ -104,7 +105,7 @@ func (ec *EvalContext) bigRangeSequence(lower, upper semantics.Value) (Value, er
 		if semantics.CompareInt(i, upper) == 0 {
 			break
 		}
-		next, err := semantics.IntArith(ast.OpAdd, i, one, ec.ctx.maxIntegerBits)
+		next, err := semantics.IntArith(irlower.OperatorKindOf(program.OpAdd), i, one, ec.ctx.maxIntegerBits)
 		if err != nil {
 			return Value{}, integerSizeHint(err)
 		}
