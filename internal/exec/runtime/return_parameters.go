@@ -87,7 +87,7 @@ func (ctx *Context) constraintObjectResult(inst *Instance, sym *symbols.Symbol, 
 	}
 	usage := fv.Feature.Symbol
 	// `assume r;` naming a requirement is that requirement's own check, implication included.
-	if target := ctx.referencedRequirement(usage.OwnerScope, usage.Decl, ast.ConditionReference(usage.Decl)); target != nil && RequireRequirement(target) == nil {
+	if target := ctx.referencedRequirementOf(usage); target != nil && RequireRequirement(target) == nil {
 		result, err := ctx.CheckRequirementOn(target, target.OwnerScope, owner)
 		val, err := ctx.checkResultValue(result, err, sym, feat.Multiplicity)
 		return val, true, err

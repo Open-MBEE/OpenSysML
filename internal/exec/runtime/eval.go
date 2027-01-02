@@ -1298,7 +1298,7 @@ func (ec *EvalContext) evalTypeClassification(x lowered) (Value, error) {
 	}
 	declared := ec.declaredOperandTypes(x.arg(0).tree())
 	if value.Kind == ValUndetermined {
-		return classifyUndetermined(lower.OperatorKindOf(op), value, ec.undeterminedClassification(declared, target)), nil
+		return classifyUndetermined(op, value, ec.undeterminedClassification(declared, target)), nil
 	}
 	by := byAnyType
 	if op == program.OpHasType {
@@ -1732,7 +1732,7 @@ func (ctx *Context) arithmeticValues(op program.Operator, left, right Value, spa
 		if err := definiteArithmeticError(op, left, right); err != nil {
 			return Value{}, err
 		}
-		if err := ctx.openBinaryOperands(lower.OperatorKindOf(op), left, right, span, arithmeticDomain(lower.OperatorKindOf(op))); err != nil {
+		if err := ctx.openBinaryOperands(op, left, right, span, arithmeticDomain(op)); err != nil {
 			return Value{}, err
 		}
 		return undeterminedResult(left, right), nil
@@ -1977,7 +1977,7 @@ func (ec *EvalContext) evalComparison(x lowered) (Value, error) {
 // operator notation and the library's `'<'` forms both use it.
 func (ctx *Context) comparisonValues(op program.Operator, left, right Value, span source.Span) (Value, error) {
 	if _, open := undeterminedIn(left, right); open {
-		if err := ctx.openBinaryOperands(lower.OperatorKindOf(op), left, right, span, comparisonDomain); err != nil {
+		if err := ctx.openBinaryOperands(op, left, right, span, comparisonDomain); err != nil {
 			return Value{}, err
 		}
 		return undeterminedResult(left, right), nil
@@ -2304,7 +2304,7 @@ func signOperator(op program.Operator) program.Operator {
 // notation and the library's `'not'`, `'+'` and `'-'` forms all use it.
 func (ctx *Context) unaryValue(op program.Operator, operand Value) (Value, error) {
 	if operand.Kind == ValUndetermined {
-		if err := ctx.openUnaryOperand(lower.OperatorKindOf(op), operand); err != nil {
+		if err := ctx.openUnaryOperand(op, operand); err != nil {
 			return Value{}, err
 		}
 		return undeterminedResult(operand), nil

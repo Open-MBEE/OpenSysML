@@ -185,10 +185,10 @@ func (ctx *Context) memberCalled(owner *symbols.Symbol, self *Instance, name str
 	ec := NewEvalContextIn(ctx, scope, self)
 	typed := make([]semantics.Argument, 0, len(args.Positional)+len(args.Named))
 	for _, value := range args.Positional {
-		typed = append(typed, ec.valueArgument(value, nil))
+		typed = append(typed, ec.valueArgumentNamed(value, ""))
 	}
 	for _, param := range slices.Sorted(maps.Keys(args.Named)) {
-		typed = append(typed, ec.valueArgument(args.Named[param], ast.QualifiedNameOf(param)))
+		typed = append(typed, ec.valueArgumentNamed(args.Named[param], param))
 	}
 	sel := ctx.model.semantics.SelectAmongArguments(scope, candidates, typed, semantics.PerformsOperation)
 	if sel.Ambiguous || sel.Called() == nil {
