@@ -59,6 +59,10 @@ func (r *Resolver) qualifiedCandidates(scope *symbols.Scope, qn *ast.QualifiedNa
 		return r.appendNamed(out, r.rootCandidates(scope, qn.Parts[0].Text))
 	}
 	parts := r.parts[qn]
+	if r.elsewhere > 0 {
+		// A name read elsewhere leaves its segments in the reading, not on the written name.
+		parts = r.ReadQualified(scope, qn).parts
+	}
 	if len(parts) <= last || parts[last-1] == nil {
 		return out
 	}

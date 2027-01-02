@@ -48,3 +48,17 @@ func TestANameReadElsewhereNeitherTakesNorLeavesTheWrittenNamesAnswer(t *testing
 		}
 	}
 }
+
+func TestAQualifiedCallReadElsewhereKeepsItsOverloads(t *testing.T) {
+	idx := indexOf(t, map[string]string{
+		"a.sysml": `package P { package L { calc def f { in x : ScalarValues::Integer; } calc def f { in x : ScalarValues::String; } } }`,
+	})
+	r := New(idx)
+	scope := scopeOf(t, idx.DocumentRoot("a.sysml"), "P")
+	name := qn(false, "L", "f")
+	var elsewhere []*symbols.Symbol
+	r.Elsewhere(func() { elsewhere = r.InvocationCandidates(scope, name) })
+	if written := r.InvocationCandidates(scope, name); len(elsewhere) != 2 || len(written) != 2 {
+		t.Errorf("L::f names %d declarations read elsewhere and %d where it is written, want 2 and 2", len(elsewhere), len(written))
+	}
+}
