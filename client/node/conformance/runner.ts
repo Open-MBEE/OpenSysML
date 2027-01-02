@@ -15,6 +15,7 @@ import {
 import type { DocumentValue as PbDocumentValue, Value } from "../src/generated/sysml_pb.js";
 import type { Connection } from "../src/core/connection.js";
 import type { ElementLookup } from "../src/core/element-properties.js";
+import type { OperationArgumentValue, OperationArguments } from "../src/core/element-operations.js";
 import { Model } from "../src/core/model.js";
 import {
   ElementRef,
@@ -49,6 +50,7 @@ export const COVERED_RPCS = [
   "GetSymbol",
   "ImportData",
   "ImportDiagram",
+  "InvokeElementOperation",
   "InstancePaths",
   "Instantiate",
   "ListEngines",
@@ -476,6 +478,12 @@ export class Runner {
       this.model(call).elementProperties(
         elementLookup(call.request),
         ...stringList(call.request["properties"]),
+      ),
+    InvokeElementOperation: (call) =>
+      this.model(call).invokeOperation(
+        elementLookup(call.request),
+        String(call.request["operation"]),
+        operationArguments(call.request["arguments"]),
       ),
     Query: (call) => {
       const options = {
@@ -1033,6 +1041,29 @@ function errored(result: Result, error: unknown): Result {
 
 function isMessage(value: unknown): value is Message {
   return typeof value === "object" && value !== null && "$typeName" in value;
+}
+
+/** An InvokeElementOperation request's arguments as the public API takes them, by parameter name. */
+function operationArguments(given: unknown): OperationArguments {
+  const byName: Record<string, OperationArgumentValue[]> = {};
+  for (const argument of Array.isArray(given) ? (given as Record<string, unknown>[]) : []) {
+    const values = Array.isArray(argument["values"]) ? (argument["values"] as Record<string, unknown>[]) : [];
+    byName[String(argument["name"])] = values.map((value): OperationArgumentValue => {
+      const element = value["element"];
+      if (typeof element === "object" && element !== null) {
+        return { id: String((element as Record<string, unknown>)["id"]) };
+      }
+      if (typeof value["bool_value"] === "boolean") {
+        return value["bool_value"];
+      }
+      const integer = value["int_value"];
+      if (typeof integer === "string" || typeof integer === "number") {
+        return BigInt(integer);
+      }
+      return String(value["string_value"]);
+    });
+  }
+  return byName;
 }
 
 /** The element a GetElementProperties request names, by the kind its `lookup` states. */

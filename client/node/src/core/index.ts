@@ -9,6 +9,12 @@ export {
   type PropertyValue,
   elementPropertiesOf,
 } from "./element-properties.js";
+export {
+  OperationResult,
+  type OperationArgumentValue,
+  type OperationArguments,
+  operationResultOf,
+} from "./element-operations.js";
 export { InstancePaths, instancePathsOf } from "./instance-paths.js";
 export type { InstancePath, PathStep } from "./instance-paths.js";
 export type {
@@ -258,6 +264,7 @@ export {
   CAPABILITY_SYMBOL_NAME_RESOLUTION,
   CAPABILITY_SYMBOL_ANNOTATING_METADATA,
   CAPABILITY_SYMBOL_WRITTEN_FACTS,
+  CAPABILITY_ELEMENT_OPERATIONS,
   CAPABILITY_ELEMENT_PROPERTIES,
   CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
   CAPABILITY_SYMBOL_DERIVED_READS,

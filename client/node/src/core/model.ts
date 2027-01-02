@@ -29,6 +29,7 @@ import type { ModelDiagnostic } from "./errors.js";
 import type { Conversion, ConvertOptions } from "./conversion.js";
 import { ExcludedDocument, elementPropertyOf } from "./element-properties.js";
 import type { ElementLookup, ElementProperties, ElementProperty } from "./element-properties.js";
+import type { OperationArguments, OperationResult } from "./element-operations.js";
 import type { InstancePaths } from "./instance-paths.js";
 import type { QueryAnswer, QueryElement, QueryOptions } from "./query.js";
 import type { BindingValues, DocumentQueryOptions, DocumentQueryResult } from "./document.js";
@@ -506,6 +507,19 @@ export class Model {
    */
   elementProperties(element: string | ElementLookup, ...properties: string[]): Promise<ElementProperties> {
     return this.connection.elementProperties(this.hash, element, properties);
+  }
+
+  /**
+   * Evaluates one operation the metamodel declares on an element, by its specification name:
+   * `model.invokeOperation("Demo::Pair", "specializes", { supertype: "Demo::Unit" })`. The
+   * element is named as `elementProperties` names one; arguments are given by parameter name.
+   */
+  invokeOperation(
+    element: string | ElementLookup,
+    operation: string,
+    operationArguments: OperationArguments = {},
+  ): Promise<OperationResult> {
+    return this.connection.invokeOperation(this.hash, element, operation, operationArguments);
   }
 
   /**

@@ -34,6 +34,7 @@ import {
   CAPABILITY_ACTION_TRACE,
   CAPABILITY_QUERY,
   CAPABILITY_QUERY_RESULT_VIEW,
+  CAPABILITY_ELEMENT_OPERATIONS,
   CAPABILITY_ELEMENT_PROPERTIES,
   CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
   CAPABILITY_UNIT_SYSTEM,
@@ -94,6 +95,7 @@ import {
   ParseSourcesRequestSchema,
   QueryRequestSchema,
   GetElementPropertiesRequestSchema,
+  InvokeElementOperationRequestSchema,
   InstancePathsRequestSchema,
   RenderDocumentRequestSchema,
   RenderViewRequestSchema,
@@ -156,6 +158,12 @@ import {
 } from "./conversion.js";
 import type { ConvertOptions, MigrateOptions } from "./conversion.js";
 import { type ElementLookup, type ElementProperties, elementPropertiesOf } from "./element-properties.js";
+import {
+  type OperationArguments,
+  type OperationResult,
+  operationArgumentsOf,
+  operationResultOf,
+} from "./element-operations.js";
 import { type InstancePaths, instancePathsOf } from "./instance-paths.js";
 import {
   buildQuery,
@@ -821,6 +829,46 @@ export class Connection {
       throw new ConversionError(response.error);
     }
     return elementPropertiesOf(response);
+  }
+
+  /**
+   * Evaluates one operation the KerML or SysML metamodel declares on an element, by its
+   * specification name (`specializes`, `inheritedMemberships`, ...), over the model with its
+   * implied relationships included. The element is named as `elementProperties` names one;
+   * its `includeImplied` has no meaning here. Arguments are given by parameter name. An
+   * operation that cannot be answered says why in `OperationResult.unsupported`.
+   */
+  async invokeOperation(
+    modelHash: string,
+    element: string | ElementLookup,
+    operation: string,
+    operationArguments: OperationArguments = {},
+  ): Promise<OperationResult> {
+    requireCapability(
+      this.info,
+      CAPABILITY_ELEMENT_OPERATIONS,
+      upgradeRemedy(CAPABILITY_ELEMENT_OPERATIONS),
+    );
+    const response = await callRpc(
+      this.rpc.invokeElementOperation(
+        create(InvokeElementOperationRequestSchema, {
+          modelHash,
+          operation,
+          arguments: operationArgumentsOf(operationArguments),
+          ...elementLookup(this.info, element),
+        }),
+        this.callOptions(),
+      ),
+      "model",
+      capabilityRefusal(this.info, [CAPABILITY_ELEMENT_OPERATIONS]),
+    );
+    if (response.error !== "") {
+      if (response.error.startsWith("element not found")) {
+        throw new SymbolNotFoundError(askedElement(element));
+      }
+      throw new ConversionError(response.error);
+    }
+    return operationResultOf(response);
   }
 
   /**
