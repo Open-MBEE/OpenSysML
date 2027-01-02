@@ -65,10 +65,11 @@ func (s *Service) invokeElementOperation(ctx context.Context, reader *elementRea
 	}
 	resp := &pb.InvokeElementOperationResponse{Element: self, Result: &pb.ElementOperationResult{Name: req.Operation}}
 	arguments := metaops.Arguments{}
+	declared, _ := ontology.OperationOf(self.Metaclass, req.Operation)
 	for _, argument := range req.Arguments {
 		values := make([]metaops.Value, 0, len(argument.Values))
 		for _, value := range argument.Values {
-			converted, err := model.argument(value)
+			converted, err := model.argument(value, takesElement(declared, argument.Name))
 			if err != nil {
 				resp.Error = fmt.Sprintf("argument %s: %v", argument.Name, err)
 				return resp
@@ -188,9 +189,24 @@ func (m *operationModel) MeetsConditions(element metaops.Element, conditions []m
 	return met, nil
 }
 
-// argument reads a request's argument value; an element is identified as the model holds it.
-func (m *operationModel) argument(value *pb.ElementPropertyValue) (metaops.Value, error) {
+// takesElement reports whether the operation's parameter of that name is typed by a metaclass.
+func takesElement(operation ontology.Operation, parameter string) bool {
+	for _, declared := range operation.Parameters {
+		if declared.Name == parameter {
+			_, class := ontology.LookupClass(declared.Type)
+			return class
+		}
+	}
+	return false
+}
+
+// argument reads a request's argument value; an element is identified as the model holds it, and a
+// string given for an element parameter names the element.
+func (m *operationModel) argument(value *pb.ElementPropertyValue, element bool) (metaops.Value, error) {
 	ref := value.GetElement()
+	if _, named := value.GetValue().(*pb.ElementPropertyValue_StringValue); named && element {
+		ref = &pb.ElementRef{Id: value.GetStringValue()}
+	}
 	if ref == nil {
 		return operationValue(value), nil
 	}

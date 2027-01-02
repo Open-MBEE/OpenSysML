@@ -177,6 +177,11 @@ CAPABILITY_ELEMENT_PROPERTIES = "element_properties"
 #: its implied relationships included (KerML 8.3.2.1 ``isImpliedIncluded``).
 CAPABILITY_ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied"
 
+#: The ``InvokeElementOperation`` RPC: an operation the KerML or SysML metamodel
+#: declares, evaluated on one element by its specification name. Without it the
+#: service refuses the call with ``UNIMPLEMENTED``.
+CAPABILITY_ELEMENT_OPERATIONS = "element_operations"
+
 #: An instance graph cut short reported as ``graph-*`` warnings. Without it a
 #: service says nothing of a cut, so ``Instance.complete`` is ``None``.
 CAPABILITY_GRAPH_CUTOFF_WARNINGS = "graph_cutoff_warnings"

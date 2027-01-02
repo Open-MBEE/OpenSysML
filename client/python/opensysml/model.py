@@ -408,6 +408,41 @@ class Model:
         """
         return Editor(self._hash, self.connection)
 
+    def invoke_operation(self, operation, element=None, *, name=None, id=None, **arguments):
+        """Evaluate an operation the KerML or SysML metamodel declares on one element.
+
+        The operation is named as the specification names it and evaluated by
+        the body the specification gives it, over the model with its implied
+        relationships included. See :mod:`opensysml.element_operations`.
+
+        Args:
+            operation (str): The specification name (``"specializes"``,
+                ``"allSupertypes"``, ``"inheritedMemberships"``, ``"resolve"``)
+            element (str, optional): The element, one string for either kind, as
+                :meth:`element_properties` reads it
+            name (str, optional): The element's qualified name, never read as an id
+            id (str, optional): The element's id, never read as a name
+            **arguments: The operation's arguments by parameter name: an element
+                (an ``ElementIdentity``, a ``Symbol``, or a string holding its
+                qualified name or id), a ``bool``, an ``int``, a ``str``, or a
+                list of them for a collection
+
+        Returns:
+            OperationResult: The returned values, or why there are none in
+            ``unsupported``
+
+        Raises:
+            MissingCapabilityError: If the service lacks ``element_operations``
+            SymbolNotFoundError: If the model has no such element
+            ValueError: Unless exactly one of ``element``, ``name`` and ``id`` is given
+
+        Example:
+            >>> model.invoke_operation("specializes", "Demo::Pair", supertype="Demo::Unit").value
+            True
+        """
+        return self._client.invoke_element_operation(self._hash, operation, element, arguments,
+                                                     name=name, id=id)
+
     def element_properties(self, element=None, *properties, name=None, id=None, include_implied=False):
         """Read the metamodel properties of one element by their specification names.
 

@@ -3104,8 +3104,9 @@ export type ElementOperationArgument = Message<"sysml.ElementOperationArgument">
 
   /**
    * The values: one for a single-valued parameter. An element is named by its ElementRef id, as
-   * an answer carries it, or by its qualified_name when it has no id; an enumeration literal
-   * ("public") and an UnlimitedNatural `*` (-1) are a string and an integer.
+   * an answer carries it, by its qualified_name when it has no id, or by a string holding
+   * either; an enumeration literal ("public") and an UnlimitedNatural `*` (-1) are a string and
+   * an integer.
    *
    * @generated from field: repeated sysml.ElementPropertyValue values = 2;
    */

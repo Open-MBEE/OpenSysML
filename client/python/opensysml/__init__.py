@@ -44,6 +44,7 @@ from opensysml.typefacts import (
     TypeRef,
 )
 from opensysml.capabilities import (
+    CAPABILITY_ELEMENT_OPERATIONS,
     CAPABILITY_ELEMENT_PROPERTIES,
     CAPABILITY_INLINE_DOCUMENT_QUERY,
     CAPABILITY_QUERY_RESULT_VIEW,
@@ -103,6 +104,7 @@ from opensysml.runs import (
     SelfCheckResult,
 )
 from opensysml.query import QueryElement, QueryElements, QueryError
+from opensysml.element_operations import OperationResult
 from opensysml.element_properties import ElementIdentity, ElementProperties, ElementProperty
 from opensysml.sources import SourceDocument
 from opensysml.document import (
@@ -178,7 +180,8 @@ __all__ = [
     "Exploration", "Outcome", "ActionOutputs", "Coverage", "CoverageEntry",
     "Bound", "EngineInfo", "Standing",
     "QueryElement", "QueryError",
-    "ElementIdentity", "ElementProperties", "ElementProperty", "CAPABILITY_ELEMENT_PROPERTIES", "CAPABILITY_INLINE_DOCUMENT_QUERY",
+    "ElementIdentity", "ElementProperties", "ElementProperty", "OperationResult", "CAPABILITY_ELEMENT_PROPERTIES",
+    "CAPABILITY_ELEMENT_OPERATIONS", "CAPABILITY_INLINE_DOCUMENT_QUERY",
     "CAPABILITY_QUERY_RESULT_VIEW", "QueryElements", "RenderHeaderField",
     "SourceDocument",
     "DocumentEvent", "DocumentQueryError", "DocumentQueryResult", "DocumentRow",

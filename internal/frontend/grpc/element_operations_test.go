@@ -90,6 +90,9 @@ func TestElementOperationsEvaluateTypeOperationsBySpecName(t *testing.T) {
 	if !r.flagResult("EO::Leaf", "specializes", operationArg("supertype", named("EO::Base"))) {
 		t.Error("Leaf.specializes(Base) = false")
 	}
+	if !r.flagResult("EO::Leaf", "specializes", operationArg("supertype", "EO::Base")) {
+		t.Error("Leaf.specializes(\"EO::Base\") = false: a string names an element parameter's element")
+	}
 	if r.flagResult("EO::Base", "specializes", operationArg("supertype", named("EO::Leaf"))) {
 		t.Error("Base.specializes(Leaf) = true")
 	}
