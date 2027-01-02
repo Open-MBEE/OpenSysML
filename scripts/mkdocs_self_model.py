@@ -34,7 +34,6 @@ COMMAND = ("go", "run", "./cmd/sysml")
 LIMITS_SCRIPT = "overrides/javascripts/mermaid-limits.js"
 # Where the theme publishes LIMITS_SCRIPT, and the function in it a refused Mermaid script calls.
 LIMITS_URI = "javascripts/mermaid-limits.js"
-REFUSED = "mermaidRefused(this)"
 # The diagrams the document holds. One more or fewer fails the build until this says so: a new
 # diagram is looked at on the built page first, since one too large to read opens on a blank box.
 DIAGRAMS = 22
@@ -111,7 +110,7 @@ def splice(markdown: str, page: str, document: str) -> str:
 
 
 def drawn(document: str, page_uri: str, mermaid: dict | None) -> str:
-    """Return the document with the pinned Mermaid script ahead of it and each diagram as the element the theme draws."""
+    """Return the document with the script that loads the pinned Mermaid ahead of it and each diagram as the element the theme draws."""
     pinned = {key: (mermaid or {}).get(key) for key in ("script", "integrity")}
     missing = [key for key, value in pinned.items() if not value]
     if missing:
@@ -120,9 +119,8 @@ def drawn(document: str, page_uri: str, mermaid: dict | None) -> str:
         raise ValueError(f"mkdocs.yml: extra.mermaid.integrity {pinned['integrity']!r} is not a subresource integrity hash")
     limits = posixpath.relpath(LIMITS_URI, posixpath.dirname(page_uri.removesuffix(".md") + "/index.html"))
     scripts = (
-        f'<script src="{html.escape(limits)}"></script>\n'
-        f'<script src="{html.escape(pinned["script"])}" integrity="{html.escape(pinned["integrity"])}"'
-        f' crossorigin="anonymous" onerror="{REFUSED}"></script>'
+        f'<script src="{html.escape(limits)}" data-release="{html.escape(pinned["script"])}"'
+        f' data-integrity="{html.escape(pinned["integrity"])}"></script>'
     )
     count = 0
 

@@ -2,9 +2,12 @@
 """Tests for scripts/mkdocs_self_model.py. Run: python3 scripts/mkdocs_self_model-test.py"""
 
 import importlib.util
+import json
 import logging
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import types
@@ -31,6 +34,7 @@ def tree(root: pathlib.Path, script: str) -> tuple:
 
 
 WRITES = "import pathlib, sys\npathlib.Path(sys.argv[-1], 'Doc.md').write_text(%r)\n"
+
 
 
 class SpliceTest(unittest.TestCase):
@@ -151,6 +155,29 @@ MERMAID = {"script": "https://cdn.example/mermaid@1.2.3/mermaid.min.js", "integr
 CONFIG = {"extra": {"mermaid": MERMAID}}
 
 
+# A page, as the limits script sees it: each visit runs the script again with a new element of its own.
+VISITS = """
+const source = require("fs").readFileSync(process.argv[1], "utf8");
+const requested = [], initialized = [], rendered = [], notices = [];
+let visits = 0;
+const element = (tag) => ({ tag, children: [], setAttribute() {}, append(child) { this.children.push(child); } });
+globalThis.window = globalThis;
+globalThis.document = { createElement: element, head: { append: (script) => requested.push(script) } };
+const library = {
+  initialize: (settings) => initialized.push(settings),
+  render: (id, text) => (rendered.push([id, text]), Promise.resolve("svg " + id)),
+};
+const visit = () => {
+  const visited = ++visits;
+  document.currentScript = {
+    dataset: { release: %s, integrity: %s },
+    after: (notice) => notices.push({ visit: visited, text: notice.children[0].textContent }),
+  };
+  new Function(source)();
+};
+""" % (json.dumps(MERMAID["script"]), json.dumps(MERMAID["integrity"]))
+
+
 def site_mermaid() -> dict:
     """The release mkdocs.yml pins under extra.mermaid."""
     config = (hook.ROOT / "mkdocs.yml").read_text(encoding="utf-8")
@@ -179,14 +206,14 @@ class DrawnTest(unittest.TestCase):
         self.assertIn('<div class="diagram" tabindex="0" role="group" aria-label="Diagram 2"><pre class="mermaid">', out)
         self.assertEqual(out.count('tabindex="0"'), 2)
 
-    def test_the_limits_script_is_loaded_ahead_of_the_pinned_release(self):
+    def test_the_page_names_the_pinned_release_to_the_script_that_loads_it(self):
         out = hook.drawn(self.DIAGRAM, hook.PAGE, MERMAID)
-        limits = '<script src="../../javascripts/mermaid-limits.js"></script>'
-        release = (
-            f'<script src="{MERMAID["script"]}" integrity="{MERMAID["integrity"]}"'
-            f' crossorigin="anonymous" onerror="{hook.REFUSED}"></script>'
+        loader = (
+            '<script src="../../javascripts/mermaid-limits.js"'
+            f' data-release="{MERMAID["script"]}" data-integrity="{MERMAID["integrity"]}"></script>'
         )
-        self.assertTrue(out.startswith(f"{limits}\n{release}\n\nIntro."), out)
+        self.assertTrue(out.startswith(f"{loader}\n\nIntro."), out)
+        self.assertEqual(out.count("<script"), 1)
         self.assertTrue((hook.ROOT / "overrides" / hook.LIMITS_URI).is_file())
         self.assertEqual("overrides/" + hook.LIMITS_URI, hook.LIMITS_SCRIPT)
 
@@ -210,11 +237,65 @@ class DrawnTest(unittest.TestCase):
         self.assertRegex(pinned["integrity"], r"^sha384-[A-Za-z0-9+/]{64}$")
         hook.drawn(self.DIAGRAM, hook.PAGE, pinned)
 
-    def test_a_refused_release_is_reported_and_never_replaced(self):
-        script = (hook.ROOT / hook.LIMITS_SCRIPT).read_text(encoding="utf-8")
-        self.assertIn(f"window.{hook.REFUSED.partition('(')[0]} = (script) =>", script)
-        self.assertIn("loaded = { initialize: () => {}, render: () => Promise.reject(new Error(refusal)) };", script)
-        self.assertIn("script.after(notice);", script)
+    def visits(self, steps: str) -> dict:
+        """Run the limits script as a browser would over several visits to the page and return what the steps recorded."""
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "node is needed to run overrides/javascripts/mermaid-limits.js")
+        result = subprocess.run(
+            [node, "-e", VISITS + steps, str(hook.ROOT / hook.LIMITS_SCRIPT)], capture_output=True, text=True, timeout=60
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_a_return_visit_draws_under_the_same_settings_and_requests_the_release_once(self):
+        seen = self.visits(
+            """
+            visit();
+            window.mermaid.initialize({ startOnLoad: false, sequence: { actorFontSize: "16px" } });
+            const early = window.mermaid.render("a", "flowchart TD");
+            window.mermaid = library;
+            visit();
+            visit();
+            Promise.all([early, window.mermaid.render("b", "stateDiagram-v2")]).then((drawn) =>
+              console.log(JSON.stringify({ requested, initialized, rendered, drawn, notices })));
+            """
+        )
+        release = {"src": MERMAID["script"], "integrity": MERMAID["integrity"], "crossOrigin": "anonymous"}
+        self.assertEqual([{key: script[key] for key in release} for script in seen["requested"]], [release])
+        own = {"useMaxWidth": False}
+        self.assertEqual(
+            seen["initialized"],
+            [
+                {
+                    "startOnLoad": False,
+                    "maxTextSize": 1000000,
+                    "maxEdges": 10000,
+                    "flowchart": own,
+                    "state": own,
+                    "sequence": {"actorFontSize": "16px", **own},
+                }
+            ],
+        )
+        self.assertEqual(seen["rendered"], [["a", "flowchart TD"], ["b", "stateDiagram-v2"]])
+        self.assertEqual(seen["drawn"], ["svg a", "svg b"])
+        self.assertEqual(seen["notices"], [])
+
+    def test_a_refused_release_is_reported_on_every_visit_and_never_replaced(self):
+        seen = self.visits(
+            """
+            visit();
+            window.mermaid.initialize({});
+            requested[0].onerror();
+            visit();
+            window.mermaid.render("a", "flowchart TD").catch((refused) =>
+              console.log(JSON.stringify({ requested, notices, refused: refused.message, defined: typeof window.mermaid })));
+            """
+        )
+        refusal = f"The diagrams on this page are not drawn: {MERMAID['script']} did not pass its integrity check."
+        self.assertEqual(len(seen["requested"]), 1)
+        self.assertEqual(seen["notices"], [{"visit": 1, "text": refusal}, {"visit": 2, "text": refusal}])
+        self.assertEqual(seen["refused"], refusal)
+        self.assertEqual(seen["defined"], "object")
 
     def test_no_other_page_draws_its_mermaid_blocks(self):
         config = (hook.ROOT / "mkdocs.yml").read_text(encoding="utf-8")
@@ -268,7 +349,7 @@ class HookTest(unittest.TestCase):
         self.assertIn("## The analysis pipeline", out)
         self.assertNotIn(hook.MARKER, out)
         self.assertNotIn("# OpenSysML Architecture", out)
-        self.assertIn(f'<script src="{MERMAID["script"]}"', out)
+        self.assertIn(f'data-release="{MERMAID["script"]}"', out)
 
     def test_a_site_that_pins_no_release_warns_so_a_strict_build_fails(self):
         hook._document = DOCUMENT
