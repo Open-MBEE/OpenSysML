@@ -1838,23 +1838,6 @@ func (e *stmtEngine) loopCondition(id program.ExprID, body *symbols.Scope, what 
 	return e.condition(id, guard, what)
 }
 
-// declareAttributes declares a stated block's attributes in its frame, in which one
-// stated without a value is missing until a step writes it, as in an action's performance.
-func (e *stmtEngine) declareAttributes(block lower.Block) error {
-	defer e.under(block.Graph.Exprs)()
-	for _, stmt := range block.Declarations() {
-		if decl, ok := stmt.(lower.Declare); ok && !decl.Valued() {
-			e.env.declareUnvalued(decl.Name)
-			e.env.hold(e.ctx, decl.Symbol, decl.Name)
-			continue
-		}
-		if _, err := e.execute(stmt); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // checkBodyDeclaration checks a body-local declaration's value against its declaration,
 // held in its multiplicity's shape except in a calculation body, whose features are held
 // as computed (write_conformance.go checkTargetHeld).
