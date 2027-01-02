@@ -342,3 +342,44 @@ func TestClosedSuccessionNamesTheFlowItCarries(t *testing.T) {
 		t.Errorf("%d carrying successions, want 1", carried)
 	}
 }
+
+// A start lists the expression of its object in the flow's own table, beside the start
+// expression; a start naming no object adds none. The form gains no member.
+func TestClosedStartListsItsObject(t *testing.T) {
+	t.Parallel()
+	closedStart := func(perform string) (*bir.Artifact, bir.Statement) {
+		decl, scope, _ := inheritedActionDecl(t, `
+			part def Runner { action beh; }
+			action def A { action kick { in target : Runner; `+perform+` } }
+		`, "A")
+		graph, err := ToActionGraph(decl, scope)
+		if err != nil {
+			t.Fatalf("lower A: %v", err)
+		}
+		art, err := graph.Closed()
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := art.Flows[art.Root-1].Nodes[0].Body
+		if len(body) != 1 || body[0].Effect != "start" || body[0].Started == nil || body[0].TargetExpr == nil {
+			t.Fatalf("kick = %+v, want one start effect with its behavior and its expression", body)
+		}
+		return art, body[0]
+	}
+	objects := func(art *bir.Artifact, start bir.Statement) int {
+		n := 0
+		for _, expr := range art.Expressions[start.TargetExpr.Table-1] {
+			if expr.Kind == "ref" && expr.Ref != nil && expr.Ref.Name == "target" {
+				n++
+			}
+		}
+		return n
+	}
+	// One reference is the operand of the start expression, the other the object started on.
+	if art, start := closedStart("perform target.beh.start;"); objects(art, start) != 2 {
+		t.Errorf("the flow's table lists target %d times, want 2:\n%s", objects(art, start), closedFormOf(t, func() (*bir.Artifact, error) { return art, nil }))
+	}
+	if art, start := closedStart("perform beh.start;"); objects(art, start) != 0 || len(art.Expressions[start.TargetExpr.Table-1]) != 2 {
+		t.Errorf("a start naming no object lists %+v, want its start expression alone", art.Expressions[start.TargetExpr.Table-1])
+	}
+}

@@ -292,10 +292,11 @@ stable	self-check-rules/rover.sysml
 graph-diff	self-check-rules/rules.sysml
 stable	self-model/asciidoc/markup.sysml
 graph-diff	self-model/behavior.sysml
+graph-diff	self-model/conformance.sysml
 graph-diff	self-model/document.sysml
 stable	self-model/execution.sysml
 graph-diff	self-model/identity.sysml
-stable	self-model/layers.sysml
+graph-diff	self-model/layers.sysml
 graph-diff	self-model/pipeline.sysml
 graph-diff	self-model/quality.sysml
 graph-diff	self-model/queries.sysml
