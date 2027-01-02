@@ -312,8 +312,7 @@ func (ec *EvalContext) declarationValue(sym *symbols.Symbol, name, spelled strin
 func (ec *EvalContext) evalQualifiedName(qn *ast.QualifiedName, at *program.Expr) (Value, error) {
 	// A multi-part name A::B::x resolves as the checker resolves it, so the two agree, and
 	// in this evaluation's scope, since one expression may be evaluated in several.
-	currentSym := at.Ref.Sym
-	ec.ctx.noteQualifiedRead(ec.scope, qn, currentSym, currentSym != nil)
+	currentSym, _ := ec.ctx.loweredRead(ec.scope, at)
 
 	// A path starting at a node of an action performance on the stack reads
 	// through that node's performance: `p.v`, `leg.inner.v`.
