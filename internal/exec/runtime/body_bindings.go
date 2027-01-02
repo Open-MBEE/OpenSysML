@@ -26,6 +26,9 @@ type bodyCells struct {
 	cells   map[string]*bodyCell
 	order   []string
 	context func(*symbols.Scope) *EvalContext
+	// within is the `=` value whose derivation declared the store, by invoking the
+	// calculation it is the locals of; nil for a store no derivation declared.
+	within *FeatureValue
 }
 
 // bodyCell pairs a stored value with its dependency-graph cell.

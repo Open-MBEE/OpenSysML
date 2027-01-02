@@ -28,9 +28,11 @@ type stmtEnv struct {
 	outer []frame
 	// perf is the performance the body runs as where data is not its frame — a state
 	// behavior's — whose nodes a read of `p.v` names. nil where data is the frame.
-	perf          *actionFrame
-	locals        map[string]Value
-	localCells    *bodyCells
+	perf       *actionFrame
+	locals     map[string]Value
+	localCells *bodyCells
+	// within is the `=` value whose derivation runs the body, which owns what the body declares.
+	within        *FeatureValue
 	localHeld     map[*symbols.Symbol]string
 	unvaluedLocal map[string]bool
 	// statedLocal names the root locals a calc body stated without a value that no
@@ -75,6 +77,7 @@ func (e *stmtEngine) ensureLocalCells(index int) *bodyCells {
 		e.env.cells[index] = newBodyCells(e.env.frames[index], func(scope *symbols.Scope) *EvalContext {
 			return e.evalInDepth(scope, depth)
 		})
+		e.env.cells[index].within = e.env.within
 	}
 	return e.env.cells[index]
 }
@@ -158,6 +161,7 @@ func (e *stmtEngine) ensureRootCells() *bodyCells {
 		e.env.localCells = newBodyCells(e.env.locals, func(scope *symbols.Scope) *EvalContext {
 			return e.evalInDepth(scope, 0)
 		})
+		e.env.localCells.within = e.env.within
 	}
 	return e.env.localCells
 }
