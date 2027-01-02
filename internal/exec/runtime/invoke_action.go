@@ -593,12 +593,7 @@ func namedActionCandidates(
 		ctx.noteOpaqueRead()
 		sym, ok = performed.Callee, performed.Callee != nil
 	case performed != nil:
-		sym, ok = performed.Callee, performed.Callee != nil
-		if ctx.recordingReads() {
-			denoted, renders := ctx.denotation(sym, ok)
-			read := nameRead{query: queryQualified, name: spellSegments(performed.Segments, performed.Global)}
-			ctx.noteNameRead(scope, read, denoted, renders)
-		}
+		sym, ok = ctx.loweredQualified(scope, performed.Callee, performed.Segments, performed.Global)
 		if ok {
 			sym = ctx.performedThrough(inv.step, sym)
 		}
