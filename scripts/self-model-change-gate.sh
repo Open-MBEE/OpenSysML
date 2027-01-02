@@ -48,11 +48,11 @@ facts() {
 }
 
 # A base branch that has not yet received the command (main before the release that carries it) has no facts.
-if ! git cat-file -e "$base:$tool/facts.go" 2>/dev/null; then
+if ! git cat-file -e "$base:$tool" 2>/dev/null; then
 	echo "✓ skipped: the merge base ${base:0:10} predates $tool, so there are no base facts to compare with"
 	exit 0
 fi
-if ! git cat-file -e "$head:$tool/facts.go" 2>/dev/null; then
+if ! git cat-file -e "$head:$tool" 2>/dev/null; then
 	echo "✗ ${head:0:10} removes $tool, which lists the facts this gate compares" >&2
 	exit 1
 fi

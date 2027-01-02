@@ -118,6 +118,11 @@ check "a pull request's merge commit is read against the base it merges into" de
 # A base branch that has not received the facts command yet, as main before the release carrying it.
 check "a base without the facts command is skipped, and says so" main fact-only 0 "skipped: the merge base"
 
+git -C "$repo" checkout -q -b tool-file-renamed code-only
+git -C "$repo" mv tools/cmd/self-model-facts/facts.go tools/cmd/self-model-facts/list.go
+commit "a file of the facts command renamed"
+check "renaming a file of the facts command moves no fact" develop tool-file-renamed 0 "no fact the self-model enumerates moved"
+
 git -C "$repo" checkout -q -b tool-removed fact-only
 git -C "$repo" rm -q -r tools
 commit "the facts command removed"
