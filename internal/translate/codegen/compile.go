@@ -25,6 +25,8 @@ var ErrUnsupported = errors.New("not compilable")
 type UnsupportedError struct {
 	Calc string
 	What string
+	// fails is set where the interpreter fails too, so What is not left out of a program.
+	fails bool
 }
 
 func (e *UnsupportedError) Error() string {
@@ -51,9 +53,10 @@ type Compiler struct {
 	nums    map[slot]bool
 	widened bool
 	// omitted is why each attribute left out of a body ordering its steps does not compile;
-	// omitting is set when a pass adds one.
-	omitted  map[ast.Node]string
-	omitting bool
+	// omitting is set when a pass adds one, and attributes are those this pass compiled.
+	omitted    map[ownAttribute]string
+	omitting   bool
+	attributes []compiledAttribute
 	// unsets are the slots some write gives a value that may be unset.
 	unsets map[slot]bool
 	// enums are the enumerations compiled values are literals of, in the
@@ -93,9 +96,22 @@ type slot struct {
 	decl ast.Node
 }
 
+// ownAttribute is an attribute of a body ordering its steps, in the compiled function named fn:
+// another specialization of the calc may compile a value this one does not.
+type ownAttribute struct {
+	fn   string
+	decl ast.Node
+}
+
+// compiledAttribute is an ownAttribute and the statements declaring it.
+type compiledAttribute struct {
+	ownAttribute
+	stmts []Stmt
+}
+
 // New returns a Compiler resolving names through resolver and typing through model.
 func New(model *semantics.Model, resolver *resolve.Resolver) *Compiler {
-	return &Compiler{model: model, resolver: resolver, nums: map[slot]bool{}, unsets: map[slot]bool{}, records: map[*symbols.Symbol]*Record{}, fnSlots: map[slot]*FnSet{}, literals: map[*symbols.Symbol]enumLiteral{}, omitted: map[ast.Node]string{}}
+	return &Compiler{model: model, resolver: resolver, nums: map[slot]bool{}, unsets: map[slot]bool{}, records: map[*symbols.Symbol]*Record{}, fnSlots: map[slot]*FnSet{}, literals: map[*symbols.Symbol]enumLiteral{}, omitted: map[ownAttribute]string{}}
 }
 
 // ReadSteps is the evaluation steps a run of the interpreter spends evaluating
@@ -116,9 +132,15 @@ func (c *Compiler) Compile(entry *symbols.Symbol, target Target) (*Program, erro
 	c.fns = newFnTables()
 	for {
 		c.funcs, c.order, c.keys, c.collections, c.widened = map[specKey]*Func{}, nil, map[*Func]specKey{}, false, false
-		c.recOrder, c.quantityArgs, c.firstReads = nil, map[slot]Type{}, map[*symbols.Symbol]int{}
+		c.recOrder, c.quantityArgs, c.firstReads, c.attributes = nil, map[slot]Type{}, map[*symbols.Symbol]int{}, nil
 		c.pass++
 		fn, err := c.compileCalcWith(entry, nil)
+		if err == nil {
+			// A callee's attributes come first: once its own is left out, its caller may compile.
+			for _, a := range c.attributes {
+				c.omit(a.ownAttribute, deferredRefusal(a.stmts))
+			}
+		}
 		if c.omitting {
 			c.restart()
 			return c.Compile(entry, target)
@@ -153,11 +175,11 @@ func (c *Compiler) restart() {
 	*c = *fresh
 }
 
-// omit leaves d out of the next pass where err refuses it in a pass that is otherwise complete.
-func (c *Compiler) omit(d lower.Declare, err error) {
+// omit leaves a out of the next pass where err refuses it in a pass that is otherwise complete.
+func (c *Compiler) omit(a ownAttribute, err error) {
 	var refused *UnsupportedError
-	if !c.omitting && !c.widened && errors.As(err, &refused) {
-		c.omitted[d.Declared()], c.omitting = refused.What, true
+	if !c.omitting && !c.widened && errors.As(err, &refused) && !refused.fails {
+		c.omitted[a], c.omitting = refused.What, true
 	}
 }
 
@@ -930,6 +952,9 @@ func (fc *funcCompiler) compileSteps(block lower.Block) ([]Stmt, error) {
 // compileAttributes declares the attributes of a body ordering its steps. One that does not
 // compile is left out and refused where it is read, so one nothing reads refuses no program.
 func (fc *funcCompiler) compileAttributes(decls []lower.Statement) ([]Stmt, error) {
+	if err := fc.failingAttribute(decls); err != nil {
+		return nil, err
+	}
 	for _, stmt := range decls {
 		if d, ok := stmt.(lower.Declare); ok {
 			fc.env.bind(d.Name, binding{own: true, unread: "read before its value is computed"})
@@ -945,16 +970,19 @@ func (fc *funcCompiler) compileAttributes(decls []lower.Statement) ([]Stmt, erro
 			fc.env.bind(d.Name, binding{own: true, unread: "declared without a value in a body ordering its steps"})
 			continue
 		}
-		if why, ok := fc.c.omitted[d.Declared()]; ok {
+		attr := ownAttribute{fn: fc.fn.Ident, decl: d.Declared()}
+		if why, ok := fc.c.omitted[attr]; ok {
 			fc.env.bind(d.Name, binding{own: true, unread: "which does not compile: " + why})
 			continue
 		}
 		compiled, err := fc.compileDeclare(d)
 		if err != nil {
-			fc.c.omit(d, err)
+			fc.c.omit(attr, err)
 			return nil, err
 		}
-		out = append(out, fc.ownVariable(d.Name, compiled)...)
+		compiled = fc.ownVariable(d.Name, compiled)
+		fc.c.attributes = append(fc.c.attributes, compiledAttribute{attr, compiled})
+		out = append(out, compiled...)
 		if d.Binding {
 			// A `=` value follows what it reads, which the compiled variable does not.
 			fc.env.bind(d.Name, binding{own: true, unread: "bound with `=` in a body ordering its steps"})

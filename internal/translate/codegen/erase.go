@@ -9,6 +9,24 @@ import "fmt"
 // that survive lowering, during the final traversal of the program.
 type unitEraser struct {
 	err error
+	// funcs are those the traversed nodes call.
+	funcs []*Func
+}
+
+// deferredRefusal is the refusal eraseUnits would report of stmts or a function they reach, if any.
+func deferredRefusal(stmts []Stmt) error {
+	var e unitEraser
+	e.eraseStmts(stmts)
+	met := map[*Func]bool{}
+	for e.err == nil && len(e.funcs) > 0 {
+		fn := e.funcs[len(e.funcs)-1]
+		e.funcs = e.funcs[:len(e.funcs)-1]
+		if fn != nil && !met[fn] {
+			met[fn] = true
+			e.eraseStmts(fn.Body)
+		}
+	}
+	return e.err
 }
 
 // eraseUnits rewrites every function, record and function case of p.
@@ -153,6 +171,7 @@ func (e *unitEraser) erase(x Expr) Expr {
 		x.Operands, x.T = e.eraseAll(x.Operands), x.T.Magnitude()
 		return x
 	case Call:
+		e.funcs = append(e.funcs, x.Fn)
 		x.Args = e.eraseArgs(x.Args)
 		return x
 	case LibCall:
@@ -268,6 +287,7 @@ func (e *unitEraser) erase(x Expr) Expr {
 		x.S, x.In = e.eraseSample(x.S), e.erase(x.In)
 		return x
 	case FnLit:
+		e.funcs = append(e.funcs, x.Case.fn)
 		x.Env, x.T = e.eraseAll(x.Env), x.T.Magnitude()
 		if x.Run != nil {
 			x.Run = e.erase(x.Run)
