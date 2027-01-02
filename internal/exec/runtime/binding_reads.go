@@ -245,6 +245,16 @@ func (ctx *Context) loweredName(scope *symbols.Scope, ref *program.SymbolRef) (*
 	return ref.Sym, ref.Sym != nil
 }
 
+// loweredQualified is resolveQualified answered by what lowering resolved the name to in
+// scope, recorded for the binding being made as that read is: segments and global spell it.
+func (ctx *Context) loweredQualified(scope *symbols.Scope, sym *symbols.Symbol, segments []lower.NameSegment, global bool) (*symbols.Symbol, bool) {
+	if ctx.recordingReads() {
+		denoted, renders := ctx.denotation(sym, sym != nil)
+		ctx.noteNameRead(scope, nameRead{query: queryQualified, name: spellSegments(segments, global)}, denoted, renders)
+	}
+	return sym, sym != nil
+}
+
 // noteLookup records what the simple name written in scope denoted.
 func (ctx *Context) noteLookup(scope *symbols.Scope, name string, sym *symbols.Symbol, ok bool) {
 	if ctx.recordingReads() {

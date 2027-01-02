@@ -1769,7 +1769,12 @@ func (ctx *Context) bindingEndpointText(binding lower.Binding, end int) string {
 	if endpoint.Path != "" && !endpoint.Selects() {
 		return endpoint.Path
 	}
-	return ctx.bindingExprText(treeOf(ctx.model.exprs, endpoint.ExprID), binding.Scope)
+	return ctx.exprTextID(ctx.model.exprs, endpoint.ExprID, binding.Scope)
+}
+
+// exprTextID is ExprText of the expression behind id in table, "<empty>" for none.
+func (ctx *Context) exprTextID(table *lower.ExprTable, id program.ExprID, scope *symbols.Scope) string {
+	return ctx.bindingExprText(table.Tree(id), scope)
 }
 
 // ExprText renders an expression as the model wrote it, from the document's
