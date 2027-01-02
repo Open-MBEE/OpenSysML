@@ -1132,6 +1132,7 @@ func (s *scenario) stepName(msg *sysmlv1.Element, fallback string) (base, writte
 	name := s.m.nameOf(msg)
 	if name == "" {
 		name = lowerFirst(fallback)
+		s.m.synthesized[msg], s.m.givesWay[msg] = true, true
 	}
 	base = freshIn(s.used, name)
 	s.m.names[msg] = base
