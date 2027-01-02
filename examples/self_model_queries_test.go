@@ -548,3 +548,48 @@ func TestSelfModelQueriesSectionRenders(t *testing.T) {
 		t.Error("a table of the section rendered without rows")
 	}
 }
+
+// TestSelfModelLayerTableListsTheLayers renders the document and checks the layer table
+// has one row per layer of layers.sysml, in order, and no row for the part they subset.
+func TestSelfModelLayerTableListsTheLayers(t *testing.T) {
+	ws := model.NewWorkspace()
+	for _, name := range selfModelFiles(t) {
+		content, err := os.ReadFile(filepath.Join(selfModelDir, name))
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		ws.Open(name, content, 1)
+	}
+	markdown, err := modeldoc.RenderDocumentMarkdown(ws, "OpenSysMLDocument::ArchitectureDocument", docrender.MarkdownOptions{})
+	if err != nil {
+		t.Fatalf("render the architecture document: %v", err)
+	}
+	_, table, found := strings.Cut(markdown, "| name | directory | mayImport |\n| --- | --- | --- |\n")
+	if !found {
+		t.Fatal("the document has no table of layers with their imports")
+	}
+	table, _, _ = strings.Cut(table, "\n\n")
+	var rows []string
+	for _, row := range strings.Split(table, "\n") {
+		cells := strings.Split(row, "|")
+		if len(cells) != 5 || strings.TrimSpace(cells[2]) == "" || strings.TrimSpace(cells[3]) == "" {
+			t.Errorf("the layer table has the row %q, want a name, a directory and the layers it may import", row)
+			continue
+		}
+		rows = append(rows, strings.TrimSpace(cells[1]))
+	}
+	layers, err := os.ReadFile(filepath.Join(selfModelDir, "layers.sysml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []string
+	for _, m := range regexp.MustCompile(`(?m)^\s*part (\w+) :> layers \{`).FindAllStringSubmatch(string(layers), -1) {
+		want = append(want, m[1])
+	}
+	if len(want) == 0 {
+		t.Fatal("layers.sysml declares no layer")
+	}
+	if strings.Join(rows, " ") != strings.Join(want, " ") {
+		t.Errorf("the layer table lists %v, want the layers of layers.sysml: %v", rows, want)
+	}
+}
