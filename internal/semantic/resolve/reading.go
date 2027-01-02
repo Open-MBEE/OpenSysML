@@ -82,7 +82,10 @@ func (r *Resolver) ReadQualified(scope *symbols.Scope, qn *ast.QualifiedName) Re
 	saved := r.saveSegments(qn)
 	r.clearSegments(qn)
 	var res resolution
-	r.aside(func() { res = r.walkQualified(scope, qn, (*refFilter)(nil).hiding(qn)) })
+	// The names the walk resolves on its way are read where they are written.
+	r.whereWritten(func() {
+		r.aside(func() { res = r.walkQualified(scope, qn, (*refFilter)(nil).hiding(qn)) })
+	})
 	rd := r.segmentReading(qn, res.sym, res.ok)
 	r.restoreSegments(qn, saved)
 	delete(r.resolving, qn)
@@ -148,6 +151,10 @@ func (r *Resolver) ProbeReading(ref Reference) Reading {
 
 // segmentReading is the Reading of qn from the records its walk just left.
 func (r *Resolver) segmentReading(qn *ast.QualifiedName, sym *symbols.Symbol, ok bool) Reading {
+	if rd, read := r.readElsewhere[qn]; read && r.elsewhere > 0 {
+		rd.sym, rd.ok = sym, ok
+		return rd
+	}
 	return Reading{
 		sym: sym, ok: ok, parts: r.parts[qn], aliases: r.aliasNames[qn], ambiguity: r.ambiguities[qn],
 	}

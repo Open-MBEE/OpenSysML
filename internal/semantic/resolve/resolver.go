@@ -222,6 +222,9 @@ type Resolver struct {
 	columnChains int
 	// elsewhere is nonzero while names are read in scopes their reader chose (see Elsewhere).
 	elsewhere int
+	// readElsewhere is what each name read under Elsewhere last read, for the
+	// readers of its segments until the outermost Elsewhere returns.
+	readElsewhere map[*ast.QualifiedName]Reading
 	// allVisible is nonzero while the target of an `import all` (or of an
 	// expose) is resolved, which reaches every membership, not the visible ones.
 	allVisible int
@@ -475,6 +478,8 @@ func (r *Resolver) resolvedPart(qn *ast.QualifiedName, i int, sym *symbols.Symbo
 	if qn == nil || i < 0 || i >= len(qn.Parts) {
 		return element
 	}
+	// A walk's own record is the newer answer to the readers of qn's segments.
+	delete(r.readElsewhere, qn)
 	syms, ok := r.parts[qn]
 	if !ok {
 		syms = make([]*symbols.Symbol, len(qn.Parts))
@@ -498,13 +503,30 @@ func (r *Resolver) resolvedPart(qn *ast.QualifiedName, i int, sym *symbols.Symbo
 	return element
 }
 
+// whereWritten runs f outside Elsewhere: a declaration's own names (an import's target,
+// an alias's, a document's) are read where they are written, whoever's lookup reaches them.
+func (r *Resolver) whereWritten(f func()) {
+	defer func(outer int) { r.elsewhere = outer }(r.elsewhere)
+	r.elsewhere = 0
+	f()
+}
+
+// segments returns what each segment of qn reached and the alias memberships it was written
+// as: those of qn's last read under Elsewhere, else those the written name holds.
+func (r *Resolver) segments(qn *ast.QualifiedName) (parts, aliases []*symbols.Symbol) {
+	if rd, read := r.readElsewhere[qn]; read && r.elsewhere > 0 {
+		return rd.parts, rd.aliases
+	}
+	return r.parts[qn], r.aliasNames[qn]
+}
+
 // PartSymbol returns the symbol the i-th segment of qn resolved to during a
 // previous resolution by this resolver. Callers that need intermediate
 // resolutions of a qualified name (a hover over `A::B` in `A::B::C`, say) read
 // them here.
 func (r *Resolver) PartSymbol(qn *ast.QualifiedName, i int) (*symbols.Symbol, bool) {
-	syms, ok := r.parts[qn]
-	if !ok || i < 0 || i >= len(syms) || syms[i] == nil {
+	syms, _ := r.segments(qn)
+	if i < 0 || i >= len(syms) || syms[i] == nil {
 		return nil, false
 	}
 	return syms[i], true
@@ -599,8 +621,8 @@ func (r *Resolver) ResolveInitialMember(scope *symbols.Scope, name string) (*sym
 // PartAlias returns the alias membership the i-th segment of qn was written as,
 // where the name it wrote is an alias of the element PartSymbol reports.
 func (r *Resolver) PartAlias(qn *ast.QualifiedName, i int) (*symbols.Symbol, bool) {
-	aliases, ok := r.aliasNames[qn]
-	if !ok || i < 0 || i >= len(aliases) || aliases[i] == nil {
+	_, aliases := r.segments(qn)
+	if i < 0 || i >= len(aliases) || aliases[i] == nil {
 		return nil, false
 	}
 	return aliases[i], true
@@ -839,8 +861,18 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 	// A filter that skips the naming target or the borrowed name is the one qn's own
 	// site resolves it under, so its answer is qn's and replaces an unfiltered one.
 	cacheMain := hide == nil || hide.skipNamingTarget || hide.skipBorrowedName
-	if r.elsewhere > 0 && hide == nil {
-		return r.found(r.ReadQualified(scope, qn).resolution())
+	if r.elsewhere > 0 && hide != nil {
+		// A filter belongs to the declaration that writes qn, so scope is where qn is written.
+		var sym *symbols.Symbol
+		var ok bool
+		r.whereWritten(func() { sym, ok = r.resolveQualified(scope, qn, hide) })
+		return sym, ok
+	}
+	if r.elsewhere > 0 {
+		rd := r.ReadQualified(scope, qn)
+		journalNew(r, r.readElsewhere, qn, qn)
+		r.readElsewhere[qn] = rd
+		return r.found(rd.resolution())
 	}
 	if res, done := r.memoizedQualified(qn, hide, cacheMain); done {
 		return r.found(res)
@@ -1101,6 +1133,8 @@ type segmentRecords struct {
 	hadParts, hadAliases bool
 	ambiguity            int
 	hadAmbiguity         bool
+	elsewhere            Reading
+	hadElsewhere         bool
 }
 
 // saveSegments copies the records qn holds, for restoreSegments to put back.
@@ -1113,6 +1147,7 @@ func (r *Resolver) saveSegments(qn *ast.QualifiedName) segmentRecords {
 		saved.aliases, saved.hadAliases = append([]*symbols.Symbol(nil), aliases...), true
 	}
 	saved.ambiguity, saved.hadAmbiguity = r.ambiguities[qn]
+	saved.elsewhere, saved.hadElsewhere = r.readElsewhere[qn]
 	return saved
 }
 
@@ -1131,6 +1166,9 @@ func (r *Resolver) restoreSegments(qn *ast.QualifiedName, saved segmentRecords) 
 		journalNew(r, r.ambiguities, qn, qn)
 		r.ambiguities[qn] = saved.ambiguity
 	}
+	if saved.hadElsewhere && r.readElsewhere != nil {
+		r.readElsewhere[qn] = saved.elsewhere
+	}
 }
 
 // clearSegments drops the records qn holds, so a walk records it afresh.
@@ -1138,6 +1176,7 @@ func (r *Resolver) clearSegments(qn *ast.QualifiedName) {
 	delete(r.parts, qn)
 	delete(r.aliasNames, qn)
 	delete(r.ambiguities, qn)
+	delete(r.readElsewhere, qn)
 }
 
 // modeKey keys a lookup made in a non-default mode, reporting false when the
@@ -1175,12 +1214,18 @@ func (r *Resolver) memoizeFeatureChain(scope *symbols.Scope, fc *ast.FeatureChai
 	r.featureChains[key] = res
 }
 
-// Elsewhere runs f reading names in scopes f's caller chose, as an expression evaluated away
-// from where it is written does. A written name keeps one answer, that of the scope it is
-// written in (KerML §8.2.3.5.4), so f's reads neither take that answer nor leave one.
+// Elsewhere runs f reading names in scopes its caller chose, not those they are written in: its
+// reads neither take nor leave the one answer a written name keeps (KerML §8.2.3.5.4).
 func (r *Resolver) Elsewhere(f func()) {
+	if r.elsewhere == 0 {
+		r.readElsewhere = map[*ast.QualifiedName]Reading{}
+	}
 	r.elsewhere++
-	defer func() { r.elsewhere-- }()
+	defer func() {
+		if r.elsewhere--; r.elsewhere == 0 {
+			r.readElsewhere = nil
+		}
+	}()
 	f()
 }
 

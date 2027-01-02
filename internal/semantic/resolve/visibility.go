@@ -231,10 +231,10 @@ func (r *Resolver) importName(scope *symbols.Scope, qn *ast.QualifiedName, imp *
 	if !importAllowsPrivate(imp) {
 		// A plain import keeps the boundary even when it is consulted while an
 		// enclosing `import all` resolves its own target.
-		r.outsideAllVisible(func() { sym, ok = r.ResolveQualified(scope, qn) })
+		r.whereWritten(func() { r.outsideAllVisible(func() { sym, ok = r.ResolveQualified(scope, qn) }) })
 		return sym, passed, ok
 	}
-	r.inAllVisible(func() { sym, ok = r.ResolveQualified(scope, qn) })
+	r.whereWritten(func() { r.inAllVisible(func() { sym, ok = r.ResolveQualified(scope, qn) }) })
 	return sym, passed, ok
 }
 

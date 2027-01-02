@@ -62,3 +62,71 @@ func TestAQualifiedCallReadElsewhereKeepsItsOverloads(t *testing.T) {
 		t.Errorf("L::f names %d declarations read elsewhere and %d where it is written, want 2 and 2", len(elsewhere), len(written))
 	}
 }
+
+func TestANameReadElsewhereReachesWhatAnImportOfAnAliasSurfaces(t *testing.T) {
+	idx := indexOf(t, map[string]string{
+		"a.sysml": `package L { part def F; alias H for F; } package P { private import L::H; }`,
+	})
+	r := New(idx)
+	scope := scopeOf(t, idx.DocumentRoot("a.sysml"), "P")
+	var sym *symbols.Symbol
+	var ok bool
+	r.Elsewhere(func() { sym, ok = r.ResolveQualified(scope, qn(false, "H")) })
+	if !ok || sym == nil || sym.Name != "F" {
+		t.Errorf("H read elsewhere through `import L::H` = %v, %v, want L::F", sym, ok)
+	}
+	if again, ok := r.ResolveQualified(scope, qn(false, "H")); !ok || again != sym {
+		t.Errorf("H read where it is written = %v, %v, want L::F", again, ok)
+	}
+}
+
+// A name read elsewhere answers for its segments from that read, whatever the scope it is
+// written in left on it, and leaves those records as they were.
+func TestSegmentsOfANameReadElsewhereAreThoseOfThatRead(t *testing.T) {
+	for _, writtenFirst := range []bool{false, true} {
+		idx := indexOf(t, map[string]string{
+			"a.sysml": `package P {
+				package L { part def F; alias H for F; calc def f { in x : ScalarValues::Integer; } calc def f { in x : ScalarValues::String; } }
+				part a { package L { part def H; calc def f { in x : ScalarValues::Integer; } } }
+			}`,
+		})
+		r := New(idx)
+		outer := scopeOf(t, idx.DocumentRoot("a.sysml"), "P")
+		written := scopeOf(t, outer, "a")
+		outerL, writtenL := scopeOf(t, outer, "L").Owner(), scopeOf(t, written, "L").Owner()
+		name, call := qn(false, "L", "H"), qn(false, "L", "f")
+		readWritten := func() {
+			t.Helper()
+			sym, ok := r.ResolveQualified(written, name)
+			qualifier, _ := r.PartSymbol(name, 0)
+			_, aliased := r.PartAlias(name, 1)
+			if !ok || sym.Name != "H" || qualifier != writtenL || aliased {
+				t.Errorf("written first %v: L::H where it is written = %v through %v (alias %v), want a::L::H", writtenFirst, sym, qualifier, aliased)
+			}
+			if got := r.InvocationCandidates(written, call); len(got) != 1 || got[0].OwnerScope.Owner() != writtenL {
+				t.Errorf("written first %v: L::f where it is written names %v, want the one of a::L", writtenFirst, got)
+			}
+		}
+		if writtenFirst {
+			readWritten()
+		}
+		r.Elsewhere(func() {
+			sym, ok := r.ResolveQualified(outer, name)
+			qualifier, _ := r.PartSymbol(name, 0)
+			alias, aliased := r.PartAlias(name, 1)
+			if !ok || sym.Name != "F" || qualifier != outerL || !aliased || alias.Name != "H" {
+				t.Errorf("written first %v: L::H read elsewhere = %v through %v (alias %v), want P::L::F as H", writtenFirst, sym, qualifier, alias)
+			}
+			if got := r.InvocationCandidates(outer, call); len(got) != 2 || got[0].OwnerScope.Owner() != outerL {
+				t.Errorf("written first %v: L::f read elsewhere names %v, want the two of P::L", writtenFirst, got)
+			}
+		})
+		if _, left := r.PartSymbol(name, 0); left != writtenFirst {
+			t.Errorf("written first %v: the read elsewhere changed whether L::H holds segments (%v)", writtenFirst, left)
+		}
+		readWritten()
+		if len(r.Diagnostics) != 0 {
+			t.Errorf("written first %v: %v", writtenFirst, r.Diagnostics)
+		}
+	}
+}

@@ -16,8 +16,10 @@ func (r *Resolver) ResolveDocument(name string, root *ast.RootNamespace) {
 	saved := r.document
 	r.document = name
 	defer func() { r.document = saved }()
-	r.walkMembers(rootScope, membersOf(root))
-	r.checkDistinguishability(rootScope)
+	r.whereWritten(func() {
+		r.walkMembers(rootScope, membersOf(root))
+		r.checkDistinguishability(rootScope)
+	})
 }
 
 // membersOf returns the top-level members of a RootNamespace.
@@ -2206,7 +2208,7 @@ func (r *Resolver) valueType(scope *symbols.Scope, usage *ast.Usage) *symbols.Sy
 	var sym *symbols.Symbol
 	// The value is read on behalf of a member lookup, so its own diagnostics
 	// belong to the reference that wrote it, not to this one.
-	r.aside(func() {
+	read := func() {
 		switch v := usage.Value.(type) {
 		case *ast.InvocationExpr:
 			sym = r.invocationResult(scope, v)
@@ -2219,7 +2221,8 @@ func (r *Resolver) valueType(scope *symbols.Scope, usage *ast.Usage) *symbols.Sy
 				sym = found
 			}
 		}
-	})
+	}
+	r.whereWritten(func() { r.aside(read) })
 	return sym
 }
 
