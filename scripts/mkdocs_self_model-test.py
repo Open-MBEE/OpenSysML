@@ -265,8 +265,12 @@ class DrawnTest(unittest.TestCase):
                     self.visits("")
             self.assertIn("node is not on PATH", said.getvalue())
             self.assertEqual(ran, [])
-            with mock.patch.object(shutil, "which", lambda name: f"/opt/{name}"):
-                self.assertEqual(self.visits(""), {})
+            with mock.patch.object(shutil, "which", lambda name: f"/opt/{name}"), mock.patch.object(sys, "stderr", io.StringIO()):
+                try:
+                    seen = self.visits("")
+                except unittest.SkipTest as skipped:
+                    self.fail(f"the visits were skipped although node is present: {skipped}")
+            self.assertEqual(seen, {})
             self.assertEqual(ran, ["/opt/node"])
 
     def test_a_return_visit_draws_under_the_same_settings_and_requests_the_release_once(self):
