@@ -14,7 +14,7 @@ import (
 // configuration of the machine holding the state (StateExecutor.activity): one
 // the object the operand names its state on exhibits (`b.modes.ready`), else
 // the enclosing machine, else one the object read on exhibits.
-func (ec *EvalContext) stateActivity(n *ast.FeatureChainExpr, base ast.Node, parts []ast.NameSegment) (Value, bool, error) {
+func (ec *EvalContext) stateActivity(n *ast.FeatureChainExpr, base ast.Node, parts []program.SymbolRef) (Value, bool, error) {
 	if ec.ctx.model.semantics == nil || ec.ctx.model.resolver == nil || len(parts) == 0 {
 		return Value{}, false, nil
 	}
@@ -195,7 +195,7 @@ func (ec *EvalContext) enclosingMachine() (*StateExecutor, bool) {
 // is no state names its state on (`b.modes.ready` names b): the objects the
 // chain's prefixes denote, longest first. A chain opening on a state names
 // none, so the state is the enclosing machine's or the read object's own.
-func (ec *EvalContext) activityReceivers(base ast.Node, statePath []ast.NameSegment) []*Instance {
+func (ec *EvalContext) activityReceivers(base ast.Node, statePath []program.SymbolRef) []*Instance {
 	sym, named := ec.chainBaseSymbol(base)
 	if named && isStateSymbol(sym) {
 		return nil
@@ -219,7 +219,7 @@ func (ec *EvalContext) activityReceivers(base ast.Node, statePath []ast.NameSegm
 }
 
 // evalChainPrefix evaluates base followed by parts, as the chain they open reads.
-func (ec *EvalContext) evalChainPrefix(base ast.Node, parts []ast.NameSegment) (Value, error) {
+func (ec *EvalContext) evalChainPrefix(base ast.Node, parts []program.SymbolRef) (Value, error) {
 	val, err := ec.Eval(base)
 	if err != nil || len(parts) == 0 {
 		return val, err

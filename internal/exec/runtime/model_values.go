@@ -145,7 +145,7 @@ func (ctx *Context) ReadModelValue(root *symbols.Symbol, path []string) (value M
 
 // modelMemberValue reads qn and the members chained after it as the model root
 // qualifying it holds them, redefinitions applied. Not ok for an object's feature.
-func (ec *EvalContext) modelMemberValue(at *program.Expr, qn *ast.QualifiedName, chained []ast.NameSegment) (Value, bool, error) {
+func (ec *EvalContext) modelMemberValue(at *program.Expr, qn *ast.QualifiedName, chained []program.SymbolRef) (Value, bool, error) {
 	if !ec.modelLevel() || at == nil || qn.Global || len(qn.Parts) < 2 {
 		return Value{}, false, nil
 	}
@@ -159,7 +159,7 @@ func (ec *EvalContext) modelMemberValue(at *program.Expr, qn *ast.QualifiedName,
 	}
 	path := []string{qn.Parts[len(qn.Parts)-1].Text}
 	for _, part := range chained {
-		path = append(path, part.Text)
+		path = append(path, part.Name)
 	}
 	read, found, err := ec.ctx.ReadModelValue(root, path)
 	// A context no object can be made of leaves the member to its own declaration.
@@ -558,9 +558,9 @@ func (w *modelWalk) read(path []string, feature *symbols.Symbol) {
 // eval evaluates the feature at path as a feature chain from the root's object;
 // spent when the run's budget is, which fails every later read alike.
 func (w *modelWalk) eval(path []string, feature *symbols.Symbol) (read ModelValue, spent bool) {
-	segments := make([]ast.NameSegment, len(path))
+	segments := make([]program.SymbolRef, len(path))
 	for i, name := range path {
-		segments[i] = ast.NameSegment{Text: name, Chained: true}
+		segments[i] = program.SymbolRef{Name: name}
 	}
 	end := w.ctx.beginRun()
 	val, err := newEvalContext(w.ctx, DeclScope(w.root)).chainMemberValue(w.object, segments, w.ctx.QualifiedName(w.root))

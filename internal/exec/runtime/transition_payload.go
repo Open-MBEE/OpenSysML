@@ -3,6 +3,7 @@ package runtime
 import (
 	"slices"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -10,7 +11,7 @@ import (
 // state machine's behavior: the value T's trigger bound when T is the transition
 // being taken, and nothing — a transition not taken performs nothing — otherwise.
 // It declines chains whose base is not a transition or read outside a machine.
-func (ec *EvalContext) transitionPayload(base ast.Node, parts []ast.NameSegment) (Value, bool, error) {
+func (ec *EvalContext) transitionPayload(base ast.Node, parts []program.SymbolRef) (Value, bool, error) {
 	f, ok := ec.machineFiring()
 	if !ok {
 		return Value{}, false, nil
@@ -26,7 +27,7 @@ func (ec *EvalContext) transitionPayload(base ast.Node, parts []ast.NameSegment)
 	if f.taken == nil || !f.taken.Written() || f.taken.Origin.Span != trans.Span() || f.taken.Origin.Doc != sym.DocName {
 		return nullValue(), true, nil
 	}
-	name := parts[0].Text
+	name := parts[0].Name
 	if !slices.Contains(f.taken.Accepted, name) {
 		return Value{}, false, nil
 	}

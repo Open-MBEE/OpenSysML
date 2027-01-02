@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -454,17 +455,17 @@ func (ec *EvalContext) openConditionInput(name string) (Value, bool) {
 
 // constraintMemberSegment is the member a chain through a constraint usage reads
 // next and the segments after it; "" when the chain ends at the usage or at its `result`.
-func constraintMemberSegment(rest []ast.NameSegment) (string, []ast.NameSegment) {
-	if len(rest) == 0 || rest[0].Text == "result" {
+func constraintMemberSegment(rest []program.SymbolRef) (string, []program.SymbolRef) {
+	if len(rest) == 0 || rest[0].Name == "result" {
 		return "", nil
 	}
-	return rest[0].Text, rest[1:]
+	return rest[0].Name, rest[1:]
 }
 
 // constraintResultTail drops a trailing `result` segment of a chain through a
 // constraint usage: the constraint's value is its result parameter's.
-func constraintResultTail(rest []ast.NameSegment) []ast.NameSegment {
-	if len(rest) == 1 && rest[0].Text == "result" {
+func constraintResultTail(rest []program.SymbolRef) []program.SymbolRef {
+	if len(rest) == 1 && rest[0].Name == "result" {
 		return nil
 	}
 	return rest

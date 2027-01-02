@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // variantReference is the value a name resolving to a variant evaluates to: the
@@ -23,11 +23,11 @@ func (ctx *Context) IsVariationFeature(feat *EffectiveFeature) bool {
 
 // variantSegment reads a variant named through the variation feature it belongs
 // to, as in `ring.nesting::nestingTrue`, returning it and the segments left.
-func (ec *EvalContext) variantSegment(variation *symbols.Symbol, rest []ast.NameSegment) (*symbols.Symbol, []ast.NameSegment, bool) {
+func (ec *EvalContext) variantSegment(variation *symbols.Symbol, rest []program.SymbolRef) (*symbols.Symbol, []program.SymbolRef, bool) {
 	if len(rest) == 0 || variation == nil || !ec.ctx.model.semantics.IsVariationFeature(variation) {
 		return nil, nil, false
 	}
-	variant, ok := ec.ctx.model.semantics.VariantOf(variation, rest[0].Text)
+	variant, ok := ec.ctx.model.semantics.VariantOf(variation, rest[0].Name)
 	if !ok {
 		return nil, nil, false
 	}
@@ -233,7 +233,7 @@ func (ec *EvalContext) readingObject() int64 {
 
 // chainThroughNamedVariant reads a variant named through the variation usage it
 // belongs to, `engine.electric.power`, as that variant whatever the usage selects.
-func (ec *EvalContext) chainThroughNamedVariant(variation *symbols.Symbol, parts []ast.NameSegment, owner int64) (Value, bool, error) {
+func (ec *EvalContext) chainThroughNamedVariant(variation *symbols.Symbol, parts []program.SymbolRef, owner int64) (Value, bool, error) {
 	variant, rest, ok := ec.variantSegment(variation, parts)
 	if !ok {
 		return Value{}, false, nil

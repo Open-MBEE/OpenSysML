@@ -3,6 +3,7 @@ package runtime
 import (
 	"fmt"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -80,8 +81,8 @@ func (ec *EvalContext) metadataSubject(n *ast.MetadataAccessExpr) (*symbols.Symb
 
 // metadataOfAValue reports `.metadata` read from a value rather than an element:
 // only an element is annotated, so a scalar has no metadata to answer with.
-func metadataOfAValue(value Value, parts []ast.NameSegment) error {
-	if len(parts) == 0 || parts[0].Text != "metadata" {
+func metadataOfAValue(value Value, parts []program.SymbolRef) error {
+	if len(parts) == 0 || parts[0].Name != "metadata" {
 		return nil
 	}
 	return fmt.Errorf("%w: metadata access requires an element, but %s is a value",

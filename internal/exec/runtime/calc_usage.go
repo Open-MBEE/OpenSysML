@@ -177,7 +177,7 @@ func (ctx *Context) calcMemberNames(shape *loadedCalc) map[*symbols.Symbol]strin
 }
 
 // resultSegments is the member path reading the unnamed result of a usage.
-var resultSegments = []ast.NameSegment{{Text: program.ResultOutputName}}
+var resultSegments = []program.SymbolRef{{Name: program.ResultOutputName}}
 
 // declaresUsage reports whether the calc's body declares a calc or analysis
 // usage named name among its own members, which a read from outside may name.
@@ -1356,16 +1356,16 @@ func (run *calcRun) lookupOutput(ctx *Context, name string) (Value, bool, error)
 // is an output feature of the usage, evaluated from one run of the usage's body,
 // or a usage the body declares, whose own members the parts after it read; any
 // further part is read through the object that output names.
-func (ec *EvalContext) evalCalcUsageMembers(sym *symbols.Symbol, parts []ast.NameSegment) (Value, error) {
+func (ec *EvalContext) evalCalcUsageMembers(sym *symbols.Symbol, parts []program.SymbolRef) (Value, error) {
 	if len(parts) == 0 {
 		return Value{}, fmt.Errorf("empty member chain")
 	}
-	return ec.evalCalcUsageMembersAs(sym, parts[0].Text, parts)
+	return ec.evalCalcUsageMembersAs(sym, parts[0].Name, parts)
 }
 
 // evalCalcUsageMembersAs is evalCalcUsageMembers reading the first of parts under the
 // name first, which the usage gives the member an inherited path wrote under another.
-func (ec *EvalContext) evalCalcUsageMembersAs(sym *symbols.Symbol, first string, parts []ast.NameSegment) (Value, error) {
+func (ec *EvalContext) evalCalcUsageMembersAs(sym *symbols.Symbol, first string, parts []program.SymbolRef) (Value, error) {
 	run, err := ec.ctx.calcUsageMembersRun(ec, sym)
 	if err != nil {
 		if value, ok := ec.ctx.unboundSubjectRead(sym, first, err); ok {
@@ -1395,7 +1395,7 @@ func (ec *EvalContext) evalCalcUsageMembersAs(sym *symbols.Symbol, first string,
 				ErrNoValue, run.shape.Label, run.shape.OutputNames(),
 			)
 		}
-		name = parts[0].Text
+		name = parts[0].Name
 	}
 	if value, ok, err := run.memberValue(ec.ctx, name); ok {
 		if err != nil {
@@ -1626,7 +1626,7 @@ func (ctx *Context) usageOccurrenceOf(key calcUsageKey, owner *Instance) (*Insta
 
 // occurrenceMember reads a feature the run holds no binding for — the objective, a
 // requirement or part the usage declares — from the usage's occurrence, as on any object.
-func (ec *EvalContext) occurrenceMember(run *calcRun, name string, rest []ast.NameSegment) (Value, bool, error) {
+func (ec *EvalContext) occurrenceMember(run *calcRun, name string, rest []program.SymbolRef) (Value, bool, error) {
 	sym, found := ec.ctx.model.semantics.LookupMember(run.shape.Sym, name)
 	if !found || declaresType(sym) || run.occurrence == nil || run.occurrence.materialize == nil {
 		return Value{}, false, nil
@@ -1798,7 +1798,7 @@ func (ec *EvalContext) occurrenceOperand(operand ast.Node) (*symbols.Symbol, boo
 // calcUsageMemberValue reads parts from a calc usage a part declares, running it
 // against that object so its inputs read the object's feature values. Naming the usage
 // itself names no value: its outputs are what it computes.
-func (ec *EvalContext) calcUsageMemberValue(sym *symbols.Symbol, self *Instance, parts []ast.NameSegment) (Value, error) {
+func (ec *EvalContext) calcUsageMemberValue(sym *symbols.Symbol, self *Instance, parts []program.SymbolRef) (Value, error) {
 	if len(parts) == 0 && ec.ctx.readsAsFunction(sym) {
 		return NewEvalContextIn(ec.ctx, sym.OwnerScope, self).functionValueOf(sym)
 	}

@@ -77,7 +77,7 @@ func (ec *EvalContext) chainCarrier(target *lower.AssignTarget) (*Instance, erro
 				perf, steps = inner, steps[1:]
 			}
 			if len(steps) > 0 {
-				value, err := ec.evalSubactionPath(perf, []ast.NameSegment{{Text: steps[0]}})
+				value, err := ec.evalSubactionPath(perf, []program.SymbolRef{{Name: steps[0]}})
 				if err != nil {
 					return nil, err
 				}
@@ -99,7 +99,7 @@ func (ec *EvalContext) chainSteps(value Value, reached string, steps []string) (
 			return nil, err
 		}
 		var err error
-		if value, err = ec.chainMemberValue(value, []ast.NameSegment{{Text: step}}, reached); err != nil {
+		if value, err = ec.chainMemberValue(value, []program.SymbolRef{{Name: step}}, reached); err != nil {
 			return nil, err
 		}
 		reached = step
