@@ -161,6 +161,7 @@ func (a *activity) objectFeatures(n *sysmlv1.Element) {
 	for _, e := range ins {
 		name := a.objectFeature(e, n)
 		names = append(names, name)
+		a.identifiesObject(n, e, name, "in")
 		a.m.w.line("in ref " + name + a.objectTyping(a.objectSourceType(a.m.model.Ref(e, "source"), map[*sysmlv1.Element]bool{})) + ";")
 	}
 	value := names[0]
@@ -173,7 +174,17 @@ func (a *activity) objectFeatures(n *sysmlv1.Element) {
 	}
 	typing := a.objectTyping(a.objectOutType(n, map[*sysmlv1.Element]bool{}))
 	for _, e := range a.objectEdges(n, "source") {
-		a.m.w.line("out ref " + a.objectFeature(e, n) + typing + unique + " = " + value + ";")
+		name := a.objectFeature(e, n)
+		a.identifiesObject(n, e, name, "out")
+		a.m.w.line("out ref " + name + typing + unique + " = " + value + ";")
+	}
+}
+
+// identifiesObject records the feature name of n, written for the object flow e into or out
+// of it, as identified by n's xmi:id, the direction and the flow's xmi:id where n's own stands.
+func (a *activity) identifiesObject(n, e *sysmlv1.Element, name, direction string) {
+	if elementIDShape.MatchString(e.ID) {
+		a.m.declaresBeside(n, n, name, direction+"-"+e.ID)
 	}
 }
 
