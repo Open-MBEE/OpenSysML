@@ -8,7 +8,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // entryStepWherePrefix names entry-step choices at an instant.
@@ -103,8 +102,9 @@ func (e *StateExecutor) resumeParkedEntries() error {
 type runToCompletionValueError struct {
 	State program.StateID
 	// Name is the name State declares.
-	Name  string
-	Value ast.Node
+	Name string
+	// Value is the stated value, in the graph's expressions.
+	Value program.ExprID
 	Err   error
 }
 
@@ -123,16 +123,15 @@ func (e *StateExecutor) rtcOf(state program.StateID) (bool, error) {
 	if !config.Valued() {
 		return true, nil
 	}
-	stated := treeOf(e.graph.Exprs, config.ValueID)
-	if literal, ok := stated.(*ast.LiteralBool); ok {
-		return literal.Value, nil
+	if stated, ok := exprOf(e.graph.Exprs, config.ValueID); ok && stated.expr().Kind == program.ExprBool {
+		return stated.expr().Const.Bool, nil
 	}
 	value, err := e.evalStepOf(e.graph.RunToCompletionOwner(state), config.ValueID, config.ValueScope)
 	if err != nil {
-		return false, &runToCompletionValueError{State: state, Name: e.nameOfState(state), Value: stated, Err: err}
+		return false, &runToCompletionValueError{State: state, Name: e.nameOfState(state), Value: config.ValueID, Err: err}
 	}
 	if value.Kind != ValConst || value.Const.Kind != semantics.ValBool {
-		return false, &runToCompletionValueError{State: state, Name: e.nameOfState(state), Value: stated}
+		return false, &runToCompletionValueError{State: state, Name: e.nameOfState(state), Value: config.ValueID}
 	}
 	return value.Const.Bool, nil
 }
