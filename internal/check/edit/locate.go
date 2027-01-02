@@ -22,9 +22,15 @@ func (m Model) declared(name string) []*symbols.Symbol {
 	if !ok {
 		return nil
 	}
+	return Declaring(m.Index, names)
+}
+
+// Declaring returns the declarations idx holds under a chain of names, each name
+// as its declaration spells it.
+func Declaring(idx *symbols.Index, names []string) []*symbols.Symbol {
 	joined := strings.Join(names, "::")
 	var declaring []*symbols.Symbol
-	for _, sym := range m.Index.LookupQualifiedFrom(joined, joined) {
+	for _, sym := range idx.LookupQualifiedFrom(joined, joined) {
 		if sym != nil && slices.Equal(symbols.NameChain(sym), names) {
 			declaring = append(declaring, sym)
 		}

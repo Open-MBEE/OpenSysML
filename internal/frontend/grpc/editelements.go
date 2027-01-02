@@ -324,9 +324,8 @@ func (tx *elementTransaction) target(i int, place elementPlace, stated string) (
 			"%q declares no name, and an element is edited by the name the notation gives it", stated)
 	}
 	chain := symbols.NameChain(sym)
-	joined := strings.Join(chain, "::")
-	for _, other := range idx.LookupQualifiedFrom(joined, joined) {
-		if other != nil && other != sym && other.DocName == place.doc && slices.Equal(symbols.NameChain(other), chain) {
+	for _, other := range edit.Declaring(idx, chain) {
+		if other != sym && other.DocName == place.doc {
 			return "", elementRefusal(i, edit.FailureAmbiguousTarget,
 				"%q is named %s by now, and so is another element of %s", stated, source.QualifiedNameOf(chain), place.doc)
 		}
