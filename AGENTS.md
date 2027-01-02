@@ -390,12 +390,13 @@ Bug-fix discipline (small, scoped diffs) does **not** apply to feature work. For
 **Workflow for a complex/multi-part feature:**
 1. **Plan and decompose.** Break the feature into ordered, independently-verifiable steps. State the plan before large edits. For long-horizon work, keep a short scratch note (e.g. `progress.txt`) of steps done / remaining — but don't leave it in the final PR.
    - **When writing plans or specs:** Write the outline first (structure, task headers, DoD), then fill in each section completely, one at a time. Never write placeholder TODOs or "fill in later" — complete each section before moving to the next.
-2. **Design the data first.** Decide the AST/IR/side-table shape before wiring behavior. Getting the representation right avoids downstream shortcuts.
-3. **Write the test contract up front** (§5). Add the conformance/golden/robustness cases that define "done" *before or alongside* the code, including the hard cases — so you can't accidentally under-build.
-4. **Implement layer by layer**, keeping `go build ./...` and `go vet ./...` green at each step.
-5. **Handle all cases explicitly.** Every unsupported path returns a typed error with a clear message — never a silent no-op, panic, or wrong result.
-6. **Remove interim scaffolding** (bridges, temporary fields, debug prints, dead code) before finishing.
-7. **Verify the full gate** (§2), **update the compliance map's source under `docs/project/spec-compliance/`** with honest status flags, and **update the agent skills** the feature's surface is described in (§6.3).
+2. **Start a change to the architecture in the model.** A change that adds, removes or renames a Go package, a validation pass (or moves its tier), an RPC, an MCP tool, or a flag or environment variable of a command edits the self-model under `examples/self-model/` in the same pull request (`layers.sysml` and `units.sysml` name the packages, `pipeline.sysml` the passes, `surfaces.sysml` the RPCs, tools, flags and variables). `scripts/self-model-change-gate.sh origin/develop` decides whether a change moved such a fact, and CI's "Self-model follows the change" fails one that did without a model edit; a change that moves none needs no model edit.
+3. **Design the data first.** Decide the AST/IR/side-table shape before wiring behavior. Getting the representation right avoids downstream shortcuts.
+4. **Write the test contract up front** (§5). Add the conformance/golden/robustness cases that define "done" *before or alongside* the code, including the hard cases — so you can't accidentally under-build.
+5. **Implement layer by layer**, keeping `go build ./...` and `go vet ./...` green at each step.
+6. **Handle all cases explicitly.** Every unsupported path returns a typed error with a clear message — never a silent no-op, panic, or wrong result.
+7. **Remove interim scaffolding** (bridges, temporary fields, debug prints, dead code) before finishing.
+8. **Verify the full gate** (§2), **update the compliance map's source under `docs/project/spec-compliance/`** with honest status flags, and **update the agent skills** the feature's surface is described in (§6.3).
 
 **When a feature is genuinely too large to finish correctly in one pass:** stop and flag it. Deliver a correct, complete *subset* with the remaining scope explicitly documented as known limitations + failing/`t.Skip`-with-reason tests or a `known_failures` entry. Never fake completeness.
 

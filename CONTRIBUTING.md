@@ -199,6 +199,7 @@ The repository follows git-flow with two long-lived branches:
 
 - Include tests for new features
 - Update documentation as needed
+- Update the architecture self-model (`examples/self-model/`) in the same pull request when the change adds, removes or renames a Go package, a validation pass, an RPC, an MCP tool, or a flag or environment variable of a command; `scripts/self-model-change-gate.sh origin/develop` tells you whether it did, and CI fails a change that did without a model edit
 - Ensure CI passes (build + tests)
 - Keep PRs focused (one feature/fix per PR)
 - Respond to review feedback
