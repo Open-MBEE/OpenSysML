@@ -1,0 +1,24 @@
+# exported-not-answered disagreements between the api-json export and GetElementProperties over the
+# committed part of the examples sweep, counted per metamodel property (Metaclass::property, the
+# export's metaclass). Tab-separated: class, count, key of the clause in clauses.txt
+# (the side that is correct and the KerML/SysML clause it rests on).
+# The sweep of this part fails on a row not here, on a count above the one here, on a row
+# here the run no longer produces, and on a ? key; a count that fell is re-recorded
+# with -update-agreement-ratchet.
+BindingConnectorAsUsage::isReference	10	symbol-44
+BindingConnectorAsUsage::isVariation	10	symbol-44
+BindingConnectorAsUsage::mayTimeVary	10	symbol-44
+BindingConnectorAsUsage::nestedReference	10	symbol-43
+BindingConnectorAsUsage::nestedUsage	10	symbol-43
+BindingConnectorAsUsage::usage	10	symbol-43
+ReferenceUsage::definition	19	symbol-44
+ReferenceUsage::isReference	48	symbol-44
+ReferenceUsage::isVariation	48	symbol-44
+ReferenceUsage::mayTimeVary	48	symbol-44
+ReferenceUsage::owningUsage	24	symbol-44
+SuccessionAsUsage::isReference	2	symbol-44
+SuccessionAsUsage::isVariation	2	symbol-44
+SuccessionAsUsage::mayTimeVary	2	symbol-44
+SuccessionAsUsage::nestedReference	2	symbol-43
+SuccessionAsUsage::nestedUsage	2	symbol-43
+SuccessionAsUsage::usage	2	symbol-43

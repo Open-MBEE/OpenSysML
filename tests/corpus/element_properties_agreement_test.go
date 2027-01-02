@@ -16,12 +16,12 @@ import (
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/corpussubset"
 )
 
-// updateAgreementRatchet re-records the counts under testdata/element_properties_agreement/,
-// keeping each row's clause key.
-var updateAgreementRatchet = flag.Bool("update-agreement-ratchet", false, "re-record the counts of tests/corpus/testdata/element_properties_agreement/<kind>.txt, keeping each row's clause key")
+// updateAgreementRatchet re-records the counts of each sweep part the run selects under
+// testdata/element_properties_agreement/, keeping each row's clause key.
+var updateAgreementRatchet = flag.Bool("update-agreement-ratchet", false, "re-record the counts of tests/corpus/testdata/element_properties_agreement/<part>/<kind>.txt, keeping each row's clause key")
 
-// agreementRatchetDir holds clauses.txt (key, side, clause: the adjudications) and one
-// <kind>.txt per kind of disagreement (class, count, clause key).
+// agreementRatchetDir holds clauses.txt (key, side, clause: the adjudications) and, per sweep
+// part, one <part>/<kind>.txt per kind of disagreement (class, count, clause key).
 const agreementRatchetDir = "testdata/element_properties_agreement"
 
 // agreementGate names the ratchet in the banner a subset prints.
@@ -99,12 +99,12 @@ func agreementClauses(t *testing.T) map[string]agreementClause {
 	return out
 }
 
-func agreementRatchetRows(t *testing.T) map[agreementRow]agreementRatchet {
+func agreementRatchetRows(t *testing.T, part sweepPart) map[agreementRow]agreementRatchet {
 	t.Helper()
 	clauses := agreementClauses(t)
 	out := map[agreementRow]agreementRatchet{}
 	for _, kind := range agreementKinds {
-		path := filepath.Join(agreementRatchetDir, kind+".txt")
+		path := filepath.Join(agreementRatchetDir, part.name, kind+".txt")
 		data, err := os.ReadFile(path)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
@@ -140,7 +140,7 @@ func agreementRatchetRows(t *testing.T) map[agreementRow]agreementRatchet {
 	return out
 }
 
-func writeAgreementRatchet(t *testing.T, recorded map[agreementRow]agreementRatchet, counts map[agreementRow]int) {
+func writeAgreementRatchet(t *testing.T, part sweepPart, keys map[agreementRow]string, counts map[agreementRow]int) {
 	t.Helper()
 	byKind := map[string][]agreementRow{}
 	for row := range counts {
@@ -151,123 +151,86 @@ func writeAgreementRatchet(t *testing.T, recorded map[agreementRow]agreementRatc
 		sort.Slice(rows, func(i, j int) bool { return rows[i].class < rows[j].class })
 		var b strings.Builder
 		fmt.Fprintf(&b, "# %s disagreements between the api-json export and GetElementProperties over the\n", kind)
-		b.WriteString("# committed examples, counted per metamodel property (Metaclass::property, the\n")
+		fmt.Fprintf(&b, "# %s part of the examples sweep, counted per metamodel property (Metaclass::property, the\n", part.name)
 		b.WriteString("# export's metaclass). Tab-separated: class, count, key of the clause in clauses.txt\n")
 		b.WriteString("# (the side that is correct and the KerML/SysML clause it rests on).\n")
-		b.WriteString("# TestExamplesSweep fails on a row not here, on a count above the one here, on a row\n")
+		b.WriteString("# The sweep of this part fails on a row not here, on a count above the one here, on a row\n")
 		b.WriteString("# here the run no longer produces, and on a ? key; a count that fell is re-recorded\n")
 		b.WriteString("# with -update-agreement-ratchet.\n")
 		for _, row := range rows {
-			key := "?"
-			if prior, ok := recorded[row]; ok {
-				key = prior.key
+			key := keys[row]
+			if key == "" {
+				key = "?"
 			}
 			fmt.Fprintf(&b, "%s\t%d\t%s\n", row.class, counts[row], key)
 		}
-		if err := os.WriteFile(filepath.Join(agreementRatchetDir, kind+".txt"), []byte(b.String()), 0o644); err != nil {
+		if err := os.MkdirAll(filepath.Join(agreementRatchetDir, part.name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(agreementRatchetDir, part.name, kind+".txt"), []byte(b.String()), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 }
 
-// sweptAgreement holds each sweep part's disagreements until every part has run: the recorded
-// counts are over the whole sweep, so only the parts together can be held to them exactly.
-var sweptAgreement struct {
-	mu       sync.Mutex
-	parts    map[string]*agreementCounts
-	partial  bool
-	recorded bool
-}
-
-// TestMain fails a re-recording the run did not complete, which would otherwise pass having written nothing.
-func TestMain(m *testing.M) {
-	code := m.Run()
-	if code == 0 && *updateAgreementRatchet && !sweptAgreement.recorded {
-		fmt.Fprintf(os.Stderr, "FAIL: -update-agreement-ratchet wrote nothing: re-recording %s needs every sweep part in one run (-run TestExamplesSweep)\n", agreementRatchetDir)
-		code = 1
-	}
-	os.Exit(code)
-}
-
-// checkAgreementRatchet holds a sweep part to the recorded classes: none new, none above its count, each
-// with a clause. The part that completes the whole sweep holds the summed counts to the record exactly.
+// checkAgreementRatchet holds a sweep part to the classes recorded for it: none new, none above its
+// count, each with a clause; a complete part also leaves no recorded row unproduced.
 func checkAgreementRatchet(t *testing.T, subset corpussubset.Subset, part sweepPart, complete bool, agreement *agreementCounts) {
 	t.Helper()
-	recorded := agreementRatchetRows(t)
-	if *updateAgreementRatchet && !complete {
-		t.Fatalf("re-recording %s needs the whole sweep with every corpus downloaded (%s=%q)", agreementRatchetDir, corpussubset.EnvVar, subset.Name())
+	recorded := agreementRatchetRows(t, part)
+	if *updateAgreementRatchet {
+		if !complete {
+			t.Fatalf("re-recording %s needs the whole of the %s part with every corpus downloaded (%s=%q)", agreementRatchetDir, part.name, corpussubset.EnvVar, subset.Name())
+		}
+		writeAgreementRatchet(t, part, agreementKeys(t, part, recorded), agreement.counts)
+		recorded = agreementRatchetRows(t, part)
 	}
-	whole := sweptAgreementWith(part, complete, agreement)
-	if whole != nil && *updateAgreementRatchet {
-		writeAgreementRatchet(t, recorded, whole.counts)
-		sweptAgreement.recorded = true
-		recorded = agreementRatchetRows(t)
-	}
-	unchecked := 0
 	for row, count := range agreement.counts {
 		prior, ok := recorded[row]
 		switch {
-		case !ok && !*updateAgreementRatchet:
+		case !ok:
 			t.Errorf("%s %s: %d new disagreements, e.g. %s", row.class, row.kind, count, agreement.examples[row])
-		case ok && count > prior.count:
+		case count > prior.count:
 			t.Errorf("%s %s: %d disagreements, %d recorded (%s is correct: %s); e.g. %s", row.class, row.kind, count, prior.count, prior.side, prior.clause, agreement.examples[row])
 		}
 	}
+	unchecked, fell := 0, 0
 	for row, prior := range recorded {
 		if prior.side == "?" || prior.clause == "?" {
-			t.Errorf("%s/%s.txt: %s carries no clause key", agreementRatchetDir, row.kind, row.class)
+			t.Errorf("%s/%s/%s.txt: %s carries no clause key", agreementRatchetDir, part.name, row.kind, row.class)
 		}
-		if _, ok := agreement.counts[row]; !ok && !subset.Whole() {
-			unchecked++
-		}
-	}
-	announceUnchecked(t, agreementGate, subset, unchecked, len(recorded), "classes")
-	t.Logf("%s: %d (element, property) pairs agree, %d classes of disagreement", part.name, agreement.agreed, len(agreement.counts))
-	if whole == nil {
-		return
-	}
-	fell := 0
-	for row, prior := range recorded {
-		switch count, ok := whole.counts[row]; {
+		switch count, ok := agreement.counts[row]; {
+		case !ok && complete:
+			t.Errorf("%s/%s/%s.txt: %s no longer differs; remove the row", agreementRatchetDir, part.name, row.kind, row.class)
 		case !ok:
-			t.Errorf("%s/%s.txt: %s no longer differs; remove the row", agreementRatchetDir, row.kind, row.class)
-		case count > prior.count:
-			t.Errorf("%s %s: %d disagreements over the whole sweep, %d recorded (%s is correct: %s); e.g. %s", row.class, row.kind, count, prior.count, prior.side, prior.clause, whole.examples[row])
-		case count < prior.count:
+			unchecked++
+		case count < prior.count && complete:
 			fell++
 		}
 	}
+	announceUnchecked(t, agreementGate, subset, unchecked, len(recorded), "classes")
 	if fell > 0 {
 		t.Logf("%d classes fell below their recorded count; re-record with -update-agreement-ratchet", fell)
 	}
-	t.Logf("whole sweep: %d (element, property) pairs agree, %d classes of disagreement", whole.agreed, len(whole.counts))
+	t.Logf("%s: %d (element, property) pairs agree, %d classes of disagreement", part.name, agreement.agreed, len(agreement.counts))
 }
 
-// sweptAgreementWith adds a part's disagreements and returns the whole sweep's once every part has
-// run complete in this process, nil until then.
-func sweptAgreementWith(part sweepPart, complete bool, agreement *agreementCounts) *agreementCounts {
-	sweptAgreement.mu.Lock()
-	defer sweptAgreement.mu.Unlock()
-	if sweptAgreement.parts == nil {
-		sweptAgreement.parts = map[string]*agreementCounts{}
-	}
-	sweptAgreement.parts[part.name] = agreement
-	sweptAgreement.partial = sweptAgreement.partial || !complete
-	if sweptAgreement.partial || len(sweptAgreement.parts) != len(sweepParts) {
-		return nil
-	}
-	whole := &agreementCounts{counts: map[agreementRow]int{}, examples: map[agreementRow]string{}}
-	for _, p := range sweepParts {
-		swept := sweptAgreement.parts[p.name]
-		whole.agreed += swept.agreed
-		for row, count := range swept.counts {
-			whole.counts[row] += count
-			if _, ok := whole.examples[row]; !ok {
-				whole.examples[row] = swept.examples[row]
-			}
+// agreementKeys is the clause key of each class: the part's own record, else another part's of the same class.
+func agreementKeys(t *testing.T, part sweepPart, recorded map[agreementRow]agreementRatchet) map[agreementRow]string {
+	t.Helper()
+	keys := map[agreementRow]string{}
+	for _, other := range sweepParts {
+		if other.name == part.name {
+			continue
+		}
+		for row, prior := range agreementRatchetRows(t, other) {
+			keys[row] = prior.key
 		}
 	}
-	return whole
+	for row, prior := range recorded {
+		keys[row] = prior.key
+	}
+	return keys
 }
 
 // metamodelProperty reports whether name is a property the metamodel declares on class or an ancestor,

@@ -1,0 +1,11 @@
+# unresolved-id disagreements between the api-json export and GetElementProperties over the
+# committed part of the examples sweep, counted per metamodel property (Metaclass::property, the
+# export's metaclass). Tab-separated: class, count, key of the clause in clauses.txt
+# (the side that is correct and the KerML/SysML clause it rests on).
+# The sweep of this part fails on a row not here, on a count above the one here, on a row
+# here the run no longer produces, and on a ? key; a count that fell is re-recorded
+# with -update-agreement-ratchet.
+Annotation::@id	10	export-35
+Membership::@id	6	export-53
+Multiplicity::@id	3	symbol-55
+OwningMembership::@id	3	export-50

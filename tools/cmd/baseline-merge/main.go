@@ -12,7 +12,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/cellmerge"
 )
 
-// agreementDir holds the fixtures of the element-property agreement, which merge by their rows.
+// agreementDir holds the fixtures of the element-property agreement, which merge by their rows:
+// the clauses, and under one directory per sweep part its ratchets.
 const agreementDir = "tests/corpus/testdata/element_properties_agreement"
 
 func main() {
@@ -38,7 +39,7 @@ func run(args []string, stderr io.Writer) int {
 		versions[i] = content
 	}
 	merge := cellmerge.Merge
-	if filepath.ToSlash(filepath.Dir(name)) == agreementDir {
+	if dir := filepath.ToSlash(filepath.Dir(name)); dir == agreementDir || filepath.ToSlash(filepath.Dir(dir)) == agreementDir {
 		merge = func(base, ours, theirs []byte) (*cellmerge.Result, error) {
 			return cellmerge.MergeAgreement(base, ours, theirs, filepath.Base(name) == "clauses.txt")
 		}
