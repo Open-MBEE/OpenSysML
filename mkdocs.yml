@@ -54,6 +54,10 @@ theme:
         icon: material/weather-sunny
         name: Switch to light mode
 
+# Diagrams larger than Mermaid's default limits draw under the ceilings OpenSysML's own documents use.
+extra_javascript:
+  - javascripts/mermaid-limits.js
+
 extra_css:
   - stylesheets/brand.css
   - stylesheets/footer.css

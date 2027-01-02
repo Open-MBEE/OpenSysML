@@ -11,6 +11,7 @@ no longer renders fails the strict build rather than publishing the page without
 
 import logging
 import pathlib
+import re
 import subprocess
 import tempfile
 
@@ -22,6 +23,8 @@ PAGE = "internals/architecture-model.md"
 MARKER = "<!-- self-model:document -->"
 DOCUMENT = "OpenSysMLDocument-ArchitectureDocument.md"
 COMMAND = ("go", "run", "./cmd/sysml")
+# Mermaid's default limits refuse the larger diagrams; this script raises them for the site.
+LIMITS_SCRIPT = "overrides/javascripts/mermaid-limits.js"
 
 _document: str | None = None
 
@@ -46,7 +49,30 @@ def render_document(command=COMMAND, root=ROOT, model_dir=MODEL_DIR, document=DO
         text = rendered.read_text(encoding="utf-8")
     if not text.lstrip().startswith("# "):
         raise ValueError(f"{document}: the rendered document has no title")
+    check_diagrams_fit(text, document)
     return text
+
+
+def check_diagrams_fit(text: str, document: str, limits: dict | None = None) -> None:
+    """Refuse a document holding a diagram the site would not draw under LIMITS_SCRIPT."""
+    limits = site_limits() if limits is None else limits
+    for number, diagram in enumerate(re.findall(r"^```mermaid\n(.*?)^```", text, re.M | re.S), 1):
+        edges = sum(1 for line in diagram.splitlines() if re.search(r" (-->|---|-\.->|-\.-|===|~~~)[ |]|->>|-\)", line))
+        if len(diagram) >= limits["maxTextSize"] or edges >= limits["maxEdges"]:
+            raise ValueError(
+                f"{document}: diagram {number} ({len(diagram)} characters, {edges} edges) is over the limits"
+                f" {LIMITS_SCRIPT} draws under ({limits['maxTextSize']}, {limits['maxEdges']})"
+            )
+
+
+def site_limits(root=ROOT) -> dict:
+    """The maxTextSize and maxEdges LIMITS_SCRIPT gives Mermaid."""
+    script = (pathlib.Path(root) / LIMITS_SCRIPT).read_text(encoding="utf-8")
+    found = {name: re.search(rf"\b{name}: (\d+)", script) for name in ("maxTextSize", "maxEdges")}
+    missing = [name for name, match in found.items() if match is None]
+    if missing:
+        raise ValueError(f"{LIMITS_SCRIPT}: no {' or '.join(missing)}")
+    return {name: int(match.group(1)) for name, match in found.items()}
 
 
 def splice(markdown: str, page: str, document: str) -> str:

@@ -4,6 +4,7 @@
 import importlib.util
 import logging
 import pathlib
+import re
 import sys
 import tempfile
 import types
@@ -83,6 +84,41 @@ class RenderTest(unittest.TestCase):
             tree(root, "")
             with self.assertRaisesRegex(ValueError, "not found"):
                 hook.render_document(command=("no-such-command-here",), root=root, model_dir="model")
+
+
+class DiagramLimitsTest(unittest.TestCase):
+    DIAGRAM = "# T\n\n```mermaid\nflowchart TD\n  a --> b\n  b --> c\n```\n"
+
+    def test_a_diagram_within_the_limits_is_accepted(self):
+        hook.check_diagrams_fit(self.DIAGRAM, "Doc.md", {"maxTextSize": 1000, "maxEdges": 3})
+
+    def test_a_diagram_over_the_text_limit_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "diagram 1 .* is over the limits"):
+            hook.check_diagrams_fit(self.DIAGRAM, "Doc.md", {"maxTextSize": 10, "maxEdges": 3})
+
+    def test_a_diagram_over_the_edge_limit_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "2 edges"):
+            hook.check_diagrams_fit(self.DIAGRAM, "Doc.md", {"maxTextSize": 1000, "maxEdges": 2})
+
+    def test_the_site_limits_are_the_ceilings_the_html_documents_draw_under(self):
+        go = (hook.ROOT / "internal/ir/view/mermaid.go").read_text(encoding="utf-8")
+        ceilings = {
+            "maxTextSize": int(re.search(r"MermaidTextCeiling = ([\d_]+)", go).group(1).replace("_", "")),
+            "maxEdges": int(re.search(r"MermaidEdgeCeiling = ([\d_]+)", go).group(1).replace("_", "")),
+        }
+        self.assertEqual(hook.site_limits(), ceilings)
+
+    def test_the_site_loads_the_limits_script(self):
+        config = (hook.ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+        self.assertIn("  - " + hook.LIMITS_SCRIPT.removeprefix("overrides/"), config)
+
+    def test_a_limits_script_without_a_limit_is_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = pathlib.Path(tmp) / hook.LIMITS_SCRIPT
+            script.parent.mkdir(parents=True)
+            script.write_text("const limits = { maxTextSize: 5 };\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "no maxEdges"):
+                hook.site_limits(root=tmp)
 
 
 class HookTest(unittest.TestCase):
