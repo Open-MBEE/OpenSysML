@@ -3,8 +3,6 @@ package runtime
 import (
 	"context"
 	"fmt"
-	"maps"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -115,7 +113,7 @@ func TestRuntimeRobustnessSubsettedRuns(t *testing.T) {
 		"action": "def Run { attribute x : Integer := 0; first start; then action raise { assign x := 5; } then done; }",
 		"state":  "def Run { attribute x : Integer := 0; entry; then busy; state busy { entry action { assign x := 5; } } }",
 	}
-	for _, kind := range slices.Sorted(maps.Keys(behaviors)) {
+	for _, kind := range []string{"action", "state"} {
 		for name, condition := range map[string]string{
 			"alone":                  "c.run.x <= 3",
 			"before_the_subsetter":   "c.run.x <= 3 and c.s.x >= 0",
@@ -303,7 +301,8 @@ func TestRuntimeRobustnessUnsetOutputsOfRuns(t *testing.T) {
 		{"alone", "[2]", "run : Run;", "size(c.run.y) == 2", CheckExhaustive},
 		{"alone/one", "[1]", "run : Run;", "notEmpty(c.run.y) and size(c.run.y) == 1", CheckExhaustive},
 		{"alone/wrong", "[2]", "run : Run;", "size(c.run.y) == 1", CheckViolation},
-		{"alone/value", "[2]", "run : Run;", "includes(c.run.y, 2)", CheckUnevaluated},
+		{"alone/value", "[2]", "run : Run;", "includes(c.run.y, 2)", CheckViolation},
+		{"optional/value", "[2]", "run : Run [0..1];", "includes(c.run.y, 2)", CheckUnevaluated},
 		{"filled", "[2]", two, "size(c.run.y) == 4", CheckExhaustive},
 		{"filled/wrong", "[2]", two, "size(c.run.y) == 3", CheckViolation},
 		{"room", "[2]", "run : Run [0..*]; BEHAVIOR s : Run :> run;", "size(c.run.y) == 2 or size(c.run.y) == 4", CheckExhaustive},
@@ -312,10 +311,6 @@ func TestRuntimeRobustnessUnsetOutputsOfRuns(t *testing.T) {
 			"action": "first start; then action raise { assign y := (1, 2); } then done;",
 			"state":  "entry; then idle; state idle; transition first idle do assign y := (1, 2) then busy; state busy;",
 		} {
-			// What an object holds of an unset collection, which a resting machine reads, is a known count alone.
-			if behavior == "state" && tc.want == CheckUnevaluated {
-				continue
-			}
 			t.Run(tc.name+"/"+behavior, func(t *testing.T) {
 				if tc.output == "[1]" {
 					body = strings.Replace(body, "(1, 2)", "2", 1)
@@ -339,15 +334,14 @@ func TestRuntimeRobustnessOpenOutputsOfRuns(t *testing.T) {
 	for _, features := range []struct {
 		name, declared string
 		before, after  int // the values of run
-		sizes          []int
 	}{
-		{"alone", "action run : Run;", 1, 1, []int{0, 1, 2, 4}},
-		{"filled", "action run : Run [2]; action s : Run :> run; action u : Run :> run;", 2, 2, []int{0, 2, 4}},
-		{"room", "action run : Run [0..*]; action s : Run :> run;", 1, 2, []int{0, 2, 4}},
+		{"alone", "action run : Run;", 1, 1},
+		{"filled", "action run : Run [2]; action s : Run :> run; action u : Run :> run;", 2, 2},
+		{"room", "action run : Run [0..*]; action s : Run :> run;", 1, 2},
 	} {
 		for output, fewest := range map[string]int{"[1..3]": 1, "[0..1]": 0, "[*]": 0, "[2..*]": 2} {
 			for _, direction := range []string{"", "out "} {
-				for _, size := range features.sizes {
+				for _, size := range []int{0, 1, 2, 4} {
 					t.Run(fmt.Sprintf("%s/%s%s/%d", features.name, direction, output, size), func(t *testing.T) {
 						m := parseLibraryModel(t, fmt.Sprintf(`package test {
 	private import ScalarValues::*;
@@ -367,6 +361,59 @@ func TestRuntimeRobustnessOpenOutputsOfRuns(t *testing.T) {
 					})
 				}
 			}
+		}
+	}
+}
+
+// TestRuntimeRobustnessUnwrittenAttributesOfRuns checks that an attribute no run writes is read through to its
+// members, and holds what the attributes subsetting it do, whether or not an object stands for the run.
+func TestRuntimeRobustnessUnwrittenAttributesOfRuns(t *testing.T) {
+	const (
+		nested    = "attribute p : Pair;"
+		subsetted = "attribute o : Integer [0..1]; attribute m : Integer [0..1] :> o; attribute v : Integer :> m = 5;"
+		written   = "attribute o : Integer [0..1]; attribute v : Integer :> o = z;"
+		parameter = "out attribute o : Integer [0..1]; attribute v : Integer :> o = 5;"
+		short     = "attribute o : Integer [3]; attribute v : Integer :> o = 5;"
+		filled    = "KIND run : Run [2]; KIND s : Run :> run; KIND u : Run :> run;"
+		room      = "KIND run : Run [0..*]; KIND s : Run :> run;"
+	)
+	for _, tc := range []struct {
+		name, attributes, features, condition string
+		want                                  CheckVerdict
+	}{
+		{"nested/alone", nested, "KIND run : Run;", "size(c.run.p.a) == 2", CheckExhaustive},
+		{"nested/optional", nested, "KIND run : Run [0..1];", "size(c.run.p.a) == 2", CheckExhaustive},
+		{"nested/optional/wrong", nested, "KIND run : Run [0..1];", "size(c.run.p.a) == 1", CheckViolation},
+		{"nested/filled", nested, filled, "size(c.run.p.a) == 4", CheckExhaustive},
+		{"nested/room", nested, room, "size(c.run.p.a) == 4", CheckExhaustive},
+		{"subsetted/alone", subsetted, "KIND run : Run;", "size(c.run.o) == 1 and includes(c.run.o, 5)", CheckExhaustive},
+		{"subsetted/optional", subsetted, "KIND run : Run [0..1];", "size(c.run.o) == 1 and includes(c.run.o, 5)", CheckExhaustive},
+		{"subsetted/optional/wrong", subsetted, "KIND run : Run [0..1];", "isEmpty(c.run.o)", CheckViolation},
+		{"subsetted/filled", subsetted, filled, "size(c.run.o) == 2", CheckExhaustive},
+		{"subsetted/room", subsetted, room, "size(c.run.o) == 2", CheckExhaustive},
+		{"written/alone", written, "KIND run : Run;", "includes(c.run.o, 0) or includes(c.run.o, 1)", CheckExhaustive},
+		{"written/alone/wrong", written, "KIND run : Run;", "includes(c.run.o, 0)", CheckViolation},
+		{"written/optional", written, "KIND run : Run [0..1];", "includes(c.run.o, 0) or includes(c.run.o, 1)", CheckExhaustive},
+		{"written/optional/wrong", written, "KIND run : Run [0..1];", "includes(c.run.o, 0)", CheckViolation},
+		{"parameter/optional", parameter, "KIND run : Run [0..1];", "size(c.run.o) == 1", CheckExhaustive},
+		{"short/optional", short, "KIND run : Run [0..1];", "size(c.run.o) == 3 and includes(c.run.o, 5)", CheckExhaustive},
+		{"short/optional/wrong", short, "KIND run : Run [0..1];", "size(c.run.o) == 1", CheckViolation},
+	} {
+		for behavior, body := range map[string]string{
+			"action": "first start; then action raise { assign z := 1; } then done;",
+			"state":  "entry; then busy; state busy { entry action { assign z := 1; } }",
+		} {
+			t.Run(tc.name+"/"+behavior, func(t *testing.T) {
+				m := parseLibraryModel(t, fmt.Sprintf(`package test {
+	private import ScalarValues::*;
+	private import SequenceFunctions::*;
+	attribute def Pair { attribute a : Integer [2]; }
+	%[1]s def Run { attribute z : Integer := 0; %[2]s %[3]s }
+	requirement def Limit { subject c : C; require constraint { %[4]s } }
+	part def C { satisfy requirement sat : Limit; %[5]s }
+}`, behavior, tc.attributes, body, tc.condition, strings.ReplaceAll(tc.features, "KIND", behavior)))
+				searchUnheldRun(t, m, "C", "C::run", behavior == "state", tc.want)
+			})
 		}
 	}
 }
