@@ -228,7 +228,7 @@ properties as well. A reference to an element the document does not include, suc
 standard-library element, raises `UnresolvedReference` when read.
 Providing engine-computed derived properties and loading JSON into the OpenSysML engine are
 separate follow-up work. The metamodel's operations are evaluated by the engine on a parsed model
-instead: see [`opensysml.element_operations`](#opensysmlelement_operations).
+instead: see the `opensysml.element_operations` section below.
 
 ## opensysml.connection
 
@@ -1052,6 +1052,11 @@ model.invoke_operation("resolve", "Demo::Leaf", qualifiedName="Base::mass").valu
 Arguments are keyword arguments by parameter name: an element is an `ElementIdentity` an answer
 carried, a `Symbol`, or a string holding its qualified name or id; a collection is a list. A
 result that cannot be answered says why in `OperationResult.unsupported` rather than raising.
+
+`membershipsOfVisibility` (with the name resolution through it), `inheritedMemberships` over
+aliases of one feature and `visibilityOf` over two imports of one member answer their
+specification body where properties and name resolution answer otherwise: the table under
+`InvokeElementOperation` in `docs/reference/wire-contract.md` gives each case.
 
 ::: opensysml.OperationResult
     options:

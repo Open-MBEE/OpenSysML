@@ -203,6 +203,16 @@ usage's `inheritedMemberships()` includes the multiplicity memberships of the li
 subsets, as the operation's body states, which the derived `inheritedMembership` leaves out. The
 `element_operations` capability advertises the RPC.
 
+Three operations answer what their specification body states where the rest of OpenSysML answers
+otherwise. The operation is the body as written; `GetElementProperties` and name resolution are
+what the language means.
+
+| Operation | Model | The operation answers | The rest of OpenSysML answers |
+| --- | --- | --- | --- |
+| `Namespace::membershipsOfVisibility`, and `resolveVisible`, `resolve` and `visibleMemberships` through it | `package Src { metadata def Keep; part def Kept { @Keep; } part def Dropped; }` and `package Pkg { public import Src::*; filter @Src::Keep; }`, on `Pkg` | `Src::Dropped` is among the memberships and `resolveVisible("Dropped")` finds it: the body takes each import's memberships, not the package's filtered ones | `Pkg.importedMemberships()` and the `importedMembership` property leave `Dropped` out, and `Pkg::Dropped` is an unresolved reference |
+| `Type::removeRedefinedFeatures`, and `inheritedMemberships` through it | `part def Base { attribute x; alias a1 for x; alias a2 for x; }` and `part def Sub :> Base;`, `inheritedMemberships(excludeImplied = true)` on `Sub` | no membership: the body drops a membership whose member is among the redefined features of another, and those include the member itself | the `inheritedMembership` property lists the membership of `x` and both aliases, and `Sub::a1` resolves |
+| `Namespace::visibilityOf` | `package Src { part def X; }` and `package Use { private import Src::X; public import Src::X; }`, on `Use` with the membership of `X` | `private`, and `public` with the two imports in the other order: the body takes the first import that imports the membership | `X` is a public member of `Use`: `visibleMemberships` lists it and `Use::X` resolves from outside |
+
 ### `GetSymbol` and the `SymbolInfo` metadata keys
 
 `GetSymbol` answers one `SymbolInfo` for the element `symbolId` names, and `lookup` states what
