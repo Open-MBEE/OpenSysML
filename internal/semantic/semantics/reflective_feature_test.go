@@ -1150,6 +1150,13 @@ func reflectiveRecordedFacts(model *Model, idx *symbols.Index, sym *symbols.Symb
 				facts.Modifiers |= modifier.mod
 			}
 		}
+	case *ast.TransitionMember:
+		if d.IsOrdered {
+			facts.Modifiers |= symbols.ModOrdered
+		}
+		if d.IsNonunique {
+			facts.Modifiers |= symbols.ModNonunique
+		}
 	}
 	refOf := func(target *symbols.Symbol) symbols.ElementRef {
 		if ref, ok := idx.RefTo(target); ok {
