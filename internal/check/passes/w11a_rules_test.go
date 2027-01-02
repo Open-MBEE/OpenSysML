@@ -113,6 +113,42 @@ func TestW11AUsageTypedByWrongKind(t *testing.T) {
 	}
 }
 
+// An inherited type a declared one specializes is a redundant supertype and no type of
+// the usage (KerML 1.1 §8.3.3.3.4 deriveFeatureType); one it does not specialize still is.
+func TestW11AInheritedTypingDropsRedundantSupertype(t *testing.T) {
+	clean := `package Test {
+	abstract occurrence def E;
+	action def A :> E;
+	state def S :> E;
+	port def Q :> E;
+	part def V { ref s : E[*]; occurrence o : E[*]; }
+	part def W :> V {
+		ref action :>> s : A[1];
+		action :>> o : A[1];
+	}
+	part def X :> V {
+		ref action viaSubset :> s : A;
+		ref state st :> s : S;
+		ref port pt :> s : Q;
+	}
+}`
+	w11aWantMessages(t, clean, true)
+
+	rejected := `package Test {
+	occurrence def E;
+	occurrence def F;
+	action def A :> E;
+	action def B;
+	part def V { ref s : E[*]; ref f : F[*]; }
+	part def W :> V {
+		ref action unrelated :> s : B;
+		ref action partly :> s, f : A;
+	}
+}`
+	msg := "An action must be typed by action definitions."
+	w11aWantMessages(t, rejected, true, msg, msg)
+}
+
 // The whole typing-kind family on a model whose types resolve: the pinned
 // validate-sysml reports these eight wordings at the same columns.
 func TestW11AUsageTypingKindFamily(t *testing.T) {
