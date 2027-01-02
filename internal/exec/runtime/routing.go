@@ -1503,7 +1503,7 @@ func (ctx *Context) pathSymbol(scope *symbols.Scope, segments []string) (*symbol
 	var sym *symbols.Symbol
 	var ok bool
 	if names, parsed := source.QualifiedNameSegments(segments[0]); parsed && len(names) > 1 {
-		sym, ok = ctx.resolveQualified(scope, ast.QualifiedNameOf(names...))
+		sym, ok = ctx.resolveSegments(scope, names...)
 	} else {
 		sym, ok = ctx.lookupName(scope, segments[0])
 	}
