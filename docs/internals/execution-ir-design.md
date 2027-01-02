@@ -837,12 +837,15 @@ Progress is stated in those four figures, with the handle count beside them.
 
 Moving a read from the tree into the IR also moves bytes into every binary. The browser REPL is the
 one with a download budget (`TestBrowserREPLWalkthroughs`, `tests/wasm`), so each slice of this work
-states what it adds to the gzipped REPL, measured on `develop` at `8a6bf6ec1c` (16,240,748 bytes):
+states what it adds to the gzipped REPL, measured on `develop` at `8a6bf6ec1c` (16,240,748 bytes). Every row is
+taken on one machine with go1.27.5 linux/amd64; the gzipped size varies by a few hundred bytes
+between build machines, so a row compares only with the rows beside it:
 
 | Slice | Gzipped REPL, bytes | Added |
 |---|---|---|
 | Library and quantity operator tables keyed by the IR's operator | 16,241,845 | 1,097 |
 | A terminate's target resolved at lowering | 16,244,651 | 2,806 |
+| Directions and declaration kinds as IR values | 16,244,630 | -21 |
 
 A footprint names what a move touches without the tree: the node whose pin a place is and the
 joins and merges a move converges on are `FlowNode`s (a flow and a node id in it), and the state
