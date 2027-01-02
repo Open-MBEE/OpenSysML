@@ -949,7 +949,7 @@ func (e *encoder) checkSuccessions(successions map[string][]wantedSuccession, de
 				if want.unresolved[i] && len(e.graph.ObjectsView(subject, e.sysml([]string{pSource, pTarget}[i]).Value)) > 0 {
 					note := "the graph relates no element by one of its ends, and the notation written for it reads back as relating one"
 					if want.undecided[i] {
-						note = "the document does not show whether one of its ends relates an element: it leaves out the end's element beside an end naming nothing declared, as the complete document of a `succession first` of a name a `first` of the body states does, which relates none, and the notation written for it reads back as relating one"
+						note = "the document does not show whether one of its ends relates an element: it leaves out the end's element beside an end naming nothing declared, as the complete document of a succession written with a name a `first` of the body states does, which relates none, and the notation written for it reads back as relating one"
 					}
 					return &UnsupportedError{What: fmt.Sprintf("the succession %s", fqn), Note: note}
 				}

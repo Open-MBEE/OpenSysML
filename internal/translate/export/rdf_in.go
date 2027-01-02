@@ -575,8 +575,7 @@ func (d *decoder) wantSuccessions() {
 				if _, beside := d.namedByAnyStart(el, referenced); !beside {
 					want.unresolved[i] = false
 				}
-				// Ends that own a multiplicity are written `succession first` or with a name that reaches the element.
-				want.undecided[i] = want.unresolved[i] && d.endsOwnMultiplicity(el)
+				want.undecided[i] = want.unresolved[i]
 			}
 			owned = append(owned, want)
 		}
