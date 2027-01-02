@@ -412,7 +412,7 @@ func newStateExecutorOn(
 			*value = mirrored
 			return nil
 		}
-		cell = ctx.registerBodyBinding(exec.ensureStateCells(), attr.Name, treeOf(graph.Exprs, attr.ValueID), scope, nil, onDerived)
+		cell = ctx.registerBodyBindingID(exec.ensureStateCells(), attr.Name, graph.Exprs, attr.ValueID, scope, nil, onDerived)
 		cell.binding.place = bindingPlace(attr.Symbol, attr.Name)
 	}
 	return exec
@@ -689,7 +689,7 @@ func (e *StateExecutor) initializeStateAttributes() error {
 				if scope == nil {
 					scope = e.graph.Scope
 				}
-				cell := e.ctx.registerBodyBinding(cells, attr.Name, treeOf(e.graph.Exprs, attr.ValueID), scope, nil, nil)
+				cell := e.ctx.registerBodyBindingID(cells, attr.Name, e.graph.Exprs, attr.ValueID, scope, nil, nil)
 				cell.binding.place = bindingPlace(attr.Symbol, attr.Name)
 			}
 		}
@@ -3133,7 +3133,7 @@ func (e *StateExecutor) guardHolds(trans *lower.Transition) (holds bool, unvalue
 	if trans == nil || !trans.Guarded() {
 		return true, nil, nil
 	}
-	holds, err = e.ctx.guardUnderStatementOrders(e.guardOf(trans.GuardID), e.ctx.enclosingExecutorStep(), trans.BodyScope, func() (bool, error) {
+	holds, err = e.ctx.guardUnderStatementOrdersID(e.graph.Exprs, trans.GuardID, e.ctx.enclosingExecutorStep(), trans.BodyScope, func() (bool, error) {
 		val, err := e.evalTransitionStep(trans, trans.GuardID, trans.BodyScope)
 		if err != nil {
 			err = fmt.Errorf("eval guard of %s: %w", e.transitionDescription(trans), err)
@@ -5932,7 +5932,7 @@ func (e *StateExecutor) entryGuardHolds(owner bodyRef, entry *lower.EntryTransit
 	if !entry.Guarded() {
 		return true, nil
 	}
-	return e.ctx.guardUnderStatementOrders(e.guardOf(entry.GuardID), e.ctx.enclosingExecutorStep(), entry.Scope, func() (bool, error) {
+	return e.ctx.guardUnderStatementOrdersID(e.graph.Exprs, entry.GuardID, e.ctx.enclosingExecutorStep(), entry.Scope, func() (bool, error) {
 		val, err := e.evalStepOf(e.bodyState(owner), entry.GuardID, entry.Scope)
 		if readsNoValue(err) {
 			return false, nil

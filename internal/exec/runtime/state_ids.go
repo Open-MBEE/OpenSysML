@@ -69,14 +69,6 @@ func (e *StateExecutor) vertexDecl(ref program.VertexRef) ast.Node {
 	return e.graph.VertexDecl(ref)
 }
 
-// guardOf is the guard behind id in the machine's table as written, nil for none.
-func (e *StateExecutor) guardOf(id program.ExprID) ast.Node {
-	if id == 0 {
-		return nil
-	}
-	return written(e.graph.Exprs.Entry(id))
-}
-
 // nameOfState is the name the state under id declares, empty for 0.
 func (e *StateExecutor) nameOfState(id program.StateID) string {
 	return e.graph.StateName(id)

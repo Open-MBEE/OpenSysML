@@ -832,7 +832,7 @@ func restoreStateBodyCells(
 		check := func(value *Value) error {
 			return ctx.checkBodyDeclaration(scope, owner, state.name, value)
 		}
-		cell := ctx.registerBodyBinding(cells, state.name, treeOf(exprs, attr.ValueID), scope, check, nil)
+		cell := ctx.registerBodyBindingID(cells, state.name, exprs, attr.ValueID, scope, check, nil)
 		cell.binding.place = state.place
 		cell.binding.visible = cloneBodyBindingVisibility(state.visible)
 		cell.binding.limitFrames = state.limitFrames
