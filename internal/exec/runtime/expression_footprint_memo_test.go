@@ -50,4 +50,21 @@ func TestExpressionFootprintIsMemoizedPerModel(t *testing.T) {
 	if !reflect.DeepEqual(again, want) {
 		t.Errorf("expressionFootprint again = %+v, want %+v", again, want)
 	}
+
+	var table lower.ExprTable
+	id := table.Lower(expr, scope, resolver)
+	if got := model.footprintOf(&table, id, scope); !reflect.DeepEqual(got, want) {
+		t.Fatalf("footprintOf = %+v, want %+v", got, want)
+	}
+	if allocs := testing.AllocsPerRun(50, func() {
+		again = model.footprintOf(&table, id, scope)
+	}); allocs != 0 {
+		t.Errorf("a repeated footprintOf allocates %.0f objects, want 0", allocs)
+	}
+	if !reflect.DeepEqual(again, want) {
+		t.Errorf("footprintOf again = %+v, want %+v", again, want)
+	}
+	if none := model.footprintOf(&table, 0, scope); !reflect.DeepEqual(none, model.expressionFootprint(scope, nil)) {
+		t.Errorf("footprintOf of no expression = %+v, want that of no tree", none)
+	}
 }

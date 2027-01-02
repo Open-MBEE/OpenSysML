@@ -110,6 +110,8 @@ type Model struct {
 	// footprints memoizes what an expression reads, by scope and expression: a
 	// loop re-reads its condition and a branch its guard on every pass.
 	footprints map[footprintKey]lower.Footprint
+	// loweredFootprints is footprints for an expression named by its lowered record.
+	loweredFootprints map[loweredFootprintKey]lower.Footprint
 	// stamped memoizes a statement's footprint stamped for one performed node
 	// (actionStmtHost.statementFootprint): every execution of a body reads it.
 	stamped map[stampedFootprint]lower.Footprint
@@ -514,6 +516,11 @@ type footprintKey struct {
 	expr  ast.Node
 }
 
+type loweredFootprintKey struct {
+	scope *symbols.Scope
+	entry *lower.ExprEntry
+}
+
 // orderKey names a statement list by the lowered list itself, its first statement
 // and its length: a model lowers a body once, so one list per model has those.
 type orderKey struct {
@@ -543,6 +550,25 @@ func (m *Model) expressionFootprint(scope *symbols.Scope, expr ast.Node) lower.F
 		m.footprints = map[footprintKey]lower.Footprint{}
 	}
 	m.footprints[key] = fp
+	return fp
+}
+
+// footprintOf is expressionFootprint of the expression behind id in table, computed once
+// per record and scope; no expression for id 0.
+func (m *Model) footprintOf(table *lower.ExprTable, id program.ExprID, scope *symbols.Scope) lower.Footprint {
+	var entry *lower.ExprEntry
+	if id != 0 {
+		entry = table.Entry(id)
+	}
+	key := loweredFootprintKey{scope: scope, entry: entry}
+	if fp, ok := m.loweredFootprints[key]; ok {
+		return fp
+	}
+	fp := entry.Footprint(m.resolver, m.semantics, scope)
+	if m.loweredFootprints == nil {
+		m.loweredFootprints = map[loweredFootprintKey]lower.Footprint{}
+	}
+	m.loweredFootprints[key] = fp
 	return fp
 }
 
