@@ -70,7 +70,9 @@ github.com/Open-MBEE/OpenSysML
 │   │   ├── parser/         # Recursive-descent parser
 │   │   ├── ast/            # Syntax tree nodes (immutable); ast/astcodec encodes them
 │   │   ├── pack/           # Packed model files
-│   │   └── format/         # Notation formatter
+│   │   ├── format/         # Notation formatter
+│   │   ├── nsmerge/        # Folding a re-stated namespace declaration into the one a document already holds
+│   │   └── semtok/         # Semantic-token vocabulary, lexical classification and the LSP's relative UTF-16 encoding
 │   ├── semantic/
 │   │   ├── symbols/        # Symbol tables, scope trees
 │   │   ├── resolve/        # Name resolution (lazy, memoized)
@@ -78,15 +80,22 @@ github.com/Open-MBEE/OpenSysML
 │   │   ├── semantics/      # Type system, conformance, multiplicity, invocation selection
 │   │   ├── identity/       # Element identities and the normative ids
 │   │   ├── naming/         # Qualified and positional (`Owner::@N`) names of declarations, shared by the export and the symbol facts
+│   │   ├── metamodel/      # Derived SysML and KerML metamodel properties over a resolved model
 │   │   ├── highlight/      # Semantic token classification
 │   │   └── query/          # Metamodel property names and the reflective PropertyReader the query surfaces share
 │   ├── ir/
 │   │   ├── lower/          # AST → execution IR (ActionGraph/StateGraph)
+│   │   ├── program/        # Execution-owned IR: the identity every lowered record carries independent of the syntax tree
+│   │   ├── bir/            # Closed behavior IR: the lowered graphs as tables whose references are indexes into the same artifact
 │   │   ├── queryplan/      # Document-query definitions → immutable query plans
 │   │   ├── docplan/        # Document definitions → immutable document plans; docplan/markup parses Markdown and AsciiDoc prose bodies
-│   │   └── view/           # View and viewpoint evaluation
+│   │   ├── view/           # View and viewpoint evaluation
+│   │   ├── imagefile/      # What picture some bytes are, and the file name to write them under
+│   │   └── subprocess/     # Binding an external command's process tree to the context that cancels it
 │   ├── check/
 │   │   ├── passes/         # Validation passes (syntax → constraints); kit, behavior, document, diagram, identity
+│   │   ├── codes/          # Registry of diagnostic codes, and the catalogue in docs/reference/diagnostics.md
+│   │   ├── workspace/      # Checks of a workspace as a whole rather than of one document
 │   │   └── edit/           # Workspace edits and the rename conflict check
 │   ├── exec/
 │   │   ├── runtime/        # Execution engine (eval, instances, builtins)
@@ -94,12 +103,23 @@ github.com/Open-MBEE/OpenSysML
 │   │   ├── smt/            # SMT-LIB translation
 │   │   ├── analysis/       # Analysis questions, engines and the graphs:1/sources forms (analysis/modelform, analysis/enginewire)
 │   │   ├── engines/        # External analysis engines
+│   │   ├── fmi/            # Functional Mock-up Units: modelDescription.xml and the `tool:fmi` engine
+│   │   ├── sweep/          # Parameter sweeps and sampled (Monte Carlo) runs
+│   │   ├── runtrace/       # Renderings of a recorded execution run
+│   │   ├── ingest/         # CSV, TSV, JSON and JSON Lines data → feature values
+│   │   ├── simresults/     # Result sidecar of a SysML v1 migration and its comparison with stored runs
+│   │   ├── hostcap/        # What the host a build runs on can do beyond the language
 │   │   └── objref/         # Object references
 │   ├── translate/
 │   │   ├── rdf/            # RDF graphs, Turtle reading and writing, the SysML vocabulary (rdf/ontology)
 │   │   ├── export/         # The RDF mapping: ToRDF (tree → graph) and ToSysML (graph → notation)
 │   │   ├── xmi/            # XMI element tree indexed by xmi:id; xmi/sysmlv1 reads SysML v1 exports over it
 │   │   ├── migrate/        # SysML v1 XMI → SysML v2 notation
+│   │   ├── mtip/           # Open-MBEE MTIP HUDS XML: diagram layout for a migration's views
+│   │   ├── deferred/       # The standard SysML v2 encoding of a deferred signal
+│   │   ├── fmi/            # The SysML notation an FMU imports as
+│   │   ├── elementids/     # Addressing a model's elements by the ids its element form writes
+│   │   ├── filename/       # File names derived from qualified names, fitted to common filesystems
 │   │   ├── convert/        # Conversion entry point: formats, Convert, Migrate, SyntaxError
 │   │   ├── codegen/        # Native compilation of a calc to Go or C (`sysml -compile`); reached only from cmd/sysml and tests/codegen
 │   │   └── interop/        # Flexo MMS (interop/flexo) and repository sync (interop/reposync, interop/writethrough)
@@ -114,6 +134,13 @@ github.com/Open-MBEE/OpenSysML
 │   │   ├── model/          # Workspace, document management
 │   │   ├── libs/           # Standard library bundling & caching; libs/errata declares its errata
 │   │   ├── project/        # Project files
+│   │   ├── modelrt/        # Execution runtimes over a workspace's documents
+│   │   ├── modeldoc/       # Rendering a workspace's document definitions
+│   │   ├── selfcheck/      # The reflective SysMLValidation constraints over every element (`-self-check`, `SelfCheck`)
+│   │   ├── dataimport/     # Data rows → the edits that set feature values (`-import`, `ImportData`)
+│   │   ├── notebook/       # Code cells of a Jupyter notebook, loaded where a model file can be
+│   │   ├── reference/      # Lookup in one OMG release's metamodel and standard library
+│   │   ├── editorconfig/   # `.editorconfig` layout applied to the notation formatter
 │   │   └── envvar/         # Environment variables the binaries read
 │   └── frontend/
 │       ├── protoconv/      # Runtime values and instance graphs ↔ API protobuf messages
@@ -125,11 +152,12 @@ github.com/Open-MBEE/OpenSysML
 │       ├── jupyter/        # Jupyter messaging protocol over ZeroMQ
 │       ├── engine/, syntax/, core/, combined/  # The engine, syntactic, core and combined RPC surfaces (WebAssembly-capable)
 │       ├── stdiorpc/       # JSON-RPC over stdio; jsonrpc/ speaks its JSON half over a pipe
+│       ├── guard/          # Bearer credentials and the loopback rule the network-reachable services share
 │       ├── report/         # JUnit and SARIF report writers
 │       ├── buildinfo/      # What a binary reports about its own build
 │       └── usage/          # Command-line usage and manual pages
 ├── client/                 # Client libraries: python/, node/, java/, rust/, dotnet/, julia/, matlab/, jupyter-kernel/, and opensysml/ (the public Go API)
-├── editors/                # VS Code extension, JupyterLab extension, Magic MDK, SysON MDK
+├── editors/                # VS Code extension, JupyterLab extension, Emacs modes, draw.io shape library, Magic MDK, SysON MDK
 ├── api/proto/              # Protobuf service definitions
 ├── tests/                  # Black-box suites, benchmarks, shared fixtures (tests/parser, tests/grpc, tests/testdata, …)
 ├── tools/                  # Nested module: referees, censuses and generators never linked by a shipped binary
