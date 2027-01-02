@@ -1406,8 +1406,12 @@ func (e *stmtEngine) forgetPerformances(graph *lower.ActionGraph) {
 	if owner == nil {
 		return
 	}
-	maps.DeleteFunc(owner.subactions, func(at NodeRef, _ *actionFrame) bool { return at.Graph == graph })
-	maps.DeleteFunc(owner.repeatedPerfs, func(at NodeRef, _ []*actionFrame) bool { return at.Graph == graph })
+	for at := range owner.subactions {
+		if at.Graph == graph {
+			delete(owner.subactions, at)
+			delete(owner.repeatedPerfs, at)
+		}
+	}
 }
 
 // blockStepCount returns the number of performances a node of a block's

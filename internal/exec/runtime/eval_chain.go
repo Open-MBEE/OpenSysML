@@ -131,7 +131,7 @@ func (ec *EvalContext) withinBody(at *program.Expr) (*EvalContext, bool) {
 		return nil, false
 	}
 	within := *ec
-	within.scope, within.frames, within.ranBody = body.Scope, slices.Concat(ec.frames, ec.ranBody), nil
+	within.scope, within.frames, within.ranBody = body.Scope, append(slices.Clip(ec.frames), ec.ranBody...), nil
 	return &within, within.scope != nil
 }
 
