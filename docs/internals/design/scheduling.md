@@ -346,7 +346,12 @@ per statement, an `assign` writing when it ends. Another performance may run bet
   such a node drives moves only through that node's work, never as a move of the outer flow
   (`Token.drivenUnder`), so a replayed witness meets the same choices it recorded.
 - **Callees in executors of their own.** An action a step is typed by, or a body performs, runs
-  in its own `ActionExecutor`, outside the graph `BodyDivides` reads. When the body or flow
+  in its own `ActionExecutor`, outside the graph `BodyDivides` reads. A one-move run drives it
+  one move at a time whether or not another token of the caller's flow is able to act
+  (`ActionExecutor.runBody`), while a calculation an expression invokes is evaluated in one
+  piece (`Context.runCalcBody`), as is a case usage whose result an expression reads
+  (`Context.readBoundary`), which a wait alone still pauses to be refused and whose token
+  orders, like an invocation's, stay choices of the move evaluating it (`Context.choosesTokens`). When the body or flow
   driving it goes one move at a time, the callee's start shot is a boundary
   (`Context.startShotMove`), its own bodies divide where two of their moves may touch what they
   do not hold (`lower.BodySharesMoves`), and its flow pauses after each move when two of its

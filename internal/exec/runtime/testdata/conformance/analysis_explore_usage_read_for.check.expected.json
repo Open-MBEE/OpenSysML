@@ -1,0 +1,9 @@
+{
+  "verdict": "divergent",
+  "divergent": {
+    "r": [
+      "13",
+      "31"
+    ]
+  }
+}

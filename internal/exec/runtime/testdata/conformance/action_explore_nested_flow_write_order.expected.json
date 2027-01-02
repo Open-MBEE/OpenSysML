@@ -1,0 +1,11 @@
+{
+	"type": "action",
+	"libraries": true,
+	"evaluate": "test::Derived",
+	"trace": true,
+	"outcomes": [
+		{"outputs": {"result": {"type": "Sequence", "elements": [{"type": "Integer", "value": 1}]}}},
+		{"outputs": {"result": {"type": "Sequence", "elements": [{"type": "Integer", "value": 2}]}}}
+	],
+	"admissible": "Subactions no succession orders: each is performed during the owner, in which order is open"
+}

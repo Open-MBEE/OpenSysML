@@ -933,7 +933,10 @@ func (ctx *Context) runCalcBody(shape *loadedCalc, frame *invocationFrame, calle
 	}
 	frame.engine = stmtEngine{ctx: ctx, host: &frame.host, env: &frame.env, activation: activation, frameBuf: frame.engine.frameBuf, thisOccurrence: thisOccurrence, features: ctx.bodyHosting(shape, args.hosting), exprs: &shape.Exprs, modelRead: args.modelRead}
 	frame.host.attachPerformances(&frame.engine)
+	// An invocation is evaluated in one piece: no body around it resumes inside its steps.
+	restoreBody := ctx.invocationBoundary()
 	result, returned, err := runCalcSteps(&frame.engine, &frame.host, shape.Steps)
+	restoreBody()
 	if err != nil {
 		return Value{}, err
 	}

@@ -1,0 +1,45 @@
+eval literal 2 -> 2
+eval literal 0 -> 0
+stmt if
+    eval feature k -> (2)
+    eval literal 0 -> 0
+  eval operator > -> true
+  stmt node rec
+      eval feature k -> (2)
+      eval literal 1 -> 1
+    eval operator - -> 1
+    eval literal 0 -> 0
+enter action node: rec
+    stmt if
+        eval feature k -> (1)
+        eval literal 0 -> 0
+      eval operator > -> true
+      stmt node rec
+          eval feature k -> (1)
+          eval literal 1 -> 1
+        eval operator - -> 0
+        eval literal 0 -> 0
+enter action node: rec
+        stmt if
+            eval feature k -> (0)
+            eval literal 0 -> 0
+          eval operator > -> false
+        stmt assign n
+            eval feature n -> (0)
+            eval literal 1 -> 1
+          eval operator + -> 1
+choice step 1: tokens 6@y, 7@d, 8@if (unordered; took 8@if first; order-dependent: n, n (pin))
+leave action node: rec
+    stmt assign n
+        eval feature n -> (1)
+        eval literal 1 -> 1
+      eval operator + -> 2
+choice step 1: writes n := (2) by token 3, n := (1) by token 5 (unordered; n := (2) by token 3 stood; order-dependent: n)
+choice step 1: tokens 3@y, 4@d, 5@if (unordered; took 5@if first; order-dependent: n, n (pin))
+leave action node: rec
+choice step 1: tokens 1@d, 2@if (unordered; took 2@if first; order-dependent: n (pin))
+step 1: no active tokens
+step 1: token 1@r
+stmt assign result
+  eval chain n -> (2)
+step 2: no active tokens

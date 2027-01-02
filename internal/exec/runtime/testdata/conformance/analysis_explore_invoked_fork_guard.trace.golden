@@ -1,0 +1,25 @@
+stmt if
+      enter analysis test::K
+        stmt declare x
+          eval literal 1 -> 1
+        stmt action body
+enter action node: analysis test::K
+          stmt assign x
+              eval feature x -> 1
+              eval literal 2 -> 2
+            eval operator + -> 3
+          stmt assign x
+              eval feature x -> 3
+              eval literal 10 -> 10
+            eval operator * -> 30
+choice step 3: tokens 2@s1, 3@s2 (unordered; took 3@s2 first; order-dependent: x)
+leave action node: analysis test::K
+        stmt return
+          eval feature x -> 30
+      exit analysis test::K -> (30)
+    eval invoke K -> (30)
+    eval literal 20 -> 20
+  eval operator > -> true
+  stmt assign r
+    eval literal 1 -> 1
+step 1: no active tokens
