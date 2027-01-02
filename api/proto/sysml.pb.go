@@ -19795,8 +19795,8 @@ func (x *ExportGraphsResponse) GetSubject() string {
 type EditElementsRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ModelHash string                 `protobuf:"bytes,1,opt,name=model_hash,json=modelHash,proto3" json:"model_hash,omitempty"`
-	// The changes, made in order, each reading its document again. Every run of consecutive
-	// changes to one document must leave it valid before a change to another document is made.
+	// The changes, made in order. The model they leave is judged once, after the last of them, so
+	// any order that ends in a valid model is accepted, whichever documents the changes edit.
 	Changes []*ElementChange `protobuf:"bytes,2,rep,name=changes,proto3" json:"changes,omitempty"`
 	// Report what committing the changes would do and change nothing: the
 	// response then carries no documents, content or model hash.
@@ -20052,8 +20052,9 @@ type EditElementRef_QualifiedName struct {
 }
 
 type EditElementRef_ElementId struct {
-	// An element declaring no name, such as a connector `connect a to b` or a binding, is
-	// refused (EDIT_FAILURE_NOT_NAMED) under the id reported for it.
+	// The id GetSymbol reports, which also names an element declaring no name, such as a
+	// connector `connect a to b` or a binding; setting its `declaredName` is refused
+	// (EDIT_FAILURE_NOT_NAMED).
 	ElementId string `protobuf:"bytes,2,opt,name=element_id,json=elementId,proto3,oneof"`
 }
 
@@ -20204,12 +20205,12 @@ func (x *CreateElement) GetDocument() string {
 	return ""
 }
 
-// RemoveElement removes an element with everything it owns. There is no cascade: what an
-// unnamed connector or binding refers to goes only with their owner.
+// RemoveElement removes an element with everything it owns. There is no cascade: what refers
+// to it is removed or rewritten by another change of the transaction, before it or after.
 type RemoveElement struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// A reference from outside it refuses the change (EDIT_FAILURE_DELETE_REFERENCED): remove what
-	// refers to it first, and of two referring to each other the referring member first.
+	// A reference from outside it that the transaction leaves written refuses the change
+	// (EDIT_FAILURE_DELETE_REFERENCED), naming the referrers.
 	Element       *EditElementRef `protobuf:"bytes,1,opt,name=element,proto3" json:"element,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -67,6 +67,9 @@ func (m Model) target(i int, op Operation) (*symbols.Symbol, error) {
 // namesake another document declares does not stand in for it nor make it
 // ambiguous.
 func (m Model) element(i int, op Operation) (*symbols.Symbol, error) {
+	if m.located != nil {
+		return m.located, nil
+	}
 	if op.Target != "" || op.Declaration.Len == 0 {
 		return m.declaredOnceIn(i, op.Target, op.DeclarationDoc)
 	}

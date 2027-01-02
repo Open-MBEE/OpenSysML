@@ -81512,8 +81512,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         = pb::FieldCodec.ForMessage(18, global::OpenMBEE.OpenSysML.Wire.ElementChange.Parser);
     private readonly pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.ElementChange> changes_ = new pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.ElementChange>();
     /// <summary>
-    /// The changes, made in order, each reading its document again. Every run of consecutive
-    /// changes to one document must leave it valid before a change to another document is made.
+    /// The changes, made in order. The model they leave is judged once, after the last of them, so
+    /// any order that ends in a valid model is accepted, whichever documents the changes edit.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
@@ -82195,8 +82195,9 @@ namespace OpenMBEE.OpenSysML.Wire {
     /// <summary>Field number for the "element_id" field.</summary>
     public const int ElementIdFieldNumber = 2;
     /// <summary>
-    /// An element declaring no name, such as a connector `connect a to b` or a binding, is
-    /// refused (EDIT_FAILURE_NOT_NAMED) under the id reported for it.
+    /// The id GetSymbol reports, which also names an element declaring no name, such as a
+    /// connector `connect a to b` or a binding; setting its `declaredName` is refused
+    /// (EDIT_FAILURE_NOT_NAMED).
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
@@ -83094,8 +83095,8 @@ namespace OpenMBEE.OpenSysML.Wire {
   }
 
   /// <summary>
-  /// RemoveElement removes an element with everything it owns. There is no cascade: what an
-  /// unnamed connector or binding refers to goes only with their owner.
+  /// RemoveElement removes an element with everything it owns. There is no cascade: what refers
+  /// to it is removed or rewritten by another change of the transaction, before it or after.
   /// </summary>
   [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
   public sealed partial class RemoveElement : pb::IMessage<RemoveElement>
@@ -83146,8 +83147,8 @@ namespace OpenMBEE.OpenSysML.Wire {
     public const int ElementFieldNumber = 1;
     private global::OpenMBEE.OpenSysML.Wire.EditElementRef element_;
     /// <summary>
-    /// A reference from outside it refuses the change (EDIT_FAILURE_DELETE_REFERENCED): remove what
-    /// refers to it first, and of two referring to each other the referring member first.
+    /// A reference from outside it that the transaction leaves written refuses the change
+    /// (EDIT_FAILURE_DELETE_REFERENCED), naming the referrers.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]

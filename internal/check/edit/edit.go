@@ -623,6 +623,10 @@ type Model struct {
 	tokens   *modelTokenCache
 	// places follows the elements the Apply call's operations rename and move.
 	places *relocations
+	// located is the declaration a session found its operation's element at, which the
+	// operation then edits whatever its Target or Owner names; owed is the session's.
+	located *symbols.Symbol
+	owed    *owedRefs
 }
 
 // Document is the source of another document of a Model's index, as Index was
@@ -1100,7 +1104,7 @@ func (m Model) splicesFor(i int, op Operation) ([]splice, error) {
 	if op.Kind == OpSetLayout {
 		return m.layoutSplices(i, op)
 	}
-	if op.Declaration.Len > 0 {
+	if op.Declaration.Len > 0 && m.located == nil {
 		return nil, &Error{Failure: FailureInvalidValue, OperationIndex: i,
 			Message: "only a layout operation reaches its element by declaration; name the target"}
 	}

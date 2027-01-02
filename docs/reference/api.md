@@ -1700,11 +1700,13 @@ makes a transaction of element changes: `set` an element's `declaredName`,
 root, and `remove` an element with what it owns. An element is named by
 qualified name, by element id, or by the `handle` of an earlier `create` of
 the same transaction. The changes are lowered to the source edits `ApplyEdits`
-makes and applied in order, each on the notation the ones before it left. Each
-run of consecutive changes to one document must leave that document valid before
-a change to another document is made, and the model is validated again at the
-end; what refers to an element is removed before it, and an element declaring
-no name is not edited. A change the model refuses is
+makes and applied in order, each on the notation the ones before it left, and
+the model they leave is validated once, after the last of them, so any order
+that ends valid is accepted: a usage before its type in another document, an
+element before what refers to it when the transaction removes or rewrites the
+reference too. An element declaring no name is set and removed by its element
+id, and changes that cannot affect one another are made in one reading of
+their document. A change the model refuses is
 answered in band through `error`, `failure` and `change_index` with nothing
 changed. `check` answers the report (`text_edits`, `created`, `removed`,
 `findings`) and keeps nothing; a commit also caches the edited model and

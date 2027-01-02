@@ -34,8 +34,8 @@ class CreatedElement:
     """One element a transaction created.
 
     Attributes:
-        id: The id the edited model reports the element under; empty for an
-            unnamed element.
+        id: The id the edited model reports the element under, which names an
+            unnamed element too.
         qualified_name: Its qualified name in the edited model; empty for an
             unnamed element.
     """
@@ -138,8 +138,8 @@ class ElementEdit:
 
     def remove(self, element):
         """Remove an element with everything it owns. What refers to it from outside is
-        removed by an earlier change, of two referring to each other the referring member
-        first: there is no cascade."""
+        removed or rewritten by another change of the transaction, before this one or
+        after: there is no cascade."""
         self._changes.append(sysml_pb2.ElementChange(remove=sysml_pb2.RemoveElement(element=_ref(element))))
         return self
 
