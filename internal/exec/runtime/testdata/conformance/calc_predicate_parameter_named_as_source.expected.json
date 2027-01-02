@@ -1,5 +1,5 @@
 {
 	"type": "calc",
 	"libraries": true,
-	"result": {"type": "Sequence", "elements": [{"type": "Integer", "value": 1234}]}
+	"result": {"type": "Sequence", "elements": [{"type": "Integer", "value": 3}]}
 }
