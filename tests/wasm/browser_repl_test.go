@@ -19,7 +19,8 @@ import (
 // Raised on 2026-12-15 with develop at the budget: 15,650,771 at develop ed4921ccd8, 15,652,493 in the merge queue with the next runtime change on top.
 // Raised 2026-12-16: 15,699,207 at develop e44ad7b5d6, 15,704,725 with the parser's nesting bound.
 // Re-pinned on 2026-12-17 for release 0.14.0 to the size measured at release/0.14.0 dfec755c7f with the 0.14.0 version bump on top, under go1.27.5, plus 500,000 bytes: 15,742,975 gzipped, so replGzipBudget = 16,242,975.
-const replGzipBudget = 16242975
+// Raised on 2027-01-01 for the transition and payload forms: 16,240,744 at develop 530b071cb0, 16,247,566 in the merge queue with them, plus 500,000 bytes.
+const replGzipBudget = 16747566
 
 // linkBrowserREPL links the RE js sysml with the Makefile's REPL_WASM_GCFLAGS, which every
 // Makefile recipe building that module for a page ($(GO_BUILD) -tags sysml_re) must pass too.

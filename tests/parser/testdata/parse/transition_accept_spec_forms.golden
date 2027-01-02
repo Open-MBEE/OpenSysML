@@ -1,0 +1,100 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="test" library=false standard=false
+      (Import visibility="private" all=false kind=namespace recursive=false imported="ScalarValues" filtered=false)
+      (Membership visibility="default"
+        (Definition kind="item" abstract=false variation=false name="M"))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="T"))
+      (Membership visibility="default"
+        (Definition kind="state" abstract=false variation=false name="Clutch"
+          (Membership visibility="default"
+            (Usage kind="attribute" name="key" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Boolean
+                (*ast.QualifiedName))))
+          (SubstateMember name="off")
+          (SubstateMember name="engaged")
+          (TransitionMember source="off" target="engaged" name="engage"
+            (Usage kind="attribute" name="Engage" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+              (ChangeEvent
+                (FeatureReference name="key"))))
+          (TransitionMember source="engaged" target="off"
+            (Usage kind="attribute" name="<r> Release" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+              (ChangeEvent
+                (OperatorExpr operator="not"
+                  (FeatureReference name="key")))))
+          (TransitionMember source="engaged" target="off"
+            (Usage kind="attribute" name="<s>" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+              (ChangeEvent
+                (OperatorExpr operator="not"
+                  (FeatureReference name="key")))))
+          (TransitionMember source="off" target="engaged" name="t1"
+            (Relationship kind="typing" target=T
+              (*ast.QualifiedName)))
+          (TransitionMember source="engaged" target="off" name="t2" shortName="t"
+            (Relationship kind="typing" target=T
+              (*ast.QualifiedName))
+            (Relationship kind="subsets" target=t1
+              (*ast.QualifiedName))
+            (Multiplicity range=false
+              (LiteralInteger value="1"))
+            (FeatureReference name="key"))
+          (TransitionMember source="off" target="engaged" name="t3" ordered=true)
+          (TransitionMember source="off" target="engaged" name="t4" nonunique=true)
+          (TransitionMember source="off" target="engaged" shortName="t5" ordered=true)))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="Receive"
+          (Membership visibility="default"
+            (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Membership visibility="default"
+                (Usage kind="attribute" name="msg" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=M
+                    (*ast.QualifiedName))
+                  (Multiplicity range=false
+                    (LiteralInteger value="1"))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Membership visibility="default"
+                (Usage kind="attribute" name="batch" ref=true direction="out" composite=false derived=false ordered=true nonunique=false
+                  (Relationship kind="typing" target=M
+                    (*ast.QualifiedName))
+                  (Multiplicity range=true
+                    (LiteralInteger value="0")
+                    (LiteralInfinity))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sorted" ref=true direction="out" composite=false derived=false ordered=true nonunique=false
+                  (Relationship kind="typing" target=M
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Membership visibility="default"
+                (Usage kind="attribute" name="repeated" ref=true direction="out" composite=false derived=false ordered=false nonunique=true
+                  (Relationship kind="typing" target=M
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Membership visibility="default"
+                (Usage kind="attribute" name="keyed" ref=true direction="out" composite=false derived=false ordered=true nonunique=false
+                  (Relationship kind="typing" target=M
+                    (*ast.QualifiedName))
+                  (Relationship kind="subsets" target=msg
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Membership visibility="default"
+                (Usage kind="attribute" name="spelled" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="subsets" target=msg
+                    (*ast.QualifiedName))
+                  (Relationship kind="redefines" target=keyed
+                    (*ast.QualifiedName))
+                  (Multiplicity range=false
+                    (LiteralInteger value="1"))))))))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="Stop"
+          (Usage kind="action" name="process" ref=false direction="none" composite=false derived=false ordered=false nonunique=false)
+          (TerminateStatement
+            (Usage kind="action" name="cleanup" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))
+          (TerminateStatement emptyBody=true
+            (FeatureReference name="process")))))))

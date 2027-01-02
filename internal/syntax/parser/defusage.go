@@ -5513,7 +5513,7 @@ func (p *Parser) parseFlowEnd() ast.Node {
 func (p *Parser) atTransitionEnds() bool {
 	// Only the `first` spelling can carry an identification of the transition's
 	// own; in the `to` spelling the first name is the source itself.
-	if p.peekIsKeyword(p.pastIdentification(1), "first") {
+	if p.peekIsKeyword(p.pastTransitionDeclaration(1), "first") {
 		return true
 	}
 	i := 1
@@ -5543,6 +5543,48 @@ func (p *Parser) pastIdentification(i int) int {
 		i++
 	}
 	return i
+}
+
+// pastTransitionDeclaration returns the offset past the UsageDeclaration (SysML v2 8.2.2.6) a
+// transition states at offset i before its `first`, or past its identification alone if none closes it.
+func (p *Parser) pastTransitionDeclaration(i int) int {
+	end := p.pastIdentification(i)
+	// After a short name a flag is the multiplicity part, not the name: `<t> ordered first a`.
+	if short := i + 3; end == short+1 && p.peekN(i).Kind == lexer.Lt {
+		if tok := p.peekN(short); tok.Kind == lexer.Keyword && (tok.KeywordID == "ordered" || tok.KeywordID == "nonunique") {
+			end = short
+		}
+	}
+	switch p.peekN(end).Kind {
+	case lexer.Colon, lexer.ColonGt, lexer.ColonGtGt, lexer.ColonColonGt, lexer.LBracket:
+	default:
+		tok := p.peekN(end)
+		flag := tok.Kind == lexer.Keyword && (tok.KeywordID == "ordered" || tok.KeywordID == "nonunique")
+		if !flag && !p.relationshipKeywordAt(end) {
+			return end
+		}
+	}
+	depth := 0
+	for j := end; ; j++ {
+		switch tok := p.peekN(j); tok.Kind {
+		case lexer.LBracket, lexer.LParen:
+			depth++
+		case lexer.RBracket, lexer.RParen:
+			depth--
+		case lexer.Semicolon, lexer.LBrace, lexer.RBrace, lexer.EOF:
+			return end
+		case lexer.Keyword:
+			if depth > 0 {
+				continue
+			}
+			if tok.KeywordID == "first" {
+				return j
+			}
+			if p.transitionClauseAt(j) {
+				return end
+			}
+		}
+	}
 }
 
 // atTargetTransition reports whether the `transition` at the cursor states no `first`: a trigger,
@@ -5579,7 +5621,12 @@ func (p *Parser) transitionClauseAt(i int) bool {
 
 // atRelationshipKeyword checks if current token is a relationship keyword (redefines, subsets, etc.).
 func (p *Parser) atRelationshipKeyword() bool {
-	if t := p.peek(); t.Kind == lexer.Keyword {
+	return p.relationshipKeywordAt(0)
+}
+
+// relationshipKeywordAt is atRelationshipKeyword for the token at offset i.
+func (p *Parser) relationshipKeywordAt(i int) bool {
+	if t := p.peekN(i); t.Kind == lexer.Keyword {
 		if _, ok := ast.RelationshipKeyword(t.KeywordID); ok {
 			return true
 		}
@@ -5589,7 +5636,7 @@ func (p *Parser) atRelationshipKeyword() bool {
 		}
 		// `typed` states a relationship only in `typed by`; elsewhere it is a name.
 		if t.KeywordID == "typed" {
-			n := p.peekN(1)
+			n := p.peekN(i + 1)
 			return n.Kind == lexer.Keyword && n.KeywordID == "by"
 		}
 	}

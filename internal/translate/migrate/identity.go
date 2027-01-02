@@ -455,25 +455,31 @@ func (m *migration) settleOwn(id string, own, others []madeLine, view bool, drop
 			continue
 		}
 		m.gaveWay = append(m.gaveWay, gaveWay{l.e, id, "its xmi:id is not written as its identity", holder, several})
-		for made, lines := range m.madeLines {
-			if made == id {
-				continue
+		m.dropBeside(id, l.e, dropped)
+	}
+}
+
+// dropBeside drops the annotations made for e under every xmi:id but id, passing each such
+// id on to the declaration still written with it.
+func (m *migration) dropBeside(id string, e *sysmlv1.Element, dropped map[string]bool) {
+	for made, lines := range m.madeLines {
+		if made == id {
+			continue
+		}
+		m.madeLines[made] = slices.DeleteFunc(lines, func(beside madeLine) bool {
+			if beside.e != e {
+				return false
 			}
-			m.madeLines[made] = slices.DeleteFunc(lines, func(beside madeLine) bool {
-				if beside.e != l.e {
-					return false
-				}
-				dropped[beside.line] = true
-				return true
-			})
-			m.standsWithout(made, l.e)
-			if m.identifiedBy[made] != l.e {
-				continue
-			}
-			// Another declaration written with the id keeps it, and is the one identified by it.
-			if delete(m.identifiedBy, made); len(m.madeLines[made]) > 0 {
-				m.identifiedBy[made] = m.madeLines[made][len(m.madeLines[made])-1].e
-			}
+			dropped[beside.line] = true
+			return true
+		})
+		m.standsWithout(made, e)
+		if m.identifiedBy[made] != e {
+			continue
+		}
+		// Another declaration written with the id keeps it, and is the one identified by it.
+		if delete(m.identifiedBy, made); len(m.madeLines[made]) > 0 {
+			m.identifiedBy[made] = m.madeLines[made][len(m.madeLines[made])-1].e
 		}
 	}
 }
@@ -676,8 +682,8 @@ func (m *migration) documentIdentity(class, host *sysmlv1.Element, name string) 
 // documentRole is the role of the identity made for the Document of a «Document» class.
 const documentRole = "document"
 
-// planBlockIdentities makes the role of the identity of each section and block of dp: the
-// Document's, then the xmi:id of each source element on the way to it and what it is of it.
+// planBlockIdentities makes the role of the identity of each section, block and anchor of dp:
+// the Document's, then the xmi:id of each source element on the way to it and what it is of it.
 func (m *migration) planBlockIdentities(dp *docPlan) {
 	if m.projectID == "" || dp.host == nil {
 		return
@@ -708,7 +714,13 @@ func (m *migration) planBlockIdentities(dp *docPlan) {
 		}
 	}
 	walk(dp.root, documentRole)
+	for _, a := range dp.anchors {
+		a.made = m.madeRole(dp, documentRole, a.def.ID, anchorRole)
+	}
 }
+
+// anchorRole ends the identity made for a Document's reference usage of a definition.
+const anchorRole = "reference"
 
 // links are the xmi:ids that tell a block from every other of its section, then its role.
 func (cp *contentPlan) links() []string {

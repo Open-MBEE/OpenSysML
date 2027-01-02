@@ -3509,6 +3509,12 @@ func (m *Model) reflectiveFeatureFlags(sym *symbols.Symbol) (reflectiveFeatureFl
 			flags.isComposite = d.IsComposite
 		case *ast.ConnectorEnd:
 			flags.isEnd = true
+		case *ast.TransitionMember:
+			flags.isOrdered = d.IsOrdered
+			flags.isUnique = !d.IsNonunique
+			if isUsage {
+				flags.isComposite = defaultUsageComposite(sym.Kind)
+			}
 		default:
 			// A flow's end is declared by the node naming what it attaches to; a
 			// message's ends are the events it relates, parameters rather than ends.

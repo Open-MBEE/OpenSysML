@@ -3022,15 +3022,31 @@ func (p *Parser) parseAcceptNode(start int, vis ast.Visibility, trivia []ast.Tri
 // `p :>> Base::event` (SysML.xtext `PayloadFeatureSpecializationPart`). A bare
 // name is not one — it types the payload and is read as a signal reference.
 func (p *Parser) atPayloadSpecialization() bool {
-	i := 0
-	if p.atNameOrKeyword() {
-		i = 1
-	}
-	switch p.peekN(i).Kind {
-	case lexer.Colon, lexer.ColonGt, lexer.ColonGtGt, lexer.ColonColonGt:
+	if p.atPayloadOperator() {
 		return true
 	}
-	return false
+	i := p.pastIdentification(0)
+	if i == 0 && p.atNameOrKeyword() {
+		i = 1
+	}
+	return i > 0 && p.payloadOperatorAt(i)
+}
+
+// atNamedTriggerPayload reports whether a payload parameter names itself and takes its value
+// from a trigger, `Engage when key` (SysML v2 8.2.2.17.4 PayloadParameter): the name types nothing.
+func (p *Parser) atNamedTriggerPayload() bool {
+	trigger := func(i int) bool {
+		tok := p.peekN(i)
+		return tok.Kind == lexer.Keyword && isTriggerKeyword(tok.KeywordID)
+	}
+	end := 0
+	if p.at(lexer.Lt) && p.isName(p.peekN(1)) && p.peekN(2).Kind == lexer.Gt {
+		// A short name alone identifies it: `<e> when key`.
+		if end = 3; trigger(end) {
+			return true
+		}
+	}
+	return p.isName(p.peekN(end)) && trigger(end+1)
 }
 
 // parsePayloadParameter parses the payload parameter of an accept — the feature
@@ -3052,18 +3068,29 @@ func (p *Parser) parsePayloadParameter() *ast.Usage {
 	}
 
 	switch {
-	case p.namesPayloadType():
+	case !p.atPayloadOperator() && p.namesPayloadType():
 		// `accept Data`, `accept ISQ::Time`: the one name types the payload
 		// rather than naming it (SysML.xtext `Payload` third alternative, an
 		// OwnedFeatureTyping).
 		return p.typedPayload(start, p.parseQualifiedName())
 	default:
 		if p.atName() || p.at(lexer.Lt) {
-			param.Ident = p.parseIdentification()
+			param.Ident = p.parseIdentificationStopping("at", "after", "when")
 		}
 		if p.atPayloadOperator() {
 			rels := p.parseRelationships(declFeature)
 			param.Relationships = append(param.Relationships, rels...)
+			// The multiplicity part stands once among the specializations, its flags after it:
+			// `accept msg : M[1]` (SysML v2 8.2.2.16 PayloadFeatureSpecializationPart).
+			if len(rels) > 0 && (p.at(lexer.LBracket) || p.atKeyword("ordered") || p.atKeyword("nonunique")) {
+				if p.at(lexer.LBracket) {
+					param.Multiplicity = p.parseMultiplicity()
+				}
+				p.parsePayloadFlags(param)
+				if p.atPayloadOperator() {
+					param.Relationships = append(param.Relationships, p.parseRelationships(declFeature)...)
+				}
+			}
 		}
 		if p.atTriggerKeyword() {
 			param.Value = p.parseTriggerExpression()
@@ -3114,7 +3141,7 @@ func (p *Parser) namesPayloadType() bool {
 				lexer.Identifier, lexer.UnrestrictedName:
 				return false
 			case lexer.Keyword:
-				return !isTriggerKeyword(tok.KeywordID)
+				return !isTriggerKeyword(tok.KeywordID) && !p.payloadOperatorAt(i)
 			}
 			return true
 		}
@@ -3143,10 +3170,20 @@ func isTriggerKeyword(kw string) bool {
 
 // atPayloadOperator reports whether the parser is at a specialization operator,
 // which a payload parameter may begin with when it declares no name.
-func (p *Parser) atPayloadOperator() bool {
-	switch p.peek().Kind {
+func (p *Parser) atPayloadOperator() bool { return p.payloadOperatorAt(0) }
+
+// payloadOperatorAt is atPayloadOperator at the token i ahead: a symbol or the keyword spelling it.
+func (p *Parser) payloadOperatorAt(i int) bool {
+	switch t := p.peekN(i); t.Kind {
 	case lexer.Colon, lexer.ColonGt, lexer.ColonGtGt, lexer.ColonColonGt:
 		return true
+	case lexer.Keyword:
+		switch t.KeywordID {
+		case "subsets", "references", "redefines":
+			return true
+		case "defined", "typed":
+			return p.peekIsKeyword(i+1, "by")
+		}
 	}
 	return false
 }
@@ -3183,7 +3220,7 @@ func (p *Parser) parseTriggerEvent() ast.Node {
 	// A payload parameter declared with a specialization: `accept msg : Data`,
 	// `accept :> shutDown`, `accept p :> shutDown` (SysML.xtext
 	// `PayloadParameter` → `Payload` → `PayloadFeatureSpecializationPart`).
-	if p.atPayloadSpecialization() {
+	if p.atPayloadSpecialization() || p.atNamedTriggerPayload() {
 		return p.parsePayloadParameter()
 	}
 
@@ -3454,10 +3491,20 @@ func (p *Parser) parseTransitionMember(start int) ast.Node {
 	var id ast.Identification
 	var source *ast.QualifiedName
 
-	// An identification of the transition's own, stated before the `first`
-	// marking the source (SysML.xtext TransitionUsage, UsageDeclaration).
-	if end := p.pastIdentification(0); end > 0 && p.peekIsKeyword(end, "first") {
-		id = p.parseIdentification()
+	// The transition's own declaration, before the `first` marking its source:
+	// `transition t : T first a then b;` (SysML v2 8.2.2.18.3 `( UsageDeclaration 'first' )?`).
+	var decl ast.Usage
+	if end := p.pastTransitionDeclaration(0); end > 0 && p.peekIsKeyword(end, "first") {
+		if p.at(lexer.Lt) {
+			// After a short name a flag is the multiplicity part, not the name: `<t> ordered first a`.
+			id = p.parseIdentificationStopping("ordered", "nonunique")
+		} else {
+			id = p.parseIdentification()
+		}
+		if !p.atKeyword("first") {
+			decl = ast.Usage{Kind: ast.UsageTransition, Keyword: "transition"}
+			p.parseFeatureSpecializationPart(&decl)
+		}
 	}
 
 	switch {
@@ -3484,7 +3531,14 @@ func (p *Parser) parseTransitionMember(start int) ast.Node {
 		}
 	}
 
-	return p.parseTransitionTail(start, id, source)
+	node := p.parseTransitionTail(start, id, source)
+	if tm, ok := node.(*ast.TransitionMember); ok {
+		tm.Relationships = decl.Relationships
+		tm.Multiplicity = decl.Multiplicity
+		tm.IsOrdered = decl.IsOrdered
+		tm.IsNonunique = decl.IsNonunique
+	}
+	return node
 }
 
 // atTransitionClause reports whether the parser is at a clause a transition
@@ -3754,22 +3808,25 @@ func (p *Parser) atNamePathBeforeBody() bool {
 	}
 }
 
-// parseTerminateStatement parses: terminate [<target>];
+// parseTerminateStatement parses: terminate [<target>] ending in ';' or a body
+// (SysML v2 8.2.2.17.6 TerminateNode: `'terminate' NodeParameterMember? ActionBody`).
 func (p *Parser) parseTerminateStatement(tok lexer.Token) ast.Node {
 	start := tok.Span.Offset
 
 	// The occurrence to terminate is optional (SysML.xtext TerminateActionUsage:
 	// a `terminate` with no parameter terminates the performing occurrence).
 	var target ast.Node
-	if !p.at(lexer.Semicolon) && !p.at(lexer.RBrace) &&
+	if !p.at(lexer.Semicolon) && !p.at(lexer.LBrace) && !p.at(lexer.RBrace) &&
 		!p.atKeyword("then") && !p.atKeyword("if") && !p.atKeyword("do") {
 		target = p.ParseExpression()
 	}
 
-	p.expectStatementEnd(start, "terminate statement")
+	members, hasBody := p.parseNodeBody(start, "terminate statement")
 
 	node := &ast.TerminateStatement{
-		Target: target,
+		Target:  target,
+		Members: members,
+		HasBody: hasBody,
 	}
 	node.NodeSpan = p.spanFrom(start)
 	return node
