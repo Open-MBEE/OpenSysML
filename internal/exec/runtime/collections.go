@@ -551,8 +551,13 @@ func (ec *EvalContext) applyBody(val Value, args ...Value) (Value, error) {
 	for i := range body.Params {
 		bindings[body.Params[i].Name] = args[i]
 	}
-	params := mapFrame(bindings)
-	params.body = body
+	scope, params := ec.scope, mapFrame(bindings)
+	if ec.scope != nil {
+		scope = symbols.BodyExprScope(ec.scope, body)
+	}
+	if scope != ec.scope {
+		params.body = scope
+	}
 	ec.pushFrame(params)
 	defer ec.Pop()
 	// Each application is its own activation, so a calc usage read from the body
@@ -566,11 +571,7 @@ func (ec *EvalContext) applyBody(val Value, args ...Value) (Value, error) {
 	// The parameters are declared in a scope of their own, so the result
 	// resolves names there: a parameter is a declaration the body's expression
 	// can name, not only a runtime binding.
-	inner := ec
-	if ec.scope != nil {
-		inner = ec.evalIn(symbols.BodyExprScope(ec.scope, body))
-	}
-	return inner.Eval(body.Result)
+	return ec.evalIn(scope).Eval(body.Result)
 }
 
 // applyValueBody is applyBody for an operation needing a value: a body answering

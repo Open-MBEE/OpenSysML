@@ -160,15 +160,8 @@ func (ec *EvalContext) declaredCount(scope *symbols.Scope, x lowered) semantics.
 // aroundBodyMember is ec without the frames of what the body expression declaring sym
 // encloses, whose names its value does not see; ec where no such expression declares it.
 func (ec *EvalContext) aroundBodyMember(sym *symbols.Symbol) *EvalContext {
-	if sym.OwnerScope == nil {
-		return ec
-	}
-	body, ok := sym.OwnerScope.Node().(*ast.BodyExpr)
-	if !ok {
-		return ec
-	}
 	for i := len(ec.frames) - 1; i >= 0; i-- {
-		if ec.frames[i].body == body {
+		if body := ec.frames[i].body; body != nil && body == sym.OwnerScope {
 			out := *ec
 			out.frames = slices.Clip(ec.frames[:i+1])
 			return &out

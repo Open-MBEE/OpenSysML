@@ -8,7 +8,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // frame is one level of local bindings an evaluation reads: a calc invocation's
@@ -29,8 +28,8 @@ type frame struct {
 	// stale are the bound values a snapshot found out of date, by name: a read derives
 	// one from what the snapshot holds.
 	stale map[string]*staleBinding
-	// body is the body expression whose parameters the frame binds, nil for another's.
-	body *ast.BodyExpr
+	// body is the scope of the body expression whose parameters the frame binds, nil for another's.
+	body *symbols.Scope
 	// aliases map the name of a redefined feature to the name of the feature
 	// redefining it, which the frame binds it under (`in g :>> x` holds x as g).
 	aliases map[string]string
@@ -396,11 +395,7 @@ func (s *staleBinding) derive(ctx *Context, name string) (Value, error) {
 	defer func() { s.deriving = false }()
 	env := *s.env
 	env.trace = ctx.trace // the reader's, as of any deferred expression (Value.exprEnv)
-	value, err := s.binding.within(&env).Eval(s.binding.value)
-	if err == nil && s.binding.check != nil {
-		err = s.binding.check(&value)
-	}
-	return value, err
+	return s.binding.evaluate(&env)
 }
 
 // outOfDate yields the names whose bound values the store is to derive again.

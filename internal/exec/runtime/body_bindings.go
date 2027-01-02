@@ -232,14 +232,9 @@ func (ctx *Context) deriveBodyCell(cells *bodyCells, name string, cell *bodyCell
 		if ec == nil {
 			return Value{}, fmt.Errorf("body binding %s has no evaluation context", name)
 		}
-		value, err := cell.binding.within(ec).Eval(cell.binding.value)
+		value, err := cell.binding.evaluate(ec)
 		if err != nil {
 			return Value{}, err
-		}
-		if cell.binding.check != nil {
-			if err := cell.binding.check(&value); err != nil {
-				return Value{}, bodyBindingCheckError{err: err}
-			}
 		}
 		if cell.binding.onDerived != nil {
 			if err := cell.binding.onDerived(&value); err != nil {
@@ -254,6 +249,20 @@ func (ctx *Context) deriveBodyCell(cells *bodyCells, name string, cell *bodyCell
 		return value, nil
 	})
 	return value, err
+}
+
+// evaluate is the value the binding gives in ec, answering to its body's declaration.
+func (b *bodyBinding) evaluate(ec *EvalContext) (Value, error) {
+	value, err := b.within(ec).Eval(b.value)
+	if err != nil {
+		return Value{}, err
+	}
+	if b.check != nil {
+		if err := b.check(&value); err != nil {
+			return Value{}, bodyBindingCheckError{err: err}
+		}
+	}
+	return value, nil
 }
 
 // within is ec showing the binding only the names in sight where it was declared.
