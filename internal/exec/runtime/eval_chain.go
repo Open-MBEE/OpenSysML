@@ -535,14 +535,14 @@ func (ec *EvalContext) unheldRunsMember(self *Instance, name string, parts []ast
 	}
 	held := heldBesideRuns(fv, open)
 	var ran []Value
-	answered := false
+	first, answered := parts[0].Text, false
 	for _, run := range ec.unheldRuns(self, fv, held) {
-		val, ok, err := ec.runMember(run, self, parts[0].Text, parts)
+		val, ok, err := ec.runMember(run, self, first, parts)
 		if err != nil {
 			return Value{}, true, err
 		}
 		if !ok {
-			val, ok = ec.unsetRunMember(run, self, parts[0].Text)
+			val, ok = ec.unsetRunMember(run, self, first)
 		}
 		if ok {
 			answered = true
