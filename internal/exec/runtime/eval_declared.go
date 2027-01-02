@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
@@ -26,12 +27,27 @@ func (ec *EvalContext) lookupSubaction(name string) (perf *actionFrame, declared
 		}
 	}
 	for i := len(ec.frames) - 1; i >= 0; i-- {
-		f := ec.frames[i].perf
-		if f == nil || ec.frames[i].hides(name) {
+		f := &ec.frames[i]
+		if f.perf == nil || f.hides(name) {
 			continue
 		}
-		if perf, declared, err = f.subaction(name, decl); declared {
+		// A node the body of the statement step reading the frame declares ran in that step.
+		var unperformed error
+		for _, owner := range [...]*actionFrame{f.perf, f.step} {
+			if owner == nil {
+				break
+			}
+			perf, declared, err = owner.subaction(name, decl)
+			if !errors.Is(err, errNodeNotPerformed) {
+				break
+			}
+			unperformed = err
+		}
+		if declared {
 			return perf, true, err
+		}
+		if unperformed != nil {
+			return nil, true, unperformed
 		}
 	}
 	return nil, false, nil

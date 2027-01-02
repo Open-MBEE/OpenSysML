@@ -623,6 +623,15 @@ type Loop struct {
 
 func (Loop) statement() { /* marker: closed Statement set */ }
 
+// IsBodyAction reports whether sym is the action a loop or a branch declares as its body.
+func IsBodyAction(sym *symbols.Symbol) bool {
+	if sym == nil {
+		return false
+	}
+	usage, ok := sym.Decl.(*ast.Usage)
+	return ok && usage.IsBodyParameter
+}
+
 // loopBodyAction is the action usage a loop declares as its body (`loop action body
 // { … }`, named or not), a member of the body's scope; nil for a body of statements alone.
 func loopBodyAction(m *ast.WhileLoopActionNode, bodyScope *symbols.Scope) *symbols.Symbol {

@@ -307,7 +307,7 @@ func flattenFrames(frames []frame) frame {
 		f.each(func(name string, value Value) { out.vars[name] = value })
 		out.aliases = mergeAliases(out.aliases, f.aliases)
 		if f.perf != nil {
-			out.perf = f.perf
+			out.perf, out.step = f.perf, f.step
 		}
 		if f.firing != nil {
 			out.firing = f.firing

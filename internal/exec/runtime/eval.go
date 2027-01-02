@@ -28,6 +28,7 @@ type EvalContext struct {
 	// `this` denotes the first time it is denoted, nil where none can be.
 	thisOccurrence func() (*Instance, error)
 	frames         []frame        // stack of local bindings (innermost = frames[len-1])
+	ranBody        []frame        // frames of a loop's named body its `until` reads by that name, innermost last
 	trace          *TraceRecorder // evaluation trace recorder, nil when not tracing
 
 	// features are the features of the element being evaluated — a requirement's

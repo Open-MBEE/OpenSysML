@@ -38,6 +38,9 @@ type frame struct {
 	// perf is the action performance vars belongs to, if any, whose flow's nodes
 	// the frame also answers for (action_frame.go).
 	perf *actionFrame
+	// step is the statement node of perf whose body reads the frame, which owns the
+	// performances of the nodes that body declares; nil outside one.
+	step *actionFrame
 	// owner is the calc whose parameters, locals and outputs the frame binds, so a
 	// qualified name of one of its members (`MassCase::result`) reads the binding.
 	owner *loadedCalc
@@ -154,7 +157,7 @@ func (f frame) performs() *symbols.Symbol {
 func (f frame) withVars(vars map[string]Value) frame {
 	return frame{
 		vars: vars, masked: f.masked, visible: f.visible, unvalued: f.unvalued, stated: f.stated,
-		aliases: f.aliases, held: f.held, perf: f.perf, owner: f.owner, lexical: f.lexical, write: f.write,
+		aliases: f.aliases, held: f.held, perf: f.perf, step: f.step, owner: f.owner, lexical: f.lexical, write: f.write,
 		performed: f.performed, run: f.run, merged: f.merged, firing: f.firing, machine: f.machine,
 	}
 }

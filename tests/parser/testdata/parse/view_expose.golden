@@ -13,5 +13,13 @@
           (Expose visibility="protected" all=true kind=namespace recursive=true imported="VehicleModel" filtered=false)
           (Expose visibility="protected" all=true kind=membership recursive=true imported="VehicleModel" filtered=true
             (OperatorExpr operator="@"
+              (FeatureReference name="SysML::PartUsage")))
+          (Expose visibility="protected" all=true kind=membership recursive=false imported="VehicleModel::vehicle" filtered=false
+            (Membership visibility="default"
+              (Documentation locale=""))
+            (Membership visibility="default"
+              (PrefixMetadata type="Reviewed")))
+          (Expose visibility="protected" all=true kind=membership recursive=true imported="VehicleModel" filtered=true
+            (OperatorExpr operator="@"
               (FeatureReference name="SysML::PartUsage")))))
       (Import visibility="private" all=false kind=namespace recursive=false imported="VehicleModel" filtered=false))))
