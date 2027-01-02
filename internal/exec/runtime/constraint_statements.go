@@ -94,6 +94,9 @@ func (h *constraintStmtHost) effect(_ *stmtEngine, s lower.Effect) error {
 		errConstraintEffect, h.describe(), s.Kind)
 }
 
+// around is nil: a constraint body's actions run in frames of the body's, which end with it.
+func (h *constraintStmtHost) around() *actionFrame { return nil }
+
 // performNode runs a nested action of a block in a frame of the body's, as a
 // calculation body's host does; one performing an action of its own acts
 // outside the performance, and one stating a flow or a pin connection is the

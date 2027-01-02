@@ -230,6 +230,9 @@ func (f frame) read(ctx *Context, name string) (Value, bool, error) {
 // feature the run declares, when a write landed there or the data holds no value:
 // the occurrence is authoritative for the features the run declares.
 func (f *frame) occurrenceValue(name string, valued bool) (Value, bool) {
+	if f.lexical {
+		return Value{}, false // a local only shares the feature's name; the run's own frame holds that
+	}
 	var occurrence *Instance
 	switch {
 	case f.machine != nil && f.machine.declaresAttribute(name):

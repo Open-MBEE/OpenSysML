@@ -446,6 +446,8 @@ type stmtHost interface {
 	// performNode runs a nested action a block's flow declares, node of graph,
 	// as a performance of its own with engine's block-locals in reach.
 	performNode(engine *stmtEngine, graph *lower.ActionGraph, id program.NodeID) (stmtFlow, error)
+	// around is the performance performNode performs a node in; nil where none is held.
+	around() *actionFrame
 	// runFlow runs the token flow a body states of its own (lower.Block.Stated):
 	// its successions and control nodes, as the host's own performance.
 	runFlow(block lower.Block) (stmtFlow, error)
@@ -1362,6 +1364,7 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 	}
 	if !resumed {
 		f = &flowNodeFrame{at: NodeRef{Graph: graph, ID: graph.InitialID()}}
+		e.forgetPerformances(graph)
 	}
 	resumed = resumed && !e.ctx.yieldedHere()
 	for f.at.ID != 0 {
@@ -1394,6 +1397,17 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 		f.at.ID = successors[0].TargetID
 	}
 	return flowNext, nil
+}
+
+// forgetPerformances drops what an earlier run of the block left of graph's nodes, as an iteration
+// before this one does: a node not performed yet in this run has nothing to read.
+func (e *stmtEngine) forgetPerformances(graph *lower.ActionGraph) {
+	owner := e.host.around()
+	if owner == nil {
+		return
+	}
+	maps.DeleteFunc(owner.subactions, func(at NodeRef, _ *actionFrame) bool { return at.Graph == graph })
+	maps.DeleteFunc(owner.repeatedPerfs, func(at NodeRef, _ []*actionFrame) bool { return at.Graph == graph })
 }
 
 // blockStepCount returns the number of performances a node of a block's
