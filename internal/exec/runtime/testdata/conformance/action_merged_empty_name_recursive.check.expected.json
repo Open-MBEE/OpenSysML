@@ -1,0 +1,5 @@
+{
+	"verdict": "divergent",
+	"divergent": {"result": ["[1]", "[2]"]},
+	"agreed": {}
+}

@@ -1,0 +1,12 @@
+eval literal 0 -> 0
+stmt assign n
+  eval literal 1 -> 1
+stmt assign n
+  eval literal 2 -> 2
+choice step 1: writes n := 1 by token 1, n := 2 by token 2 (unordered; n := 2 by token 2 stood; order-dependent: n)
+choice step 1: tokens 1@x, 2@y (unordered; took 1@x first; order-dependent: n)
+step 1: no active tokens
+step 1: token 1@r
+stmt assign result
+  eval chain n -> (2)
+step 2: no active tokens

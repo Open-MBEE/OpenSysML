@@ -292,6 +292,7 @@ stable	self-check-rules/rover.sysml
 stable	self-check-rules/rules.sysml
 stable	self-model/asciidoc/markup.sysml
 stable	self-model/behavior.sysml
+stable	self-model/conformance.sysml
 stable	self-model/document.sysml
 stable	self-model/execution.sysml
 stable	self-model/identity.sysml

@@ -98,6 +98,9 @@ type bodyRun struct {
 	steps, shared bool
 	// holdsClock means a clock wait is the hold's refusal, not a body pause.
 	holdsClock bool
+	// whole marks a case an expression reads in one piece: the order of its tokens is
+	// still a choice of the reader's move.
+	whole bool
 	// stepDraws has a seeded run draw whether to pause after a callee's start shot or a
 	// move of its flow where two of its moves may touch what another does.
 	stepDraws bool
@@ -381,9 +384,35 @@ func (ctx *Context) pausing(f bodyFrame, err error) error {
 // syncBoundary runs what follows with no body to pause: a wait under it drives the
 // clock itself, or is an error where a behavior holds it. It returns the restorer.
 func (ctx *Context) syncBoundary() func() {
+	return ctx.boundary(false)
+}
+
+// invocationBoundary is a syncBoundary around an invocation's steps, whose token
+// orders stay choices of the invoking move.
+func (ctx *Context) invocationBoundary() func() {
+	return ctx.boundary(true)
+}
+
+func (ctx *Context) boundary(invoking bool) func() {
+	outer, was := ctx.body, ctx.invoking
+	ctx.body, ctx.invoking = nil, invoking
+	return func() { ctx.body, ctx.invoking = outer, was }
+}
+
+// readBoundary runs what follows, an expression's read of a case, in one piece: only a
+// wait under it pauses the body on the stack, no move between the case's steps.
+func (ctx *Context) readBoundary() func() {
 	outer := ctx.body
-	ctx.body = nil
-	return func() { ctx.body = outer }
+	if outer == nil {
+		return func() { /* no body to pause */ }
+	}
+	ctx.body = &bodyRun{awaitsMessages: outer.awaitsMessages, holdsClock: outer.holdsClock, whole: true}
+	return func() {
+		if ctx.body.paused.onWait {
+			outer.paused = ctx.body.paused
+		}
+		ctx.body = outer
+	}
 }
 
 // usageWork is a token's step of a nested action usage: the case it is or the
@@ -592,9 +621,8 @@ type bodyDivision struct {
 	open bool
 }
 
-// runBody starts work for the token at tokenIdx and drives it to its first pause or end.
-// A run one move at a time with another move open goes one move at a time inside
-// the work too, through the flows and actions it performs (stepsTokens).
+// runBody starts work for the token at tokenIdx and drives it to its first pause or end. A run one
+// move at a time steps the flows the work performs too (stepsTokens), a lone token's as any other's.
 func (e *ActionExecutor) runBody(tokenIdx int, work bodyWork) error {
 	run := &bodyRun{work: work, awaitsMessages: true}
 	if outer := e.ctx.body; outer != nil {
@@ -603,7 +631,7 @@ func (e *ActionExecutor) runBody(tokenIdx int, work bodyWork) error {
 	}
 	open := run.steps
 	scheduling := e.ctx.scheduling()
-	if scheduling.oneMove() && len(e.tokens) > 1 && !run.steps {
+	if scheduling.oneMove() && !run.steps {
 		run.steps, run.shared = true, true
 	}
 	if _, draws := scheduling.bodyYields(len(e.tokens) > 1); draws && !run.stepDraws {
@@ -766,6 +794,15 @@ func (run *bodyRun) listsMoved() {
 // stepsTokens reports whether the body on the stack pauses after each token move.
 func (ctx *Context) stepsTokens() bool {
 	return ctx.body != nil && ctx.body.steps
+}
+
+// choosesTokens reports whether a step's order among the tokens able to act is a choice:
+// the body on the stack pauses after each move, or the step is of a case taken in one piece.
+func (ctx *Context) choosesTokens() bool {
+	if ctx.body == nil {
+		return ctx.invoking
+	}
+	return ctx.body.steps || ctx.body.whole
 }
 
 // guardPerformed notes an `if`'s guard read by the body on the stack, after which a

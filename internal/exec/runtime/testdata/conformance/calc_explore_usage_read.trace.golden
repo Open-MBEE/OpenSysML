@@ -1,0 +1,21 @@
+stmt assign r
+    enter calc test::u
+      stmt declare x
+        eval literal 1 -> 1
+      stmt action body
+enter action node: calc test::u
+        stmt assign x
+            eval feature x -> 1
+            eval literal 10 -> 10
+          eval operator * -> 10
+        stmt assign x
+            eval feature x -> 10
+            eval literal 2 -> 2
+          eval operator + -> 12
+choice step 1: tokens 1@s1, 2@s2 (unordered; took 1@s1 first; order-dependent: x)
+leave action node: calc test::u
+      stmt return
+        eval feature x -> 12
+    exit calc test::u -> (12)
+  eval chain result -> (12)
+step 1: no active tokens

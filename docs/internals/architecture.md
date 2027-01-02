@@ -70,7 +70,9 @@ github.com/Open-MBEE/OpenSysML
 │   │   ├── parser/         # Recursive-descent parser
 │   │   ├── ast/            # Syntax tree nodes (immutable); ast/astcodec encodes them
 │   │   ├── pack/           # Packed model files
-│   │   └── format/         # Notation formatter
+│   │   ├── format/         # Notation formatter
+│   │   ├── nsmerge/        # Folding a re-stated namespace declaration into the one a document already holds
+│   │   └── semtok/         # Semantic-token vocabulary, lexical classification and the LSP's relative UTF-16 encoding
 │   ├── semantic/
 │   │   ├── symbols/        # Symbol tables, scope trees
 │   │   ├── resolve/        # Name resolution (lazy, memoized)
@@ -78,15 +80,22 @@ github.com/Open-MBEE/OpenSysML
 │   │   ├── semantics/      # Type system, conformance, multiplicity, invocation selection
 │   │   ├── identity/       # Element identities and the normative ids
 │   │   ├── naming/         # Qualified and positional (`Owner::@N`) names of declarations, shared by the export and the symbol facts
+│   │   ├── metamodel/      # Derived SysML and KerML metamodel properties over a resolved model
 │   │   ├── highlight/      # Semantic token classification
 │   │   └── query/          # Metamodel property names and the reflective PropertyReader the query surfaces share
 │   ├── ir/
 │   │   ├── lower/          # AST → execution IR (ActionGraph/StateGraph)
+│   │   ├── program/        # Execution-owned IR: the identity every lowered record carries independent of the syntax tree
+│   │   ├── bir/            # Closed behavior IR: the lowered graphs as tables whose references are indexes into the same artifact
 │   │   ├── queryplan/      # Document-query definitions → immutable query plans
 │   │   ├── docplan/        # Document definitions → immutable document plans; docplan/markup parses Markdown and AsciiDoc prose bodies
-│   │   └── view/           # View and viewpoint evaluation
+│   │   ├── view/           # View and viewpoint evaluation
+│   │   ├── imagefile/      # What picture some bytes are, and the file name to write them under
+│   │   └── subprocess/     # Binding an external command's process tree to the context that cancels it
 │   ├── check/
 │   │   ├── passes/         # Validation passes (syntax → constraints); kit, behavior, document, diagram, identity
+│   │   ├── codes/          # Registry of diagnostic codes, and the catalogue in docs/reference/diagnostics.md
+│   │   ├── workspace/      # Checks of a workspace as a whole rather than of one document
 │   │   └── edit/           # Workspace edits and the rename conflict check
 │   ├── exec/
 │   │   ├── runtime/        # Execution engine (eval, instances, builtins)
@@ -94,12 +103,23 @@ github.com/Open-MBEE/OpenSysML
 │   │   ├── smt/            # SMT-LIB translation
 │   │   ├── analysis/       # Analysis questions, engines and the graphs:1/sources forms (analysis/modelform, analysis/enginewire)
 │   │   ├── engines/        # External analysis engines
+│   │   ├── fmi/            # Functional Mock-up Units: modelDescription.xml and the `tool:fmi` engine
+│   │   ├── sweep/          # Parameter sweeps and sampled (Monte Carlo) runs
+│   │   ├── runtrace/       # Renderings of a recorded execution run
+│   │   ├── ingest/         # CSV, TSV, JSON and JSON Lines data → feature values
+│   │   ├── simresults/     # Result sidecar of a SysML v1 migration and its comparison with stored runs
+│   │   ├── hostcap/        # What the host a build runs on can do beyond the language
 │   │   └── objref/         # Object references
 │   ├── translate/
 │   │   ├── rdf/            # RDF graphs, Turtle reading and writing, the SysML vocabulary (rdf/ontology)
 │   │   ├── export/         # The RDF mapping: ToRDF (tree → graph) and ToSysML (graph → notation)
 │   │   ├── xmi/            # XMI element tree indexed by xmi:id; xmi/sysmlv1 reads SysML v1 exports over it
 │   │   ├── migrate/        # SysML v1 XMI → SysML v2 notation
+│   │   ├── mtip/           # Open-MBEE MTIP HUDS XML: diagram layout for a migration's views
+│   │   ├── deferred/       # The standard SysML v2 encoding of a deferred signal
+│   │   ├── fmi/            # The SysML notation an FMU imports as
+│   │   ├── elementids/     # Addressing a model's elements by the ids its element form writes
+│   │   ├── filename/       # File names derived from qualified names, fitted to common filesystems
 │   │   ├── convert/        # Conversion entry point: formats, Convert, Migrate, SyntaxError
 │   │   ├── codegen/        # Native compilation of a calc to Go or C (`sysml -compile`); reached only from cmd/sysml and tests/codegen
 │   │   └── interop/        # Flexo MMS (interop/flexo) and repository sync (interop/reposync, interop/writethrough)
@@ -114,6 +134,13 @@ github.com/Open-MBEE/OpenSysML
 │   │   ├── model/          # Workspace, document management
 │   │   ├── libs/           # Standard library bundling & caching; libs/errata declares its errata
 │   │   ├── project/        # Project files
+│   │   ├── modelrt/        # Execution runtimes over a workspace's documents
+│   │   ├── modeldoc/       # Rendering a workspace's document definitions
+│   │   ├── selfcheck/      # The reflective SysMLValidation constraints over every element (`-self-check`, `SelfCheck`)
+│   │   ├── dataimport/     # Data rows → the edits that set feature values (`-import`, `ImportData`)
+│   │   ├── notebook/       # Code cells of a Jupyter notebook, loaded where a model file can be
+│   │   ├── reference/      # Lookup in one OMG release's metamodel and standard library
+│   │   ├── editorconfig/   # `.editorconfig` layout applied to the notation formatter
 │   │   └── envvar/         # Environment variables the binaries read
 │   └── frontend/
 │       ├── protoconv/      # Runtime values and instance graphs ↔ API protobuf messages
@@ -125,11 +152,12 @@ github.com/Open-MBEE/OpenSysML
 │       ├── jupyter/        # Jupyter messaging protocol over ZeroMQ
 │       ├── engine/, syntax/, core/, combined/  # The engine, syntactic, core and combined RPC surfaces (WebAssembly-capable)
 │       ├── stdiorpc/       # JSON-RPC over stdio; jsonrpc/ speaks its JSON half over a pipe
+│       ├── guard/          # Bearer credentials and the loopback rule the network-reachable services share
 │       ├── report/         # JUnit and SARIF report writers
 │       ├── buildinfo/      # What a binary reports about its own build
 │       └── usage/          # Command-line usage and manual pages
 ├── client/                 # Client libraries: python/, node/, java/, rust/, dotnet/, julia/, matlab/, jupyter-kernel/, and opensysml/ (the public Go API)
-├── editors/                # VS Code extension, JupyterLab extension, Magic MDK, SysON MDK
+├── editors/                # VS Code extension, JupyterLab extension, Emacs modes, draw.io shape library, Magic MDK, SysON MDK
 ├── api/proto/              # Protobuf service definitions
 ├── tests/                  # Black-box suites, benchmarks, shared fixtures (tests/parser, tests/grpc, tests/testdata, …)
 ├── tools/                  # Nested module: referees, censuses and generators never linked by a shipped binary
@@ -137,7 +165,7 @@ github.com/Open-MBEE/OpenSysML
 └── docs/                   # Documentation
 ```
 
-The layering test (`tests/hygiene/layering_test.go`) reads the layer table from the self-model (`examples/self-model/layers.sysml`, the only copy of it) and checks it against `go list -f '{{.Imports}}'`:
+The layering test (`tests/hygiene/layering_test.go`) generates the package `OpenSysMLAsBuilt` from `go list -f '{{.Imports}}'` and evaluates the requirements of `examples/self-model/conformance.sysml` over it and the layer table of the self-model (`examples/self-model/layers.sysml`, the only copy of it); `make self-model-facts` does the same from the command line:
 
 | layer | may import |
 |---|---|
@@ -151,7 +179,7 @@ The layering test (`tests/hygiene/layering_test.go`) reads the layer table from 
 | `workspace` | every layer below it, `check` included |
 | `frontend` | every layer |
 
-Two edges cross the order by design and stay pinned: `translate/export` imports `syntax/parser`, because the graph → notation decoder parses by nature, and `exec/runtime` receives its expression parser and argument typer from the caller (`SetExpressionParser`, `SetArgumentTyper`) rather than importing `check`. The remaining upward edges the test tolerates are listed in its `tolerated` table with the package that carries each.
+Two edges cross the order by design and stay pinned: `translate/export` imports `syntax/parser`, because the graph → notation decoder parses by nature, and `exec/runtime` receives its expression parser and argument typer from the caller (`SetExpressionParser`, `SetArgumentTyper`) rather than importing `check`. The remaining upward edges the layering tolerates are listed in `examples/self-model/layers.sysml` (`LayeredCodebase::tolerated`), each written `importer -> imported`.
 
 `internal/translate/codegen`, the native compilation backend behind `sysml -compile`, is confined the other way round: `tests/hygiene/codegen_boundary_test.go` lists its importers, tests included — `cmd/sysml` and the black-box suite `tests/codegen` — so no core package's build or tests pay for it. Its own tests pin the compiler's typed refusals; the differential contract against the interpreter, which needs a REPL session and a C compiler, is `tests/codegen`.
 
@@ -885,11 +913,11 @@ Every behavioral feature must have:
 <!-- doc-counts:begin refereed-figures -->
 **Measured against the pinned reference** (`PILOT_TAG=2026-10`, artifact `0.64.0`). Every number below is generated by `make docs-counts` from the committed baselines and gated; none of them is typed in by hand.
 
-- **Corpus agreement:** 557 of 957 files agree diagnostic-by-diagnostic; 148 diagnostics are ours alone and 2474 the reference's alone, and the first number must be read by root: the aggregate includes candidate conformance differences, intentional execution-scope warnings on reference corpora and diagnostics from our own examples ([differential](../project/pilot-differential.md), `go run -C tools ./cmd/pilot-diff`).
+- **Corpus agreement:** 558 of 958 files agree diagnostic-by-diagnostic; 148 diagnostics are ours alone and 2474 the reference's alone, and the first number must be read by root: the aggregate includes candidate conformance differences, intentional execution-scope warnings on reference corpora and diagnostics from our own examples ([differential](../project/pilot-differential.md), `go run -C tools ./cmd/pilot-diff`).
 - **Declared-diagnostic silence:** of the 514 declared `errors` rows in the reference's own Xpect suites, we report nothing for 0. 245 we report word-for-word; 248 wording-only and 7 location-only differences are agreement in substance and are not counted as gaps; 0 more we report as a warning and 2 elsewhere in the file ([Xpect oracle](../project/pilot-xpect.md), `go run -C tools ./cmd/pilot-xpect`).
 - **Scope agreement:** 230 of 230 declared scope assertions match exactly (same source).
 - **Permissiveness gaps:** of 374 invalid models we wrote ourselves, the reference rejects 2 that we accept by default, and 350 both reject; 2 further cases agree only when we are asked strictly. We authored every one of these cases ourselves, so the denominator measures the reach of our own corpus and not our conformance; agreement reached only under an opt-in strict mode is weaker evidence than agreement by default ([rejection oracle](../project/pilot-rejection.md), `go run -C tools ./cmd/pilot-reject`).
-- **Declared errata:** the registry declares 13 defect(s) in the published reference material — 6 with a specification-derived correction, 7 documented without one, since no intended reading can be inferred ([OMG issues](../project/omg-issues.md), `tools/oracle/errata`). Every figure above is as published and stays the conformance statement; running the same oracles over the corrected text instead reports 558 of 957 files agreeing, 147 diagnostics ours alone and 2474 the reference's alone, 0 declared rows we are silent on, and 0 of 374 authored cases the reference alone rejects. The corrected figures are diagnostic only: an erratum never reclassifies a divergence category, and the published corpus is never edited.
+- **Declared errata:** the registry declares 13 defect(s) in the published reference material — 6 with a specification-derived correction, 7 documented without one, since no intended reading can be inferred ([OMG issues](../project/omg-issues.md), `tools/oracle/errata`). Every figure above is as published and stays the conformance statement; running the same oracles over the corrected text instead reports 559 of 958 files agreeing, 147 diagnostics ours alone and 2474 the reference's alone, 0 declared rows we are silent on, and 0 of 374 authored cases the reference alone rejects. The corrected figures are diagnostic only: an erratum never reclassifies a divergence category, and the published corpus is never edited.
 - **Self-assessed surface:** the action, state-machine and classifier-behavior rows have no external referee at all — the four refereed figures above cannot see them, because the pinned artifact evaluates expressions but executes neither actions nor state machines. [Spec compliance](https://runtime.opensysml.org/project/spec-compliance/) counts them.
 
 What these numbers cannot show: the OMG corpora are demonstrations rather than an official conformance suite; the differential is one-directional, comparing the diagnostics the two implementations report on the same files; the Xpect suites are the pilot authors' test intent rather than a certification oracle; and none of these is a percentage of the specification — no global compliance figure is claimed anywhere.

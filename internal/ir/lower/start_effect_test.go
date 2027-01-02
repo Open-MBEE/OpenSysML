@@ -134,6 +134,13 @@ func assertStart(t *testing.T, stmt Statement, target string) {
 	if got := exprText(effect.Target); got != target {
 		t.Errorf("start target = %q, want %q", got, target)
 	}
+	started := effect.Started
+	if started == nil || started.Text != target {
+		t.Fatalf("started = %+v, want the behavior %q settled at lowering", started, target)
+	}
+	if _, chained := effect.Target.(*ast.FeatureChainExpr); started.Chained != chained || chained != (started.Performer != 0) {
+		t.Errorf("started = %+v, want an object's expression exactly where one is named", started)
+	}
 	chain, ok := effect.targetExpr.(*ast.FeatureChainExpr)
 	if !ok || chain.Operand != effect.Target {
 		t.Errorf("start expression = %#v, want the chain reaching start through the target", effect.targetExpr)
