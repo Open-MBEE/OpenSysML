@@ -62,10 +62,13 @@ var ErrInvalidArgument = errors.New("invalid argument")
 // ErrUndeclared marks an operation the element's metaclass does not declare.
 var ErrUndeclared = errors.New("operation is not declared")
 
-// maxReads bounds the property reads of one invocation, and maxDepth its recursion.
+// maxReads bounds the property reads of one invocation, maxDepth its recursion and maxCalls the
+// operations it evaluates in all: a body that revisits a shared supertype once per path to it reads
+// nothing new, so only the count of calls bounds it.
 const (
 	maxReads = 200_000
 	maxDepth = 256
+	maxCalls = 1_000_000
 )
 
 // Arguments are an invocation's argument values by parameter name.
@@ -178,6 +181,7 @@ type call struct {
 	properties map[propertyKey][]Value
 	reads      int
 	depth      int
+	calls      int
 	err        error
 }
 
@@ -209,6 +213,9 @@ func (c *call) invoke(self Element, name string, a Arguments) []Value {
 	}
 	if chosen == nil {
 		return c.unsupported("%s has no evaluation of %s", self.Metaclass, name)
+	}
+	if c.calls++; c.calls > maxCalls {
+		return c.unsupported("the evaluation of %s takes more than %d operation calls", name, maxCalls)
 	}
 	if c.depth++; c.depth > maxDepth {
 		return c.unsupported("the evaluation of %s recurses deeper than %d calls", name, maxDepth)
