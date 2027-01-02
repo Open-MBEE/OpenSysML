@@ -196,7 +196,7 @@ func (ec *EvalContext) enclosingMachine() (*StateExecutor, bool) {
 // chain's prefixes denote, longest first. A chain opening on a state names
 // none, so the state is the enclosing machine's or the read object's own.
 func (ec *EvalContext) activityReceivers(base ast.Node, statePath []program.SymbolRef) []*Instance {
-	sym, named := ec.chainBaseSymbol(base)
+	sym, named := ec.chainBaseSymbol(ec.lowered(base))
 	if named && isStateSymbol(sym) {
 		return nil
 	}

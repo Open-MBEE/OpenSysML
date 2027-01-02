@@ -16,7 +16,7 @@ func (ec *EvalContext) transitionPayload(base ast.Node, parts []program.SymbolRe
 	if !ok {
 		return Value{}, false, nil
 	}
-	sym, ok := ec.chainBaseSymbol(base)
+	sym, ok := ec.chainBaseSymbol(ec.lowered(base))
 	if !ok {
 		return Value{}, false, nil
 	}
