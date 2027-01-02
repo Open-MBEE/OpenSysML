@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // scaleContext is a runtime over the standard library whose scope imports the
@@ -383,19 +383,19 @@ func TestPointsInQuantityOperators(t *testing.T) {
 		return v.Quantity()
 	}
 	warm, kelvin := quantity("26.85 [SI::'°C_abs']"), quantity("10.0 [K]")
-	if got, err := ctx.addQuantities(ast.OpAdd, warm, kelvin); err != nil || got.Quantity().String() != "36.85 ['°C_abs']" {
+	if got, err := ctx.addQuantities(program.OpAdd, warm, kelvin); err != nil || got.Quantity().String() != "36.85 ['°C_abs']" {
 		t.Errorf("warm + 10 K = %s, %v", FormatTraceValue(got), err)
 	}
-	if got, err := ctx.addQuantities(ast.OpSub, quantity("30.0 [SI::'°C_abs']"), quantity("20.0 [SI::'°C_abs']")); err != nil || got.Quantity().String() != "10.0 ['°C']" {
+	if got, err := ctx.addQuantities(program.OpSub, quantity("30.0 [SI::'°C_abs']"), quantity("20.0 [SI::'°C_abs']")); err != nil || got.Quantity().String() != "10.0 ['°C']" {
 		t.Errorf("30 °C_abs - 20 °C_abs = %s, %v", FormatTraceValue(got), err)
 	}
-	if _, err := ctx.addQuantities(ast.OpSub, kelvin, warm); !errors.Is(err, errScalePoint) {
+	if _, err := ctx.addQuantities(program.OpSub, kelvin, warm); !errors.Is(err, errScalePoint) {
 		t.Errorf("10 K - warm: err = %v, want errScalePoint", err)
 	}
-	if got, err := ctx.compareQuantities(ast.OpLt, quantity("300.0 [K]"), warm); err != nil || got.Const.Bool {
+	if got, err := ctx.compareQuantities(program.OpLt, quantity("300.0 [K]"), warm); err != nil || got.Const.Bool {
 		t.Errorf("300 K < warm = %v, %v; want false", got, err)
 	}
-	if got, err := ctx.equalQuantities(ast.OpEq, quantity("300.0 [K]"), warm); err != nil || !got.Const.Bool {
+	if got, err := ctx.equalQuantities(program.OpEq, quantity("300.0 [K]"), warm); err != nil || !got.Const.Bool {
 		t.Errorf("300 K == warm = %v, %v; want true", got, err)
 	}
 	if _, err := ctx.negateQuantity(warm); !errors.Is(err, errScalePoint) {

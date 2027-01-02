@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // Operators over points on a measurement scale (`26.85 [SI::'°C_abs']`): the affine
@@ -184,13 +185,13 @@ func (ctx *Context) onCyclicScale(val Value, scale *CoordinateFrame) (Value, err
 }
 
 // operatorText names an operator in a refusal: `operator '*'`.
-func operatorText(op ast.OperatorKind) string {
+func operatorText(op program.Operator) string {
 	return "operator '" + op.String() + "'"
 }
 
 // addQuantities is `+` or `-` over quantities, on the left one's reference: a value on a
 // cyclic ratio scale enters as the magnitude it is, and a result on that scale stays on it.
-func (ctx *Context) addQuantities(op ast.OperatorKind, left, right *Quantity) (Value, error) {
+func (ctx *Context) addQuantities(op program.Operator, left, right *Quantity) (Value, error) {
 	operands, cyclic, err := ctx.cyclicOperands(left, right)
 	if err != nil {
 		return Value{}, err
@@ -209,7 +210,7 @@ func (ctx *Context) addQuantities(op ast.OperatorKind, left, right *Quantity) (V
 
 // addOnReferences is `+` or `-` in the left unit for magnitudes; for points the
 // affine cases point ± difference, difference + point, point − point.
-func (ctx *Context) addOnReferences(op ast.OperatorKind, left, right *Quantity) (Value, error) {
+func (ctx *Context) addOnReferences(op program.Operator, left, right *Quantity) (Value, error) {
 	lscale, lpoint, err := ctx.pointOf(left)
 	if err != nil {
 		return Value{}, err
@@ -220,14 +221,14 @@ func (ctx *Context) addOnReferences(op ast.OperatorKind, left, right *Quantity) 
 	}
 	switch {
 	case !lpoint && !rpoint:
-		sum, err := semantics.AddQuantities(op, *left, *right, ctx.maxIntegerBits)
+		sum, err := semantics.AddQuantities(lower.OperatorKindOf(op), *left, *right, ctx.maxIntegerBits)
 		sum.Computed = true
 		return quantityResult(sum, err)
 	case lpoint && rpoint:
-		if op == ast.OpAdd && !ctx.isIntervalScale(lscale) {
+		if op == program.OpAdd && !ctx.isIntervalScale(lscale) {
 			return Value{}, ctx.notIntervalError(operatorText(op), lscale)
 		}
-		if op == ast.OpAdd {
+		if op == program.OpAdd {
 			return Value{}, ctx.pointError(operatorText(op), lscale,
 				fmt.Sprintf("two points have no sum; their difference `x - y` is a magnitude in %s, which a point adds", lscale.Scale.Unit))
 		}
@@ -235,7 +236,7 @@ func (ctx *Context) addOnReferences(op ast.OperatorKind, left, right *Quantity) 
 	case lpoint:
 		return ctx.offsetPoint(op, left, lscale, right)
 	default:
-		if op == ast.OpSub {
+		if op == program.OpSub {
 			return Value{}, ctx.pointError("subtracting a point from a magnitude", rscale,
 				fmt.Sprintf("a magnitude in %s minus a point is neither a point nor a magnitude; write `point - magnitude`", left.Unit))
 		}
@@ -245,7 +246,7 @@ func (ctx *Context) addOnReferences(op ast.OperatorKind, left, right *Quantity) 
 
 // offsetPoint moves a point along its scale by a difference: the difference is
 // expressed in the scale's unit and added to or taken from the point's magnitude.
-func (ctx *Context) offsetPoint(op ast.OperatorKind, point *Quantity, scale *CoordinateFrame, diff *Quantity) (Value, error) {
+func (ctx *Context) offsetPoint(op program.Operator, point *Quantity, scale *CoordinateFrame, diff *Quantity) (Value, error) {
 	if !ctx.isIntervalScale(scale) {
 		return Value{}, ctx.notIntervalError(operatorText(op), scale)
 	}
@@ -254,7 +255,7 @@ func (ctx *Context) offsetPoint(op ast.OperatorKind, point *Quantity, scale *Coo
 		return Value{}, fmt.Errorf("%w; a point on %s moves by a magnitude in its unit %s",
 			err, ctx.describeScale(scale), scale.Scale.Unit)
 	}
-	num, err := semantics.MagnitudeArith(op, point.Num, inUnit.Num, ctx.maxIntegerBits)
+	num, err := semantics.MagnitudeArith(lower.OperatorKindOf(op), point.Num, inUnit.Num, ctx.maxIntegerBits)
 	if err != nil {
 		return Value{}, err
 	}
@@ -265,16 +266,16 @@ func (ctx *Context) offsetPoint(op ast.OperatorKind, point *Quantity, scale *Coo
 // scale's unit; a point on another scale is carried onto the left scale first.
 func (ctx *Context) subtractPoints(left *Quantity, lscale *CoordinateFrame, right *Quantity, rscale *CoordinateFrame) (Value, error) {
 	if !ctx.isIntervalScale(lscale) {
-		return Value{}, ctx.notIntervalError(operatorText(ast.OpSub), lscale)
+		return Value{}, ctx.notIntervalError(operatorText(program.OpSub), lscale)
 	}
 	if !ctx.isIntervalScale(rscale) {
-		return Value{}, ctx.notIntervalError(operatorText(ast.OpSub), rscale)
+		return Value{}, ctx.notIntervalError(operatorText(program.OpSub), rscale)
 	}
 	onLeft, err := ctx.onScale(*right, lscale)
 	if err != nil {
 		return Value{}, err
 	}
-	num, err := semantics.MagnitudeArith(ast.OpSub, left.Num, onLeft.Num, ctx.maxIntegerBits)
+	num, err := semantics.MagnitudeArith(lower.OperatorKindOf(program.OpSub), left.Num, onLeft.Num, ctx.maxIntegerBits)
 	if err != nil {
 		return Value{}, err
 	}
@@ -417,19 +418,19 @@ func (ctx *Context) compareMagnitudes(left, right *Quantity) (int, error) {
 
 // compareQuantities is one of the four orderings over quantities, the right one
 // carried onto the left one's reference.
-func (ctx *Context) compareQuantities(op ast.OperatorKind, left, right *Quantity) (Value, error) {
+func (ctx *Context) compareQuantities(op program.Operator, left, right *Quantity) (Value, error) {
 	c, err := ctx.compareMagnitudes(left, right)
 	if err != nil {
 		return Value{}, err
 	}
 	switch op {
-	case ast.OpLt:
+	case program.OpLt:
 		return boolValue(c < 0), nil
-	case ast.OpLe:
+	case program.OpLe:
 		return boolValue(c <= 0), nil
-	case ast.OpGt:
+	case program.OpGt:
 		return boolValue(c > 0), nil
-	case ast.OpGe:
+	case program.OpGe:
 		return boolValue(c >= 0), nil
 	}
 	return Value{}, fmt.Errorf("%w: '%s' is not an ordering", errUnsupportedOperator, op)
@@ -437,7 +438,7 @@ func (ctx *Context) compareQuantities(op ast.OperatorKind, left, right *Quantity
 
 // equalQuantities is `==` or `!=` over quantities on the left one's reference;
 // incommensurable units are an error, not an inequality.
-func (ctx *Context) equalQuantities(op ast.OperatorKind, left, right *Quantity) (Value, error) {
+func (ctx *Context) equalQuantities(op program.Operator, left, right *Quantity) (Value, error) {
 	if ctx.cyclicLeads(left, right) {
 		left, right = right, left
 	}
@@ -445,11 +446,11 @@ func (ctx *Context) equalQuantities(op ast.OperatorKind, left, right *Quantity) 
 	if err != nil {
 		// A quantity with no value on a logarithmic scale equals none of its values, either way round.
 		if errors.As(err, &noScaleValueError{}) {
-			return boolValue(op == ast.OpNeq), nil
+			return boolValue(op == program.OpNeq), nil
 		}
 		return Value{}, err
 	}
-	return boolValue((c == 0) != (op == ast.OpNeq)), nil
+	return boolValue((c == 0) != (op == program.OpNeq)), nil
 }
 
 // cyclicLeads reports an equality of a logarithmic value with a cyclic one, which is made on

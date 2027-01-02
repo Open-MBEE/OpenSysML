@@ -8,8 +8,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -321,7 +322,7 @@ func denominatorDomain(v semantics.Value) error {
 // integersToRational is RationalFunctions::rat: the exact Rational numer/denum,
 // as `/` computes it.
 func integersToRational(ctx *Context, _ string, args []semantics.Value) (semantics.Value, error) {
-	q, err := semantics.RatArith(ast.OpDiv, args[0], args[1], ctx.maxIntegerBits)
+	q, err := semantics.RatArith(lower.OperatorKindOf(program.OpDiv), args[0], args[1], ctx.maxIntegerBits)
 	return q, integerSizeHint(err)
 }
 

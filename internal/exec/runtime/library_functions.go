@@ -9,9 +9,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -215,10 +216,10 @@ func registerStringFunctions() {
 	registerValueFunction("StringFunctions::+", []string{"x", "y"}, 2, stringConcat)
 	registerValueFunction("StringFunctions::Length", []string{"x"}, 1, stringLength)
 	registerValueFunction("StringFunctions::Substring", []string{"x", "lower", "upper"}, 3, stringSubstring)
-	registerValueFunction("StringFunctions::<", []string{"x", "y"}, 2, stringOrdering(ast.OpLt))
-	registerValueFunction("StringFunctions::>", []string{"x", "y"}, 2, stringOrdering(ast.OpGt))
-	registerValueFunction("StringFunctions::<=", []string{"x", "y"}, 2, stringOrdering(ast.OpLe))
-	registerValueFunction("StringFunctions::>=", []string{"x", "y"}, 2, stringOrdering(ast.OpGe))
+	registerValueFunction("StringFunctions::<", []string{"x", "y"}, 2, stringOrdering(program.OpLt))
+	registerValueFunction("StringFunctions::>", []string{"x", "y"}, 2, stringOrdering(program.OpGt))
+	registerValueFunction("StringFunctions::<=", []string{"x", "y"}, 2, stringOrdering(program.OpLe))
+	registerValueFunction("StringFunctions::>=", []string{"x", "y"}, 2, stringOrdering(program.OpGe))
 	registerValueFunction("StringFunctions::==", []string{"x", "y"}, 0, stringEquals)
 	registerValueFunction("StringFunctions::ToString", []string{"x"}, 1, stringToString)
 }
@@ -309,10 +310,10 @@ func limitAtInfinity(name string, values []semantics.Value) (semantics.Value, er
 		return semantics.Value{Kind: semantics.ValBool}, nil
 	case "RationalFunctions::rat":
 		// rat(numer, denum) is numer / denum, over an infinity as over an Integer.
-		return semantics.InfinityArith(ast.OpDiv, values[0], values[1])
+		return semantics.InfinityArith(lower.OperatorKindOf(program.OpDiv), values[0], values[1])
 	case "OpenSysMLMathFunctions::quotient":
 		// The quotient truncated toward zero: an infinity is whole, a vanishing one zero.
-		q, err := semantics.InfinityArith(ast.OpDiv, values[0], values[1])
+		q, err := semantics.InfinityArith(lower.OperatorKindOf(program.OpDiv), values[0], values[1])
 		if err != nil || q.IsInfinite() {
 			return q, err
 		}
@@ -1245,24 +1246,24 @@ func complexEquals(name string, _ *Context, args []Value) (Value, error) {
 // complexSum is ComplexFunctions::sum: the sum of the collection's elements, and
 // `rect(0.0, 0.0)` for an empty collection, as the library's `sum0` computes.
 func complexSum(name string, ctx *Context, args []Value) (Value, error) {
-	return ctx.aggregateComplex(name, args[0], ast.OpAdd)
+	return ctx.aggregateComplex(name, args[0], program.OpAdd)
 }
 
 // complexProduct is ComplexFunctions::product, with `rect(1.0, 0.0)` for an
 // empty collection, as the library's `product1` computes.
 func complexProduct(name string, ctx *Context, args []Value) (Value, error) {
-	return ctx.aggregateComplex(name, args[0], ast.OpMul)
+	return ctx.aggregateComplex(name, args[0], program.OpMul)
 }
 
 // aggregateComplex folds a collection under sum or product from its identity; like the
 // library's `reduce '+'`, only a collection holding a Complex (or none) folds to a Complex.
-func (ctx *Context) aggregateComplex(name string, collection Value, operator ast.OperatorKind) (Value, error) {
+func (ctx *Context) aggregateComplex(name string, collection Value, operator program.Operator) (Value, error) {
 	elements := elementsOf(collection)
 	if len(elements) > 0 && !holdsComplex(elements) {
-		return ctx.aggregate(name, []Value{collection}, operator, aggregateNumber)
+		return ctx.aggregate(name, []Value{collection}, lower.OperatorKindOf(operator), aggregateNumber)
 	}
 	acc := complex(0, 0)
-	if operator == ast.OpMul {
+	if operator == program.OpMul {
 		acc = 1
 	}
 	for _, elem := range elements {
@@ -1270,7 +1271,7 @@ func (ctx *Context) aggregateComplex(name string, collection Value, operator ast
 		if err != nil {
 			return Value{}, err
 		}
-		if operator == ast.OpMul {
+		if operator == program.OpMul {
 			acc *= z
 		} else {
 			acc += z
@@ -1315,15 +1316,15 @@ func concatStrings(x, y string) Value {
 
 // compareStrings applies one of StringFunctions' comparisons. UTF-8 orders bytes
 // as it orders code points, so Go's own comparison is character order.
-func compareStrings(op ast.OperatorKind, x, y string) (bool, error) {
+func compareStrings(op program.Operator, x, y string) (bool, error) {
 	switch op {
-	case ast.OpLt:
+	case program.OpLt:
 		return x < y, nil
-	case ast.OpLe:
+	case program.OpLe:
 		return x <= y, nil
-	case ast.OpGt:
+	case program.OpGt:
 		return x > y, nil
-	case ast.OpGe:
+	case program.OpGe:
 		return x >= y, nil
 	}
 	return false, fmt.Errorf("%w: '%s' does not order two strings", errUnsupportedOperator, op)
@@ -1419,7 +1420,7 @@ func stringSubstring(name string, ctx *Context, args []Value) (Value, error) {
 }
 
 // stringOrdering is one of StringFunctions' comparisons over two String[1].
-func stringOrdering(op ast.OperatorKind) libraryApply {
+func stringOrdering(op program.Operator) libraryApply {
 	return func(name string, _ *Context, args []Value) (Value, error) {
 		x, y, err := stringPair(name, args)
 		if err != nil {

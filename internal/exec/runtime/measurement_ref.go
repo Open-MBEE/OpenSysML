@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -180,14 +180,14 @@ func unitSymbolName(sym *symbols.Symbol) string {
 // composeMeasurementRefs is the unit a `*`, `/` or `**`/`^` (Real exponent) of
 // references names, as MeasurementRefCalculations declares; false for other
 // operands. A measurement scale is no unit factor: composing one is an error.
-func (ctx *Context) composeMeasurementRefs(op ast.OperatorKind, left, right Value) (Value, bool, error) {
+func (ctx *Context) composeMeasurementRefs(op program.Operator, left, right Value) (Value, bool, error) {
 	if left.Kind != ValMeasurementRef {
 		return Value{}, false, nil
 	}
 	x := left.MeasurementRef().Unit
 	var result Unit
 	switch op {
-	case ast.OpMul, ast.OpDiv:
+	case program.OpMul, program.OpDiv:
 		if right.Kind != ValMeasurementRef {
 			return Value{}, false, nil
 		}
@@ -195,12 +195,12 @@ func (ctx *Context) composeMeasurementRefs(op ast.OperatorKind, left, right Valu
 		if err := ctx.refuseScaleFactor(op, x, y); err != nil {
 			return Value{}, true, err
 		}
-		if op == ast.OpMul {
+		if op == program.OpMul {
 			result = Unit{Product: x.Product.Times(y.Product), Term: x.Term.Times(y.Term)}
 		} else {
 			result = Unit{Product: x.Product.DividedBy(y.Product), Term: x.Term.DividedBy(y.Term)}
 		}
-	case ast.OpPow:
+	case program.OpPow:
 		if right.Kind != ValConst || !right.Const.IsNumeric() {
 			return Value{}, false, nil
 		}
@@ -216,7 +216,7 @@ func (ctx *Context) composeMeasurementRefs(op ast.OperatorKind, left, right Valu
 }
 
 // refuseScaleFactor is the error for composing a unit from a measurement scale.
-func (ctx *Context) refuseScaleFactor(op ast.OperatorKind, units ...Unit) error {
+func (ctx *Context) refuseScaleFactor(op program.Operator, units ...Unit) error {
 	if ctx == nil || ctx.model == nil {
 		return nil
 	}

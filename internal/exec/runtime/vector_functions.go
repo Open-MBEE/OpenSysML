@@ -4,8 +4,9 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // ---------------------------------------------------------------------------
@@ -271,7 +272,7 @@ func sharedFrame(name string, v, w vectorOperand) (*CoordinateFrame, error) {
 
 // scaledFrame is the frame a vector over frame is over once scaled by x: the frame
 // itself for a number, else the frame composed with x's unit (`CoordinateFrame*`, `/`).
-func (ctx *Context) scaledFrame(name string, op ast.OperatorKind, frame *CoordinateFrame, x *Quantity) (*CoordinateFrame, error) {
+func (ctx *Context) scaledFrame(name string, op program.Operator, frame *CoordinateFrame, x *Quantity) (*CoordinateFrame, error) {
 	if frame == nil || x.Unit.None() {
 		return frame, nil
 	}
@@ -324,23 +325,23 @@ func isNumeric(v semantics.Value) bool {
 // elementArith applies an arithmetic operator to two numeric elements: two
 // Integers exactly, refused only beyond maxBits; a Real result outside its range
 // is reported rather than returned infinite.
-func elementArith(name string, op ast.OperatorKind, a, b semantics.Value, maxBits int64) (semantics.Value, error) {
-	if a.Kind == semantics.ValInt && b.Kind == semantics.ValInt && op != ast.OpDiv {
-		result, err := semantics.IntArith(op, a, b, maxBits)
+func elementArith(name string, op program.Operator, a, b semantics.Value, maxBits int64) (semantics.Value, error) {
+	if a.Kind == semantics.ValInt && b.Kind == semantics.ValInt && op != program.OpDiv {
+		result, err := semantics.IntArith(lower.OperatorKindOf(op), a, b, maxBits)
 		if err != nil {
 			return semantics.Value{}, fmt.Errorf("function %s: %w", name, integerSizeHint(err))
 		}
 		return result, nil
 	}
-	if a.IsExact() && b.IsExact() && op != ast.OpPow {
-		result, err := semantics.RatArith(op, a, b, maxBits)
+	if a.IsExact() && b.IsExact() && op != program.OpPow {
+		result, err := semantics.RatArith(lower.OperatorKindOf(op), a, b, maxBits)
 		if err != nil {
 			return semantics.Value{}, fmt.Errorf("function %s: %w", name, integerSizeHint(err))
 		}
 		return result, nil
 	}
 	if a.IsNumeric() && b.IsNumeric() {
-		res, ok := semantics.RealArith(op, toReal(a), toReal(b))
+		res, ok := semantics.RealArith(lower.OperatorKindOf(op), toReal(a), toReal(b))
 		if !ok {
 			return semantics.Value{}, fmt.Errorf(
 				"%w: function %s cannot combine its arguments", ErrTypeMismatch, name,
@@ -348,12 +349,12 @@ func elementArith(name string, op ast.OperatorKind, a, b semantics.Value, maxBit
 		}
 		return semantics.RealResult(res)
 	}
-	res, ok := semantics.EvalBinary(op, a, b)
+	res, ok := semantics.EvalBinary(lower.OperatorKindOf(op), a, b)
 	if !ok {
 		// A sum, difference or product of two numbers is declined only for leaving
 		// the Real range; anything else is an operator the arguments do not define.
 		switch op {
-		case ast.OpAdd, ast.OpSub, ast.OpMul:
+		case program.OpAdd, program.OpSub, program.OpMul:
 			if isNumeric(a) && isNumeric(b) {
 				return semantics.Value{}, fmt.Errorf(
 					"%w: function %s has a result outside the Real range",
@@ -422,7 +423,7 @@ func dimensionMismatch(name string, v, w vectorOperand) error {
 // combineElements applies an arithmetic operator elementwise to two vectors of
 // equal dimension, keeping the elements' kind as the library's declaration over
 // NumericalValue does: two Integer vectors give an Integer vector.
-func combineElements(name string, op ast.OperatorKind, v, w []semantics.Value, maxBits int64) ([]semantics.Value, error) {
+func combineElements(name string, op program.Operator, v, w []semantics.Value, maxBits int64) ([]semantics.Value, error) {
 	if len(v) != len(w) {
 		return nil, dimensionMismatch(name, vectorOperand{num: v}, vectorOperand{num: w})
 	}
@@ -439,7 +440,7 @@ func combineElements(name string, op ast.OperatorKind, v, w []semantics.Value, m
 
 // combineVectors is the elementwise sum or difference of two vectors; with a
 // vector quantity involved each axis is added as the scalar quantities are.
-func (ctx *Context) combineVectors(name string, op ast.OperatorKind, v, w vectorOperand) (Value, error) {
+func (ctx *Context) combineVectors(name string, op program.Operator, v, w vectorOperand) (Value, error) {
 	if !v.hasUnits() && !w.hasUnits() {
 		out, err := combineElements(name, op, v.num, w.num, ctx.maxIntegerBits)
 		if err != nil {
@@ -505,7 +506,7 @@ func vectorAdd(name string, ctx *Context, args []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return ctx.combineVectors(name, ast.OpAdd, v, w)
+	return ctx.combineVectors(name, program.OpAdd, v, w)
 }
 
 // vectorSubtract is VectorFunctions::'-' and 'cartesian-': the difference of two
@@ -523,7 +524,7 @@ func vectorSubtract(name string, ctx *Context, args []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return ctx.combineVectors(name, ast.OpSub, v, w)
+	return ctx.combineVectors(name, program.OpSub, v, w)
 }
 
 // negateVector is the vector that added to v gives the zero vector.
@@ -533,7 +534,7 @@ func (ctx *Context) negateVector(name string, v vectorOperand) (Value, error) {
 		for i, elem := range v.num {
 			zeros[i] = zeroLike(elem)
 		}
-		negated, err := combineElements(name, ast.OpSub, zeros, v.num, ctx.maxIntegerBits)
+		negated, err := combineElements(name, program.OpSub, zeros, v.num, ctx.maxIntegerBits)
 		if err != nil {
 			return Value{}, err
 		}
@@ -616,11 +617,11 @@ func scaleVector(name string, ctx *Context, scalar Value, scalarParam string, ve
 		return Value{}, err
 	}
 	if v.hasUnits() {
-		return ctx.scaleVectorQuantity(name, ast.OpMul, &Quantity{Num: x, Unit: semantics.UnitOne()}, v)
+		return ctx.scaleVectorQuantity(name, program.OpMul, &Quantity{Num: x, Unit: semantics.UnitOne()}, v)
 	}
 	scaled := make([]semantics.Value, v.dimension())
 	for i, elem := range v.num {
-		res, err := elementArith(name, ast.OpMul, x, elem, ctx.maxIntegerBits)
+		res, err := elementArith(name, program.OpMul, x, elem, ctx.maxIntegerBits)
 		if err != nil {
 			return Value{}, err
 		}
@@ -631,7 +632,7 @@ func scaleVector(name string, ctx *Context, scalar Value, scalarParam string, ve
 
 // scaleVectorQuantity multiplies or divides each axis of a vector by a scalar
 // quantity, composing the units as the scalar QuantityCalculations do.
-func (ctx *Context) scaleVectorQuantity(name string, op ast.OperatorKind, x *Quantity, v vectorOperand) (Value, error) {
+func (ctx *Context) scaleVectorQuantity(name string, op program.Operator, x *Quantity, v vectorOperand) (Value, error) {
 	if v.dimension() == 0 && !x.Unit.None() {
 		return Value{}, functionError(name, errEmptyVectorQuantity())
 	}
@@ -642,7 +643,7 @@ func (ctx *Context) scaleVectorQuantity(name string, op ast.OperatorKind, x *Qua
 	axes := make([]Value, v.dimension())
 	for i := range axes {
 		left, right := x, v.axis(i)
-		if op == ast.OpDiv {
+		if op == program.OpDiv {
 			left, right = v.axis(i), x
 		}
 		axis, err := ctx.scaleQuantities(op, left, right)
@@ -676,7 +677,7 @@ func scaleVectorByQuantity(name string, ctx *Context, scalar, vector Value) (Val
 	if err != nil {
 		return Value{}, err
 	}
-	return ctx.scaleVectorQuantity(name, ast.OpMul, x, v)
+	return ctx.scaleVectorQuantity(name, program.OpMul, x, v)
 }
 
 // vectorScalarDiv is VectorFunctions::vectorScalarDiv. The library defines it as
@@ -695,7 +696,7 @@ func vectorScalarDiv(name string, ctx *Context, args []Value) (Value, error) {
 		return Value{}, fmt.Errorf("%w: function %s divides by zero", ErrDivisionByZero, name)
 	}
 	if v.hasUnits() {
-		return ctx.scaleVectorQuantity(name, ast.OpDiv, &Quantity{Num: x, Unit: semantics.UnitOne()}, v)
+		return ctx.scaleVectorQuantity(name, program.OpDiv, &Quantity{Num: x, Unit: semantics.UnitOne()}, v)
 	}
 	quotients := make([]float64, v.dimension())
 	for i, elem := range v.num {
@@ -718,7 +719,7 @@ func vectorScalarQuantityDiv(name string, ctx *Context, args []Value) (Value, er
 	if toReal(x.Num) == 0 {
 		return Value{}, fmt.Errorf("%w: function %s divides by zero", ErrDivisionByZero, name)
 	}
-	return ctx.scaleVectorQuantity(name, ast.OpDiv, x, v)
+	return ctx.scaleVectorQuantity(name, program.OpDiv, x, v)
 }
 
 // vectorInner is the inner product of two vectors of equal dimension, keeping the
@@ -737,13 +738,13 @@ func vectorInner(name string, ctx *Context, args []Value) (Value, error) {
 	if v.hasUnits() || w.hasUnits() {
 		return ctx.innerQuantity(name, v, w)
 	}
-	products, err := combineElements(name, ast.OpMul, v.num, w.num, ctx.maxIntegerBits)
+	products, err := combineElements(name, program.OpMul, v.num, w.num, ctx.maxIntegerBits)
 	if err != nil {
 		return Value{}, err
 	}
 	sum := semantics.Value{Kind: semantics.ValInt}
 	for _, product := range products {
-		next, err := elementArith(name, ast.OpAdd, sum, product, ctx.maxIntegerBits)
+		next, err := elementArith(name, program.OpAdd, sum, product, ctx.maxIntegerBits)
 		if err != nil {
 			return Value{}, err
 		}
@@ -775,7 +776,7 @@ func (ctx *Context) innerQuantity(name string, v, w vectorOperand) (Value, error
 		if err := ctx.refusePoints(name, scaleNotAFactor, v.axis(i), w.axis(i)); err != nil {
 			return Value{}, functionError(name, err)
 		}
-		product, err := quantityResult(semantics.ScaleQuantities(ast.OpMul, *v.axis(i), *w.axis(i), ctx.maxIntegerBits))
+		product, err := quantityResult(semantics.ScaleQuantities(lower.OperatorKindOf(program.OpMul), *v.axis(i), *w.axis(i), ctx.maxIntegerBits))
 		if err != nil {
 			return Value{}, functionError(name, err)
 		}
@@ -784,7 +785,7 @@ func (ctx *Context) innerQuantity(name string, v, w vectorOperand) (Value, error
 			sum = term
 			continue
 		}
-		added, err := ctx.addQuantities(ast.OpAdd, sum, term)
+		added, err := ctx.addQuantities(program.OpAdd, sum, term)
 		if err != nil {
 			return Value{}, functionError(name, err)
 		}
@@ -914,24 +915,24 @@ func isVectorKind(val Value) bool {
 
 // vectorArithmetic is operator notation over a vector operand, bound to the
 // VectorFunctions or VectorCalculations operator the operand kinds select.
-func (ctx *Context) vectorArithmetic(op ast.OperatorKind, left, right Value) (Value, bool, error) {
+func (ctx *Context) vectorArithmetic(op program.Operator, left, right Value) (Value, bool, error) {
 	lv, rv := isVectorKind(left), isVectorKind(right)
 	if !lv && !rv {
 		return Value{}, false, nil
 	}
 	args := []Value{left, right}
 	switch op {
-	case ast.OpAdd:
+	case program.OpAdd:
 		if lv && rv {
 			val, err := vectorAdd("VectorFunctions::'+'", ctx, args)
 			return val, true, err
 		}
-	case ast.OpSub:
+	case program.OpSub:
 		if lv && rv {
 			val, err := vectorSubtract("VectorFunctions::'-'", ctx, args)
 			return val, true, err
 		}
-	case ast.OpMul:
+	case program.OpMul:
 		switch {
 		case lv && rv:
 			val, err := vectorInner("VectorFunctions::inner", ctx, args)
@@ -949,7 +950,7 @@ func (ctx *Context) vectorArithmetic(op ast.OperatorKind, left, right Value) (Va
 			val, err := scalarVectorMult("VectorFunctions::scalarVectorMult", ctx, args)
 			return val, true, err
 		}
-	case ast.OpDiv:
+	case program.OpDiv:
 		switch {
 		case lv && right.Kind == ValQuantity:
 			val, err := vectorScalarQuantityDiv("VectorCalculations::vectorScalarQuantityDiv", ctx, args)
@@ -1040,7 +1041,7 @@ func (ctx *Context) sumVectors(name string, coll []vectorOperand) (Value, error)
 		if err != nil {
 			return Value{}, err
 		}
-		if acc, err = ctx.combineVectors(name, ast.OpAdd, left, v); err != nil {
+		if acc, err = ctx.combineVectors(name, program.OpAdd, left, v); err != nil {
 			return Value{}, err
 		}
 	}

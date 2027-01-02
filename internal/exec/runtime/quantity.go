@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -173,18 +175,18 @@ func quantityOperands(left, right Value) (*Quantity, *Quantity, bool) {
 
 // scaleQuantities is a product or quotient in the composed unit (`10 [m] / 2 [s]` is `5 ['m/s']`):
 // a point is refused, a cyclic value is its magnitude, and its multiple by a number stays on its scale.
-func (ctx *Context) scaleQuantities(op ast.OperatorKind, left, right *Quantity) (Value, error) {
+func (ctx *Context) scaleQuantities(op program.Operator, left, right *Quantity) (Value, error) {
 	operands, cyclic, err := ctx.ratioOperands(operatorText(op), scaleNotAFactor, left, right)
 	if err != nil {
 		return Value{}, err
 	}
-	val, err := ctx.coherentResult(semantics.ScaleQuantities(op, *operands[0], *operands[1], ctx.maxIntegerBits))
+	val, err := ctx.coherentResult(semantics.ScaleQuantities(lower.OperatorKindOf(op), *operands[0], *operands[1], ctx.maxIntegerBits))
 	switch {
 	case err != nil:
 		return Value{}, err
 	case cyclic[0] != nil && right.Unit.None():
 		return ctx.onCyclicScale(val, cyclic[0])
-	case cyclic[1] != nil && left.Unit.None() && op == ast.OpMul:
+	case cyclic[1] != nil && left.Unit.None() && op == program.OpMul:
 		return ctx.onCyclicScale(val, cyclic[1])
 	}
 	return val, nil
@@ -198,7 +200,7 @@ func (ctx *Context) powQuantity(base *Quantity, exponent semantics.Value) (Value
 	if !exponent.IsNumeric() {
 		return Value{}, fmt.Errorf("%w: exponent of a quantity is not a number", ErrTypeMismatch)
 	}
-	operands, _, err := ctx.ratioOperands(operatorText(ast.OpPow), scaleNotAFactor, base)
+	operands, _, err := ctx.ratioOperands(operatorText(program.OpPow), scaleNotAFactor, base)
 	if err != nil {
 		return Value{}, err
 	}

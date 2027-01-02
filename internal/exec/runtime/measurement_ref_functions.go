@@ -3,7 +3,7 @@ package runtime
 import (
 	"fmt"
 
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 )
 
 // measurementRefArg reads a ScalarMeasurementReference (MeasurementUnit) parameter.
@@ -61,13 +61,13 @@ func convertQuantity(name string, ctx *Context, args []Value) (Value, error) {
 
 // measurementRefArithmetic is MeasurementRefCalculations::'*', '/', '**' and '^'
 // over MeasurementUnits: the composed unit, as a quantity's unit composes.
-func measurementRefArithmetic(op ast.OperatorKind) libraryApply {
+func measurementRefArithmetic(op program.Operator) libraryApply {
 	return func(name string, ctx *Context, args []Value) (Value, error) {
 		x, y := soleElement(args[0]), soleElement(args[1])
 		if _, err := measurementRefArg(name, "x", x); err != nil {
 			return Value{}, err
 		}
-		if op == ast.OpPow {
+		if op == program.OpPow {
 			if _, err := scalarArg(name, "y", y); err != nil {
 				return Value{}, err
 			}

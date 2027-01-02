@@ -4,8 +4,9 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // scaleAnchor places a scale's zero on the reference it is defined against: a
@@ -162,7 +163,7 @@ func (ctx *Context) mappingAnchor(name string, scale *CoordinateFrame) (*scaleAn
 		return nil, fmt.Errorf("%w: %s: its quantityValueMapping maps %s to %s: %w",
 			ErrIncommensurableUnits, name, m.Mapped.String(), m.Reference.String(), err)
 	}
-	num, err := semantics.MagnitudeArith(ast.OpSub, m.Reference.Num, mappedOnSource.Num, ctx.maxIntegerBits)
+	num, err := semantics.MagnitudeArith(lower.OperatorKindOf(program.OpSub), m.Reference.Num, mappedOnSource.Num, ctx.maxIntegerBits)
 	if err != nil {
 		return nil, err
 	}
@@ -237,7 +238,7 @@ func (ctx *Context) toRatioReference(q Quantity) (Quantity, error) {
 		if err != nil {
 			return Quantity{}, fmt.Errorf("%w: %s: its unit %s: %w", ErrIncommensurableUnits, ctx.scaleName(scale), scale.Scale.Unit, err)
 		}
-		num, err := semantics.MagnitudeArith(ast.OpAdd, onSource.Num, anchor.origin.Num, ctx.maxIntegerBits)
+		num, err := semantics.MagnitudeArith(lower.OperatorKindOf(program.OpAdd), onSource.Num, anchor.origin.Num, ctx.maxIntegerBits)
 		if err != nil {
 			return Quantity{}, err
 		}
@@ -271,7 +272,7 @@ func (ctx *Context) onScale(q Quantity, scale *CoordinateFrame) (Quantity, error
 	if err != nil {
 		return Quantity{}, err
 	}
-	diff, err := semantics.MagnitudeArith(ast.OpSub, onSource.Num, anchor.origin.Num, ctx.maxIntegerBits)
+	diff, err := semantics.MagnitudeArith(lower.OperatorKindOf(program.OpSub), onSource.Num, anchor.origin.Num, ctx.maxIntegerBits)
 	if err != nil {
 		return Quantity{}, err
 	}

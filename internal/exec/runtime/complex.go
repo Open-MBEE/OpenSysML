@@ -5,8 +5,8 @@ import (
 	"math"
 	"math/cmplx"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -93,20 +93,20 @@ func complexOperands(left, right Value) (x, y complex128, ok bool) {
 
 // complexArithmetic applies an arithmetic operator to two complex numbers as the
 // ComplexFunctions declaration of the same name does; `%` has none.
-func complexArithmetic(op ast.OperatorKind, x, y complex128, left, right Value, span source.Span) (Value, error) {
+func complexArithmetic(op program.Operator, x, y complex128, left, right Value, span source.Span) (Value, error) {
 	switch op {
-	case ast.OpAdd:
+	case program.OpAdd:
 		return complexResult(x + y)
-	case ast.OpSub:
+	case program.OpSub:
 		return complexResult(x - y)
-	case ast.OpMul:
+	case program.OpMul:
 		return complexResult(x * y)
-	case ast.OpDiv:
+	case program.OpDiv:
 		if y == 0 {
 			return Value{}, ErrDivisionByZero
 		}
 		return complexResult(x / y)
-	case ast.OpPow:
+	case program.OpPow:
 		return complexPow(x, y)
 	}
 	return Value{}, &OperandTypeError{

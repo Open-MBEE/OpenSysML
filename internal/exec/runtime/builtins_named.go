@@ -27,9 +27,9 @@ func registerNamedOperatorBuiltins() {
 
 	builtins["ControlFunctions::if"] = builtinControlIf
 	builtins["ControlFunctions::??"] = builtinControlNullCoalesce
-	builtins["ControlFunctions::and"] = builtinControlLogical(ast.OpConditionalAnd)
-	builtins["ControlFunctions::or"] = builtinControlLogical(ast.OpConditionalOr)
-	builtins["ControlFunctions::implies"] = builtinControlLogical(ast.OpImplies)
+	builtins["ControlFunctions::and"] = builtinControlLogical(program.OpConditionalAnd)
+	builtins["ControlFunctions::or"] = builtinControlLogical(program.OpConditionalOr)
+	builtins["ControlFunctions::implies"] = builtinControlLogical(program.OpImplies)
 
 	builtins["NumericalFunctions::sum0"] = builtinNumericalSum0
 	builtins["NumericalFunctions::product1"] = builtinNumericalProduct1
@@ -119,7 +119,7 @@ func builtinControlNullCoalesce(ec *EvalContext, args []Value) (Value, error) {
 // first value decides alone where it can, and secondValue is evaluated only
 // where it cannot. secondValue is `[0..1]` while the result is `Boolean[1]`, so
 // a first value that does not decide reports an omitted second.
-func builtinControlLogical(op ast.OperatorKind) builtinFunc {
+func builtinControlLogical(op program.Operator) builtinFunc {
 	name := fmt.Sprintf("ControlFunctions::'%s'", op)
 	return func(ec *EvalContext, args []Value) (Value, error) {
 		if err := checkArity(name, args, 2); err != nil {
@@ -134,7 +134,7 @@ func builtinControlLogical(op ast.OperatorKind) builtinFunc {
 			if err != nil {
 				return Value{}, err
 			}
-			if decided, result := shortCircuit(lower.OperatorOf(op), l); decided {
+			if decided, result := shortCircuit(op, l); decided {
 				return boolValue(result), nil
 			}
 		}
@@ -146,7 +146,7 @@ func builtinControlLogical(op ast.OperatorKind) builtinFunc {
 		if err != nil {
 			return Value{}, err
 		}
-		return ec.ctx.combineBooleanValues(lower.OperatorOf(op), args[0], second)
+		return ec.ctx.combineBooleanValues(op, args[0], second)
 	}
 }
 
@@ -162,26 +162,26 @@ func builtinSequenceConcat(ec *EvalContext, args []Value) (Value, error) {
 // builtinNumericalSum0 is NumericalFunctions::sum0(collection, zero):
 // `collection->reduce '+' ?? zero`, so an empty collection is the zero given.
 func builtinNumericalSum0(ec *EvalContext, args []Value) (Value, error) {
-	return ec.ctx.aggregateWithIdentity("NumericalFunctions::sum0", "zero", args, ast.OpAdd)
+	return ec.ctx.aggregateWithIdentity("NumericalFunctions::sum0", "zero", args, program.OpAdd)
 }
 
 // builtinNumericalProduct1 is NumericalFunctions::product1(collection, one):
 // `collection->reduce '*' ?? one`.
 func builtinNumericalProduct1(ec *EvalContext, args []Value) (Value, error) {
-	return ec.ctx.aggregateWithIdentity("NumericalFunctions::product1", "one", args, ast.OpMul)
+	return ec.ctx.aggregateWithIdentity("NumericalFunctions::product1", "one", args, program.OpMul)
 }
 
 // aggregateWithIdentity folds a collection under op from its first element, and
 // answers the identity given for an empty one. The library asserts the identity
 // is one (`inv { isZero(zero) }`), so another value is reported.
-func (ctx *Context) aggregateWithIdentity(op, param string, args []Value, operator ast.OperatorKind) (Value, error) {
+func (ctx *Context) aggregateWithIdentity(op, param string, args []Value, operator program.Operator) (Value, error) {
 	if err := checkArity(op, args, 2); err != nil {
 		return Value{}, err
 	}
 	identity := args[1]
 	if !isIdentityElement(identity, operator) {
 		predicate := "isZero"
-		if operator == ast.OpMul {
+		if operator == program.OpMul {
 			predicate = "isUnit"
 		}
 		return Value{}, fmt.Errorf("%w: %s requires %s(%s), got %s",
@@ -190,14 +190,14 @@ func (ctx *Context) aggregateWithIdentity(op, param string, args []Value, operat
 	if len(elementsOf(args[0])) == 0 {
 		return identity, nil
 	}
-	return ctx.aggregate(op, args[:1], operator, aggregateNumber)
+	return ctx.aggregate(op, args[:1], lower.OperatorKindOf(operator), aggregateNumber)
 }
 
 // isIdentityElement reports whether val is the additive (0) or multiplicative
 // (1) identity of the numbers this runtime aggregates.
-func isIdentityElement(val Value, operator ast.OperatorKind) bool {
+func isIdentityElement(val Value, operator program.Operator) bool {
 	want := 0.0
-	if operator == ast.OpMul {
+	if operator == program.OpMul {
 		want = 1
 	}
 	switch val.Kind {

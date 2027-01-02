@@ -3,8 +3,8 @@ package runtime
 import (
 	"fmt"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // TensorCalculations: the calculations the library defines over a TensorQuantityValue's
@@ -276,7 +276,7 @@ func tensorShapeMismatch(name string, x, y tensorOperand) error {
 
 // combineTensors is '+' or '-' over two tensors of one shape, each component pair
 // added in the left component's unit.
-func (ctx *Context) combineTensors(name string, op ast.OperatorKind, x, y tensorOperand) (Value, error) {
+func (ctx *Context) combineTensors(name string, op program.Operator, x, y tensorOperand) (Value, error) {
 	if !equalInt64s(x.dims, y.dims) {
 		return Value{}, tensorShapeMismatch(name, x, y)
 	}
@@ -293,7 +293,7 @@ func (ctx *Context) combineTensors(name string, op ast.OperatorKind, x, y tensor
 
 // tensorAdditive is TensorCalculations::'+' and '-', two TensorQuantityValue[1]
 // parameters named x and y by their DataFunctions general.
-func tensorAdditive(op ast.OperatorKind) libraryApply {
+func tensorAdditive(op program.Operator) libraryApply {
 	return func(name string, ctx *Context, args []Value) (Value, error) {
 		x, err := readTensor(name, `"x"`, args[0])
 		if err != nil {
@@ -312,7 +312,7 @@ func tensorAdditive(op ast.OperatorKind) libraryApply {
 func (ctx *Context) scaleTensor(name string, x *Quantity, t tensorOperand) (Value, error) {
 	components := make([]Value, t.size())
 	for i := range components {
-		component, err := ctx.scaleQuantities(ast.OpMul, x, t.component(i))
+		component, err := ctx.scaleQuantities(program.OpMul, x, t.component(i))
 		if err != nil {
 			return Value{}, functionError(name, err)
 		}
@@ -358,19 +358,19 @@ func scalarQuantityTensorMult(scalarAt, tensorAt int) libraryApply {
 
 // tensorArithmetic is operator notation over a tensor quantity: `+`/`-` are
 // TensorCalculations', `*` by a number or scalar quantity its scalar products.
-func (ctx *Context) tensorArithmetic(op ast.OperatorKind, left, right Value) (Value, bool, error) {
+func (ctx *Context) tensorArithmetic(op program.Operator, left, right Value) (Value, bool, error) {
 	lt, rt := left.Kind == ValTensorQuantity, right.Kind == ValTensorQuantity
 	if !lt && !rt {
 		return Value{}, false, nil
 	}
 	args := []Value{left, right}
 	switch op {
-	case ast.OpAdd, ast.OpSub:
+	case program.OpAdd, program.OpSub:
 		if isTensorSubtypeKind(left) && isTensorSubtypeKind(right) {
 			val, err := tensorAdditive(op)("TensorCalculations::'"+op.String()+"'", ctx, args)
 			return val, true, err
 		}
-	case ast.OpMul:
+	case program.OpMul:
 		switch {
 		case lt && right.Kind == ValQuantity:
 			val, err := scalarQuantityTensorMult(1, 0)("TensorCalculations::TensorScalarQuantityMult", ctx, args)

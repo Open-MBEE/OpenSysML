@@ -4,8 +4,9 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // init registers the Quantities and Units domain library's calculation packages:
@@ -24,19 +25,19 @@ func registerQuantityCalculations() {
 	registerValueFunction("QuantityCalculations::isZero", []string{"x"}, 1, quantityPredicate(0))
 	registerValueFunction("QuantityCalculations::isUnit", []string{"x"}, 1, quantityPredicate(1))
 	registerValueFunction("QuantityCalculations::abs", []string{"x"}, 1, quantityMagnitudeUnary(numericAbs))
-	registerValueFunction("QuantityCalculations::+", []string{"x", "y"}, 1, quantityAdditive(ast.OpAdd))
-	registerValueFunction("QuantityCalculations::-", []string{"x", "y"}, 1, quantityAdditive(ast.OpSub))
-	registerValueFunction("QuantityCalculations::*", []string{"x", "y"}, 2, quantityMultiplicative(ast.OpMul))
-	registerValueFunction("QuantityCalculations::/", []string{"x", "y"}, 2, quantityMultiplicative(ast.OpDiv))
+	registerValueFunction("QuantityCalculations::+", []string{"x", "y"}, 1, quantityAdditive(program.OpAdd))
+	registerValueFunction("QuantityCalculations::-", []string{"x", "y"}, 1, quantityAdditive(program.OpSub))
+	registerValueFunction("QuantityCalculations::*", []string{"x", "y"}, 2, quantityMultiplicative(program.OpMul))
+	registerValueFunction("QuantityCalculations::/", []string{"x", "y"}, 2, quantityMultiplicative(program.OpDiv))
 	registerValueFunction("QuantityCalculations::**", []string{"x", "y"}, 2, quantityPower)
 	registerValueFunction("QuantityCalculations::^", []string{"x", "y"}, 2, quantityPower)
-	registerValueFunction("QuantityCalculations::<", []string{"x", "y"}, 2, quantityComparison(ast.OpLt))
-	registerValueFunction("QuantityCalculations::>", []string{"x", "y"}, 2, quantityComparison(ast.OpGt))
-	registerValueFunction("QuantityCalculations::<=", []string{"x", "y"}, 2, quantityComparison(ast.OpLe))
-	registerValueFunction("QuantityCalculations::>=", []string{"x", "y"}, 2, quantityComparison(ast.OpGe))
+	registerValueFunction("QuantityCalculations::<", []string{"x", "y"}, 2, quantityComparison(program.OpLt))
+	registerValueFunction("QuantityCalculations::>", []string{"x", "y"}, 2, quantityComparison(program.OpGt))
+	registerValueFunction("QuantityCalculations::<=", []string{"x", "y"}, 2, quantityComparison(program.OpLe))
+	registerValueFunction("QuantityCalculations::>=", []string{"x", "y"}, 2, quantityComparison(program.OpGe))
 	registerValueFunction("QuantityCalculations::==", []string{"x", "y"}, 2, quantityEquality)
-	registerValueFunction("QuantityCalculations::max", []string{"x", "y"}, 2, quantityExtremum(ast.OpGt))
-	registerValueFunction("QuantityCalculations::min", []string{"x", "y"}, 2, quantityExtremum(ast.OpLt))
+	registerValueFunction("QuantityCalculations::max", []string{"x", "y"}, 2, quantityExtremum(program.OpGt))
+	registerValueFunction("QuantityCalculations::min", []string{"x", "y"}, 2, quantityExtremum(program.OpLt))
 	registerValueFunction("QuantityCalculations::sqrt", []string{"x"}, 1, quantitySqrt)
 	registerValueFunction("QuantityCalculations::floor", []string{"x"}, 1, quantityMagnitudeUnary(floorToInteger))
 	registerValueFunction("QuantityCalculations::round", []string{"x"}, 1, quantityMagnitudeUnary(roundToInteger))
@@ -45,20 +46,20 @@ func registerQuantityCalculations() {
 	registerValueFunction("QuantityCalculations::ToRational", []string{"x"}, 1, quantityToRational)
 	registerValueFunction("QuantityCalculations::ToReal", []string{"x"}, 1, quantityToReal)
 	registerValueFunction("QuantityCalculations::ToDimensionOneValue", []string{"x"}, 1, toDimensionOneValue)
-	registerValueFunction("QuantityCalculations::sum", []string{"collection"}, 0, quantityAggregate(ast.OpAdd))
-	registerValueFunction("QuantityCalculations::product", []string{"collection"}, 0, quantityAggregate(ast.OpMul))
+	registerValueFunction("QuantityCalculations::sum", []string{"collection"}, 0, quantityAggregate(program.OpAdd))
+	registerValueFunction("QuantityCalculations::product", []string{"collection"}, 0, quantityAggregate(program.OpMul))
 	registerValueFunction("QuantityCalculations::ConvertQuantity", []string{"x", "targetMRef"}, 2, convertQuantity)
 }
 
 // registerMeasurementRefCalculations registers MeasurementRefCalculations over
 // the measurement reference and coordinate frame values.
 func registerMeasurementRefCalculations() {
-	registerValueFunction("MeasurementRefCalculations::*", []string{"x", "y"}, 2, measurementRefArithmetic(ast.OpMul))
-	registerValueFunction("MeasurementRefCalculations::/", []string{"x", "y"}, 2, measurementRefArithmetic(ast.OpDiv))
-	registerValueFunction("MeasurementRefCalculations::**", []string{"x", "y"}, 2, measurementRefArithmetic(ast.OpPow))
-	registerValueFunction("MeasurementRefCalculations::^", []string{"x", "y"}, 2, measurementRefArithmetic(ast.OpPow))
-	registerValueFunction("MeasurementRefCalculations::CoordinateFrame*", []string{"x", "y"}, 2, frameArithmetic(ast.OpMul))
-	registerValueFunction("MeasurementRefCalculations::CoordinateFrame/", []string{"x", "y"}, 2, frameArithmetic(ast.OpDiv))
+	registerValueFunction("MeasurementRefCalculations::*", []string{"x", "y"}, 2, measurementRefArithmetic(program.OpMul))
+	registerValueFunction("MeasurementRefCalculations::/", []string{"x", "y"}, 2, measurementRefArithmetic(program.OpDiv))
+	registerValueFunction("MeasurementRefCalculations::**", []string{"x", "y"}, 2, measurementRefArithmetic(program.OpPow))
+	registerValueFunction("MeasurementRefCalculations::^", []string{"x", "y"}, 2, measurementRefArithmetic(program.OpPow))
+	registerValueFunction("MeasurementRefCalculations::CoordinateFrame*", []string{"x", "y"}, 2, frameArithmetic(program.OpMul))
+	registerValueFunction("MeasurementRefCalculations::CoordinateFrame/", []string{"x", "y"}, 2, frameArithmetic(program.OpDiv))
 	registerValueFunction("MeasurementRefCalculations::ToString", []string{"x"}, 1, measurementRefToString)
 }
 
@@ -95,8 +96,8 @@ func registerTensorCalculations() {
 	registerValueFunction("TensorCalculations::[", []string{"elements", "mRef"}, 2, tensorOf)
 	registerValueFunction("TensorCalculations::isZeroTensorQuantity", []string{"x"}, 1, tensorIsZero)
 	registerValueFunction("TensorCalculations::isUnitTensorQuantity", []string{"x"}, 1, tensorIsUnit)
-	registerValueFunction("TensorCalculations::+", []string{"x", "y"}, 2, tensorAdditive(ast.OpAdd))
-	registerValueFunction("TensorCalculations::-", []string{"x", "y"}, 2, tensorAdditive(ast.OpSub))
+	registerValueFunction("TensorCalculations::+", []string{"x", "y"}, 2, tensorAdditive(program.OpAdd))
+	registerValueFunction("TensorCalculations::-", []string{"x", "y"}, 2, tensorAdditive(program.OpSub))
 	registerValueFunction("TensorCalculations::scalarTensorMult", []string{anonymous, anonymous}, 2, scalarTensorMult(0, 1))
 	registerValueFunction("TensorCalculations::TensorScalarMult", []string{anonymous, anonymous}, 2, scalarTensorMult(1, 0))
 	registerValueFunction("TensorCalculations::scalarQuantityTensorMult", []string{anonymous, anonymous}, 2, scalarQuantityTensorMult(0, 1))
@@ -216,14 +217,14 @@ func quantityMagnitudeUnary(apply func([]semantics.Value) (semantics.Value, erro
 
 // quantityAdditive is '+' or '-': the binary operator, or with y omitted the
 // unary one.
-func quantityAdditive(op ast.OperatorKind) libraryApply {
+func quantityAdditive(op program.Operator) libraryApply {
 	return func(name string, ctx *Context, args []Value) (Value, error) {
 		x, err := quantityArg(name, "x", args[0])
 		if err != nil {
 			return Value{}, err
 		}
 		if argumentOmitted(args[1]) {
-			if op == ast.OpSub {
+			if op == program.OpSub {
 				val, err := ctx.negateQuantity(x)
 				return val, functionError(name, err)
 			}
@@ -239,7 +240,7 @@ func quantityAdditive(op ast.OperatorKind) libraryApply {
 }
 
 // quantityMultiplicative is '*' or '/', composing the operands' units.
-func quantityMultiplicative(op ast.OperatorKind) libraryApply {
+func quantityMultiplicative(op program.Operator) libraryApply {
 	return func(name string, ctx *Context, args []Value) (Value, error) {
 		x, y, err := quantityArgs(name, args)
 		if err != nil {
@@ -265,7 +266,7 @@ func quantityPower(name string, ctx *Context, args []Value) (Value, error) {
 }
 
 // quantityComparison is one of the four orderings, in the left operand's unit.
-func quantityComparison(op ast.OperatorKind) libraryApply {
+func quantityComparison(op program.Operator) libraryApply {
 	return func(name string, ctx *Context, args []Value) (Value, error) {
 		x, y, err := quantityArgs(name, args)
 		if err != nil {
@@ -282,14 +283,14 @@ func quantityEquality(name string, ctx *Context, args []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	val, err := ctx.equalQuantities(ast.OpEq, x, y)
+	val, err := ctx.equalQuantities(program.OpEq, x, y)
 	return val, functionError(name, err)
 }
 
 // quantityExtremum is max (op '>') or min (op '<'): the winning operand as written,
 // `max(1 [m], 200 [cm])` being `200 [cm]`, and the first where the two are equal.
 // Its result names a unit, so unlike a comparison a bare zero adopts none here.
-func quantityExtremum(op ast.OperatorKind) libraryApply {
+func quantityExtremum(op program.Operator) libraryApply {
 	return func(name string, ctx *Context, args []Value) (Value, error) {
 		x, y, err := quantityArgs(name, args)
 		if err != nil {
@@ -313,11 +314,11 @@ func quantityExtremum(op ast.OperatorKind) libraryApply {
 }
 
 // flipOrdering is the strict ordering that holds of (x, y) when op holds of (y, x).
-func flipOrdering(op ast.OperatorKind) ast.OperatorKind {
-	if op == ast.OpGt {
-		return ast.OpLt
+func flipOrdering(op program.Operator) program.Operator {
+	if op == program.OpGt {
+		return program.OpLt
 	}
-	return ast.OpGt
+	return program.OpGt
 }
 
 // quantitySqrt is sqrt: the root of the magnitude in the root of the unit.
@@ -391,9 +392,9 @@ func toDimensionOneValue(name string, _ *Context, args []Value) (Value, error) {
 
 // quantityAggregate is sum or product over quantities, folded in the first element's
 // unit; an empty collection has no unit, so it is the dimensionless 0 or 1.
-func quantityAggregate(op ast.OperatorKind) libraryApply {
+func quantityAggregate(op program.Operator) libraryApply {
 	return func(name string, ctx *Context, args []Value) (Value, error) {
-		return ctx.aggregate(name, args, op, aggregateNumber)
+		return ctx.aggregate(name, args, lower.OperatorKindOf(op), aggregateNumber)
 	}
 }
 

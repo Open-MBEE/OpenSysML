@@ -3,6 +3,7 @@ package runtime
 import (
 	"fmt"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -122,8 +123,8 @@ func (ctx *Context) framedVectorQuantity(num []semantics.Value, frame *Coordinat
 // composeFrame is `frame * unit` or `frame / unit` (MeasurementRefCalculations::
 // 'CoordinateFrame*' and 'CoordinateFrame/'): the frame whose every axis is the
 // axis times or over the unit, of the same dimensions; false for other operands.
-func (ctx *Context) composeFrame(op ast.OperatorKind, left, right Value) (Value, bool, error) {
-	if left.Kind != ValCoordinateFrame || (op != ast.OpMul && op != ast.OpDiv) {
+func (ctx *Context) composeFrame(op program.Operator, left, right Value) (Value, bool, error) {
+	if left.Kind != ValCoordinateFrame || (op != program.OpMul && op != program.OpDiv) {
 		return Value{}, false, nil
 	}
 	frame := left.CoordinateFrame()
@@ -142,7 +143,7 @@ func (ctx *Context) composeFrame(op ast.OperatorKind, left, right Value) (Value,
 			return Value{}, true, fmt.Errorf("%w: MeasurementRefCalculations::'CoordinateFrame%s': axis %d of %s is on the measurement scale %s, whose points are not in a unit to compose",
 				errUnevaluableLibraryFunction, op.String(), i+1, frame.Name(), unitSymbolName(scale))
 		}
-		if op == ast.OpMul {
+		if op == program.OpMul {
 			axes[i] = Unit{Product: axis.Product.Times(unit.Product), Term: axis.Term.Times(unit.Term)}
 		} else {
 			axes[i] = Unit{Product: axis.Product.DividedBy(unit.Product), Term: axis.Term.DividedBy(unit.Term)}
@@ -161,7 +162,7 @@ func (ctx *Context) composeFrame(op ast.OperatorKind, left, right Value) (Value,
 
 // frameArithmetic is MeasurementRefCalculations::'CoordinateFrame*' and
 // 'CoordinateFrame/' called by name: x a CoordinateFrame, y a MeasurementUnit.
-func frameArithmetic(op ast.OperatorKind) libraryApply {
+func frameArithmetic(op program.Operator) libraryApply {
 	return func(name string, ctx *Context, args []Value) (Value, error) {
 		x, y := soleElement(args[0]), soleElement(args[1])
 		if x.Kind != ValCoordinateFrame {

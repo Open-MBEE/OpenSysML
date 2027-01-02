@@ -7,7 +7,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -35,11 +34,11 @@ var operatorForms = []struct {
 }
 
 // operatorKinds maps each operator function's name to the operator it applies.
-var operatorKinds = map[string]ast.OperatorKind{
-	"+": ast.OpAdd, "-": ast.OpSub, "*": ast.OpMul, "/": ast.OpDiv, "%": ast.OpMod,
-	"**": ast.OpPow, "^": ast.OpPow,
-	"<": ast.OpLt, "<=": ast.OpLe, ">": ast.OpGt, ">=": ast.OpGe,
-	"not": ast.OpNot, "xor": ast.OpXor, "|": ast.OpOr, "&": ast.OpAnd,
+var operatorKinds = map[string]program.Operator{
+	"+": program.OpAdd, "-": program.OpSub, "*": program.OpMul, "/": program.OpDiv, "%": program.OpMod,
+	"**": program.OpPow, "^": program.OpPow,
+	"<": program.OpLt, "<=": program.OpLe, ">": program.OpGt, ">=": program.OpGe,
+	"not": program.OpNot, "xor": program.OpXor, "|": program.OpOr, "&": program.OpAnd,
 }
 
 // equalityForms are the `'=='` declarations, each over two [0..1] operands
@@ -63,11 +62,11 @@ func registerOperatorFunctions() {
 		}
 	}
 	for fqn, domain := range equalityForms {
-		registerValueFunction(fqn, []string{"x", "y"}, 0, equalityForm(ast.OpEq, domain))
+		registerValueFunction(fqn, []string{"x", "y"}, 0, equalityForm(program.OpEq, domain))
 	}
 	registerValueFunction("NaturalFunctions::/", []string{"x", "y"}, 2, naturalDivision)
 	undeterminedAware["NaturalFunctions::/"] = true
-	registerValueFunction("BaseFunctions::!=", []string{"x", "y"}, 0, equalityForm(ast.OpNeq, anyOperand))
+	registerValueFunction("BaseFunctions::!=", []string{"x", "y"}, 0, equalityForm(program.OpNeq, anyOperand))
 	registerValueFunction("BaseFunctions::===", []string{"x", "y"}, 0, identityForm(false, anyOperand))
 	registerValueFunction("DataFunctions::===", []string{"x", "y"}, 0, identityForm(false, dataOperand))
 	registerValueFunction("BaseFunctions::!==", []string{"x", "y"}, 0, identityForm(true, anyOperand))
@@ -167,7 +166,7 @@ func singleOperands(ctx *Context, name string, domain operandDomain, args []Valu
 
 // arithmeticForm is `'+'`, `'-'`, `'*'`, `'/'`, `'%'`, `'**'` and `'^'` as
 // functions; `'+'(x)` and `'-'(x)` are the unary sign operators.
-func arithmeticForm(op ast.OperatorKind, domain operandDomain) libraryApply {
+func arithmeticForm(op program.Operator, domain operandDomain) libraryApply {
 	return func(name string, ctx *Context, args []Value) (Value, error) {
 		if len(args) == 2 && argumentOmitted(args[1]) {
 			args = args[:1]
@@ -180,7 +179,7 @@ func arithmeticForm(op ast.OperatorKind, domain operandDomain) libraryApply {
 		if len(args) == 2 {
 			y = args[1]
 		}
-		val, err := ctx.arithmeticValues(lower.OperatorOf(op), args[0], y, source.Span{})
+		val, err := ctx.arithmeticValues(op, args[0], y, source.Span{})
 		return operatorResult(name, val, err)
 	}
 }
@@ -202,7 +201,7 @@ func naturalDivision(name string, ctx *Context, args []Value) (Value, error) {
 	x, y := args[0].Const, args[1].Const
 	if x.IsInfinite() || y.IsInfinite() {
 		// `* / n` is `*` and `n / *` is 0, both Naturals; `* / *` is undefined.
-		q, err := semantics.InfinityArith(ast.OpDiv, x, y)
+		q, err := semantics.InfinityArith(lower.OperatorKindOf(program.OpDiv), x, y)
 		if err == nil && !q.IsInfinite() {
 			q = semantics.IntValue(0)
 		}
@@ -213,7 +212,7 @@ func naturalDivision(name string, ctx *Context, args []Value) (Value, error) {
 		return Value{}, fmt.Errorf("%w: function %s: %s / 0", ErrDivisionByZero, name, x.FormatInt())
 	}
 	if rem.IntSign() != 0 {
-		q, _ := semantics.RatArith(ast.OpDiv, x, y, math.MaxInt64)
+		q, _ := semantics.RatArith(lower.OperatorKindOf(program.OpDiv), x, y, math.MaxInt64)
 		return Value{}, fmt.Errorf(
 			"%w: function %s has no Natural result for %s / %s; the quotient is %s",
 			semantics.ErrArithmeticDomain, name, x.FormatInt(), y.FormatInt(), q.FormatRational(),
@@ -224,20 +223,20 @@ func naturalDivision(name string, ctx *Context, args []Value) (Value, error) {
 }
 
 // comparisonForm is `'<'`, `'<='`, `'>'` and `'>='` as functions.
-func comparisonForm(op ast.OperatorKind, domain operandDomain) libraryApply {
+func comparisonForm(op program.Operator, domain operandDomain) libraryApply {
 	return func(name string, ctx *Context, args []Value) (Value, error) {
 		args, err := checkOperands(ctx, name, domain, args)
 		if err != nil {
 			return Value{}, err
 		}
-		val, err := ctx.comparisonValues(lower.OperatorOf(op), args[0], args[1], source.Span{})
+		val, err := ctx.comparisonValues(op, args[0], args[1], source.Span{})
 		return operatorResult(name, val, err)
 	}
 }
 
 // booleanForm is `'xor'`, `'|'` and `'&'` as functions; both operands are
 // given, so nothing is short-circuited.
-func booleanForm(op ast.OperatorKind, domain operandDomain) libraryApply {
+func booleanForm(op program.Operator, domain operandDomain) libraryApply {
 	return func(name string, ctx *Context, args []Value) (Value, error) {
 		args, err := checkOperands(ctx, name, domain, args)
 		if err != nil {
@@ -251,31 +250,31 @@ func booleanForm(op ast.OperatorKind, domain operandDomain) libraryApply {
 		if err != nil {
 			return Value{}, err
 		}
-		return combineBooleans(lower.OperatorOf(op), l, r)
+		return combineBooleans(op, l, r)
 	}
 }
 
 // unaryForm is `'not'` as a function.
-func unaryForm(op ast.OperatorKind, domain operandDomain) libraryApply {
+func unaryForm(op program.Operator, domain operandDomain) libraryApply {
 	return func(name string, ctx *Context, args []Value) (Value, error) {
 		args, err := checkOperands(ctx, name, domain, args)
 		if err != nil {
 			return Value{}, err
 		}
-		val, err := ctx.unaryValue(lower.OperatorOf(op), args[0])
+		val, err := ctx.unaryValue(op, args[0])
 		return operatorResult(name, val, err)
 	}
 }
 
 // equalityForm is `'=='` or `'!='` as a function; an omitted operand is null,
 // so two omitted operands are equal and an omitted one equals no value.
-func equalityForm(op ast.OperatorKind, domain operandDomain) libraryApply {
+func equalityForm(op program.Operator, domain operandDomain) libraryApply {
 	return func(name string, ctx *Context, args []Value) (Value, error) {
 		args, err := singleOperands(ctx, name, domain, args)
 		if err != nil {
 			return Value{}, err
 		}
-		val, err := ctx.equalityValues(lower.OperatorOf(op), args[0], args[1])
+		val, err := ctx.equalityValues(op, args[0], args[1])
 		return operatorResult(name, val, err)
 	}
 }
