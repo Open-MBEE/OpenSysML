@@ -2032,7 +2032,7 @@ func (e *StateExecutor) fireFrom(source program.StateID, trans *lower.Transition
 func (e *StateExecutor) taking(trans *lower.Transition, notes []RunNote) taken {
 	t := taken{exec: e, trans: e.firingTrans, notes: e.firingNotes, activeChoices: len(e.ctx.activeTransitionChoices)}
 	e.firingTrans, e.firingNotes = trans, notes
-	by := e.ctx.standingOfFor(e.self, e.ctx.model.expressionFootprint(trans.BodyScope, e.guardOf(trans.GuardID)), true)
+	by := e.ctx.standingOfFor(e.self, e.ctx.model.footprintOf(e.graph.Exprs, trans.GuardID, trans.BodyScope), true)
 	by = unionSerials(by, choiceSerialsOf(notes))
 	t.control = e.ctx.underControl(by)
 	return t

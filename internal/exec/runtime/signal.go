@@ -1244,7 +1244,7 @@ func (ctx *Context) send(ec *EvalContext, scope *symbols.Scope, conns []lower.Co
 		ctx.abandonCreationSince(mark, attached)
 		return err
 	}
-	msg.dependence = ctx.standingOf(ctx.model.expressionFootprint(scope, treeOf(ec.exprs, s.MessageID)), true)
+	msg.dependence = ctx.standingOf(ctx.model.footprintOf(ec.exprs, s.MessageID, scope), true)
 	receivers, err := ec.valuedReceivers(s)
 	if err != nil {
 		ctx.abandonCreationSince(mark, attached)
