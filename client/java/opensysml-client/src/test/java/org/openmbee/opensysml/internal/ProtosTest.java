@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.openmbee.opensysml.Diagnostic;
 import org.openmbee.opensysml.ElementProperties;
 import org.openmbee.opensysml.ElementRef;
+import org.openmbee.opensysml.OperationResult;
 import org.openmbee.opensysml.Instance;
 import org.openmbee.opensysml.InstancePaths;
 import org.openmbee.opensysml.Instantiation;
@@ -1350,6 +1351,77 @@ class ProtosTest {
                     .addValues(org.openmbee.opensysml.proto.ElementPropertyValue.newBuilder()))
             .build();
     assertThrows(IllegalArgumentException.class, () -> Protos.elementProperties(noValue));
+  }
+
+  @Test
+  void operationResultsAndArgumentsCarryEveryValueArm() {
+    var response =
+        org.openmbee.opensysml.proto.InvokeElementOperationResponse.newBuilder()
+            .setElement(
+                org.openmbee.opensysml.proto.ElementRef.newBuilder()
+                    .setId("e1")
+                    .setQualifiedName("Demo::Pair")
+                    .setMetaclass("PartDefinition"))
+            .setResult(
+                org.openmbee.opensysml.proto.ElementOperationResult.newBuilder()
+                    .setName("allSupertypes")
+                    .setDefiningClass("Type")
+                    .setMany(true)
+                    .addValues(
+                        org.openmbee.opensysml.proto.ElementPropertyValue.newBuilder()
+                            .setElement(
+                                org.openmbee.opensysml.proto.ElementRef.newBuilder()
+                                    .setId("e2")
+                                    .setQualifiedName("Demo::Unit")
+                                    .setMetaclass("PartDefinition"))))
+            .addExcludedDocuments(
+                org.openmbee.opensysml.proto.ExcludedDocument.newBuilder()
+                    .setDocument("c.sysml")
+                    .setError("c.sysml: 1 syntax error(s)"))
+            .build();
+    OperationResult result = Protos.operationResult(response);
+    assertEquals(new ElementRef("e1", "Demo::Pair", "PartDefinition"), result.element());
+    assertEquals("allSupertypes", result.name());
+    assertEquals("Type", result.definingClass());
+    assertTrue(result.many() && result.supported());
+    assertEquals(
+        List.of(new ElementRef("e2", "Demo::Unit", "PartDefinition")), result.elements());
+    assertEquals(1, result.excludedDocuments().size());
+
+    OperationResult refused =
+        Protos.operationResult(
+            org.openmbee.opensysml.proto.InvokeElementOperationResponse.newBuilder()
+                .setResult(
+                    org.openmbee.opensysml.proto.ElementOperationResult.newBuilder()
+                        .setName("evaluate")
+                        .setUnsupported("not evaluated"))
+                .build());
+    assertFalse(refused.supported());
+    assertTrue(refused.value().isEmpty());
+
+    var arguments =
+        Protos.operationArguments(
+            List.of(
+                OperationResult.Argument.elements("excludedTypes", "Demo::Pair", "e2"),
+                OperationResult.Argument.bool("excludeImplied", true),
+                OperationResult.Argument.text("visibility", "public"),
+                OperationResult.Argument.integer("upper", -1),
+                new OperationResult.Argument(
+                    "mixed",
+                    List.of(
+                        new ElementProperties.PropertyValue.Real(1.5),
+                        new ElementProperties.PropertyValue.Number("1e400")))));
+    assertEquals(
+        List.of("excludedTypes", "excludeImplied", "visibility", "upper", "mixed"),
+        arguments.stream().map(org.openmbee.opensysml.proto.ElementOperationArgument::getName).toList());
+    assertEquals(
+        List.of("Demo::Pair", "e2"),
+        arguments.get(0).getValuesList().stream().map(value -> value.getElement().getId()).toList());
+    assertTrue(arguments.get(1).getValues(0).getBoolValue());
+    assertEquals("public", arguments.get(2).getValues(0).getStringValue());
+    assertEquals(-1, arguments.get(3).getValues(0).getIntValue());
+    assertEquals(1.5, arguments.get(4).getValues(0).getRealValue());
+    assertEquals("1e400", arguments.get(4).getValues(1).getNumber());
   }
 
   @Test

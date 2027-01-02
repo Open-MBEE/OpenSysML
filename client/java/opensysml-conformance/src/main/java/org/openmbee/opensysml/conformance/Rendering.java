@@ -10,6 +10,7 @@ import org.openmbee.opensysml.Exploration;
 import org.openmbee.opensysml.FailureReason;
 import org.openmbee.opensysml.Instance;
 import org.openmbee.opensysml.InstancePaths;
+import org.openmbee.opensysml.OperationResult;
 import org.openmbee.opensysml.Outcome;
 import org.openmbee.opensysml.QueryElement;
 import org.openmbee.opensysml.RenderedView;
@@ -35,10 +36,13 @@ import org.openmbee.opensysml.proto.CheckViolation;
 import org.openmbee.opensysml.proto.CheckWitness;
 import org.openmbee.opensysml.proto.CalcOutput;
 import org.openmbee.opensysml.proto.ExplorationStatus;
+import org.openmbee.opensysml.proto.ElementOperationArgument;
+import org.openmbee.opensysml.proto.ElementOperationResult;
 import org.openmbee.opensysml.proto.ElementProperty;
 import org.openmbee.opensysml.proto.ElementPropertyValue;
 import org.openmbee.opensysml.proto.FeatureValue;
 import org.openmbee.opensysml.proto.GetElementPropertiesResponse;
+import org.openmbee.opensysml.proto.InvokeElementOperationResponse;
 import org.openmbee.opensysml.proto.InstancePath;
 import org.openmbee.opensysml.proto.InstancePathStep;
 import org.openmbee.opensysml.proto.InstancePathsResponse;
@@ -615,6 +619,52 @@ final class Rendering {
       builder.addProperties(property(property));
     }
     return builder.build();
+  }
+
+  /**
+   * What a metamodel operation returned.
+   *
+   * @param result the immutable result
+   * @return the generated answer
+   */
+  static InvokeElementOperationResponse operationResult(OperationResult result) {
+    ElementOperationResult.Builder rendered =
+        ElementOperationResult.newBuilder()
+            .setName(result.name())
+            .setDefiningClass(result.definingClass())
+            .setMany(result.many())
+            .setUnsupported(result.unsupported());
+    for (ElementProperties.PropertyValue value : result.values()) {
+      rendered.addValues(propertyValue(value));
+    }
+    return InvokeElementOperationResponse.newBuilder()
+        .setElement(elementRef(result.element()))
+        .setResult(rendered)
+        .build();
+  }
+
+  /**
+   * One argument of a metamodel operation, as the public API takes it.
+   *
+   * @param argument the generated argument
+   * @return the immutable argument
+   */
+  static OperationResult.Argument operationArgument(ElementOperationArgument argument) {
+    List<ElementProperties.PropertyValue> values = new ArrayList<>(argument.getValuesCount());
+    for (ElementPropertyValue value : argument.getValuesList()) {
+      values.add(
+          switch (value.getValueCase()) {
+            case ELEMENT ->
+                new ElementProperties.PropertyValue.Element(
+                    new ElementRef(value.getElement().getId(), "", ""));
+            case BOOL_VALUE -> new ElementProperties.PropertyValue.Bool(value.getBoolValue());
+            case INT_VALUE -> new ElementProperties.PropertyValue.Integer(value.getIntValue());
+            case REAL_VALUE -> new ElementProperties.PropertyValue.Real(value.getRealValue());
+            case NUMBER -> new ElementProperties.PropertyValue.Number(value.getNumber());
+            default -> new ElementProperties.PropertyValue.Text(value.getStringValue());
+          });
+    }
+    return new OperationResult.Argument(argument.getName(), values);
   }
 
   private static ElementProperty property(ElementProperties.Property property) {

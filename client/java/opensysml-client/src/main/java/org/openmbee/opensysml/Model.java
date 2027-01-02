@@ -17,6 +17,8 @@ import org.openmbee.opensysml.proto.ExecuteStateResponse;
 import org.openmbee.opensysml.proto.DocumentObject;
 import org.openmbee.opensysml.proto.GetElementPropertiesRequest;
 import org.openmbee.opensysml.proto.GetElementPropertiesResponse;
+import org.openmbee.opensysml.proto.InvokeElementOperationRequest;
+import org.openmbee.opensysml.proto.InvokeElementOperationResponse;
 import org.openmbee.opensysml.proto.GetInstanceRequest;
 import org.openmbee.opensysml.proto.GetInstanceResponse;
 import org.openmbee.opensysml.proto.GetSymbolRequest;
@@ -571,6 +573,64 @@ public final class Model {
       throw new ModelException(response.getError(), List.of());
     }
     return Protos.elementProperties(response);
+  }
+
+  /**
+   * Evaluates one operation the KerML or SysML metamodel declares on an element, by its
+   * specification name ({@code specializes}, {@code allSupertypes}, {@code inheritedMemberships},
+   * {@code resolve}, ...), over the model with its implied relationships included.
+   *
+   * @param element the element, named as {@link #elementProperties(String, String...)} names one
+   * @param operation the operation's specification name
+   * @param arguments the arguments by parameter name
+   * @return the returned values, or why there are none in {@link OperationResult#unsupported()}
+   * @throws SymbolNotFoundException if the model has no such element
+   * @throws ModelException if the element or an argument's element cannot be read
+   * @throws CapabilityException if the service does not advertise {@code element_operations}
+   * @throws ServiceException if the service does not hold this model
+   */
+  public OperationResult invokeOperation(
+      String element, String operation, OperationResult.Argument... arguments) {
+    return invokeOperation(Lookup.EITHER, element, operation, arguments);
+  }
+
+  /**
+   * Evaluates one metamodel operation on the element a string names as the stated kind.
+   *
+   * @param lookup a qualified name, an element form id or symbol id, or either (the legacy form)
+   * @param element the name or id
+   * @param operation the operation's specification name
+   * @param arguments the arguments by parameter name
+   * @return the returned values, or why there are none in {@link OperationResult#unsupported()}
+   * @throws SymbolNotFoundException if the model has no such element
+   * @throws ModelException if the element or an argument's element cannot be read
+   * @throws CapabilityException if the service does not advertise {@code element_operations}
+   * @throws ServiceException if the service does not hold this model
+   */
+  public OperationResult invokeOperation(
+      Lookup lookup, String element, String operation, OperationResult.Argument... arguments) {
+    Objects.requireNonNull(lookup, "lookup");
+    Objects.requireNonNull(element, "element");
+    Objects.requireNonNull(operation, "operation");
+    connection.capabilities().require(Capabilities.ELEMENT_OPERATIONS);
+    InvokeElementOperationResponse response =
+        connection.call(
+            "InvokeElementOperation",
+            InvokeElementOperationRequest.newBuilder()
+                .setModelHash(hash)
+                .setElementId(element)
+                .setLookup(lookupKind(lookup))
+                .setOperation(operation)
+                .addAllArguments(Protos.operationArguments(List.of(arguments)))
+                .build(),
+            InvokeElementOperationResponse.getDefaultInstance());
+    if (!response.getError().isEmpty()) {
+      if (response.getError().startsWith("element not found")) {
+        throw new SymbolNotFoundException(element, List.of());
+      }
+      throw new ModelException(response.getError(), List.of());
+    }
+    return Protos.operationResult(response);
   }
 
   /**

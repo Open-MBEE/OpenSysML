@@ -34,6 +34,7 @@ import org.openmbee.opensysml.Migration;
 import org.openmbee.opensysml.QueryOutcome;
 import org.openmbee.opensysml.MigrationEntry;
 import org.openmbee.opensysml.MigrationReport;
+import org.openmbee.opensysml.OperationResult;
 import org.openmbee.opensysml.Outcome;
 import org.openmbee.opensysml.Quantity;
 import org.openmbee.opensysml.Rational;
@@ -95,9 +96,12 @@ import org.openmbee.opensysml.ImportedValue;
 import org.openmbee.opensysml.ObservableComparison;
 import org.openmbee.opensysml.StatisticDifference;
 import org.openmbee.opensysml.proto.CompareResultsResponse;
+import org.openmbee.opensysml.proto.ElementOperationArgument;
+import org.openmbee.opensysml.proto.ElementOperationResult;
 import org.openmbee.opensysml.proto.ElementProperty;
 import org.openmbee.opensysml.proto.ElementPropertyValue;
 import org.openmbee.opensysml.proto.GetElementPropertiesResponse;
+import org.openmbee.opensysml.proto.InvokeElementOperationResponse;
 import org.openmbee.opensysml.proto.ImportDataResponse;
 import org.openmbee.opensysml.proto.ImportDiagramResponse;
 import org.openmbee.opensysml.proto.InstancePath;
@@ -759,6 +763,67 @@ public final class Protos {
         elementRef(response.getElement()),
         response.getPropertiesList().stream().map(Protos::property).toList(),
         excludedDocuments(response.getExcludedDocumentsList()));
+  }
+
+  /**
+   * What a metamodel operation returned.
+   *
+   * @param response the generated answer
+   * @return the immutable result
+   */
+  public static OperationResult operationResult(InvokeElementOperationResponse response) {
+    ElementOperationResult result = response.getResult();
+    return new OperationResult(
+        elementRef(response.getElement()),
+        result.getName(),
+        result.getDefiningClass(),
+        result.getMany(),
+        result.getValuesList().stream().map(Protos::propertyValue).toList(),
+        result.getUnsupported(),
+        excludedDocuments(response.getExcludedDocumentsList()));
+  }
+
+  /**
+   * An operation's arguments as the request carries them; an element is named by its id alone.
+   *
+   * @param arguments the arguments by parameter name
+   * @return the generated arguments
+   */
+  public static List<ElementOperationArgument> operationArguments(
+      List<OperationResult.Argument> arguments) {
+    List<ElementOperationArgument> out = new ArrayList<>(arguments.size());
+    for (OperationResult.Argument argument : arguments) {
+      ElementOperationArgument.Builder builder =
+          ElementOperationArgument.newBuilder().setName(argument.name());
+      for (ElementProperties.PropertyValue value : argument.values()) {
+        builder.addValues(argumentValue(value));
+      }
+      out.add(builder.build());
+    }
+    return out;
+  }
+
+  private static ElementPropertyValue argumentValue(ElementProperties.PropertyValue value) {
+    ElementPropertyValue.Builder builder = ElementPropertyValue.newBuilder();
+    if (value instanceof ElementProperties.PropertyValue.Element element) {
+      return builder
+          .setElement(
+              org.openmbee.opensysml.proto.ElementRef.newBuilder().setId(element.element().id()))
+          .build();
+    }
+    if (value instanceof ElementProperties.PropertyValue.Text text) {
+      return builder.setStringValue(text.value()).build();
+    }
+    if (value instanceof ElementProperties.PropertyValue.Bool bool) {
+      return builder.setBoolValue(bool.value()).build();
+    }
+    if (value instanceof ElementProperties.PropertyValue.Integer integer) {
+      return builder.setIntValue(integer.value()).build();
+    }
+    if (value instanceof ElementProperties.PropertyValue.Real real) {
+      return builder.setRealValue(real.value()).build();
+    }
+    return builder.setNumber(((ElementProperties.PropertyValue.Number) value).digits()).build();
   }
 
   private static ElementRef elementRef(org.openmbee.opensysml.proto.ElementRef reference) {
