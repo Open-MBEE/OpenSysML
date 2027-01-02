@@ -293,6 +293,22 @@ func (ctx *Context) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName
 	return sym, ok
 }
 
+// loweredRead is what lowering resolved the qualified name at reads to in scope, recorded for
+// the binding being made as that read: the record answers, so nothing is resolved here.
+func (ctx *Context) loweredRead(scope *symbols.Scope, at *program.Expr) (*symbols.Symbol, bool) {
+	sym := at.Ref.Sym
+	if ctx.recordingReads() {
+		parts := make([]string, len(at.Path))
+		for i, seg := range at.Path {
+			parts[i] = seg.Name
+		}
+		name := spelledName{parts: strings.Join(parts, segmentSeparator), global: at.Global}
+		denoted, renders := ctx.denotation(sym, sym != nil)
+		ctx.noteNameRead(scope, nameRead{query: queryQualified, name: name}, denoted, renders)
+	}
+	return sym, sym != nil
+}
+
 // resolveSegments is resolveQualified of the qualified name segments spell: a name a run
 // carries as text, so no segment is chained and the name is not global.
 func (ctx *Context) resolveSegments(scope *symbols.Scope, segments ...string) (*symbols.Symbol, bool) {
