@@ -1349,6 +1349,75 @@ pub mod element_property_value {
         Number(::prost::alloc::string::String),
     }
 }
+/// InvokeElementOperationRequest names one element of a parsed model, an operation its
+/// metaclass declares and the operation's arguments.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct InvokeElementOperationRequest {
+    #[prost(string, tag="1")]
+    pub model_hash: ::prost::alloc::string::String,
+    /// The element the operation is invoked on, as GetElementPropertiesRequest.element_id names it.
+    #[prost(string, tag="2")]
+    pub element_id: ::prost::alloc::string::String,
+    /// What element_id is, as GetElementPropertiesRequest.lookup states it.
+    #[prost(enumeration="LookupKind", tag="3")]
+    pub lookup: i32,
+    /// The operation's specification name ("inheritedMemberships"), as the element's metaclass
+    /// declares or inherits it.
+    #[prost(string, tag="4")]
+    pub operation: ::prost::alloc::string::String,
+    /// The arguments by parameter name. An omitted element, string or enumeration parameter is
+    /// null, an omitted collection empty; a Boolean or Integer parameter must be given.
+    #[prost(message, repeated, tag="5")]
+    pub arguments: ::prost::alloc::vec::Vec<ElementOperationArgument>,
+}
+/// ElementOperationArgument is the value of one parameter of an operation.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ElementOperationArgument {
+    /// The parameter's specification name ("excludedTypes").
+    #[prost(string, tag="1")]
+    pub name: ::prost::alloc::string::String,
+    /// The values: one for a single-valued parameter. An element is named by its ElementRef id, as
+    /// an answer carries it, or by its qualified_name when it has no id; an enumeration literal
+    /// ("public") and an UnlimitedNatural `*` (-1) are a string and an integer.
+    #[prost(message, repeated, tag="2")]
+    pub values: ::prost::alloc::vec::Vec<ElementPropertyValue>,
+}
+/// InvokeElementOperationResponse is the operation's result over the element.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct InvokeElementOperationResponse {
+    #[prost(message, optional, tag="1")]
+    pub element: ::core::option::Option<ElementRef>,
+    #[prost(message, optional, tag="2")]
+    pub result: ::core::option::Option<ElementOperationResult>,
+    /// Why there is no answer: the model, the element or an argument's element was not found, or
+    /// the element belongs to an excluded document.
+    #[prost(string, tag="3")]
+    pub error: ::prost::alloc::string::String,
+    /// The documents the model is read without, as GetElementPropertiesResponse.excluded_documents.
+    #[prost(message, repeated, tag="4")]
+    pub excluded_documents: ::prost::alloc::vec::Vec<ExcludedDocument>,
+}
+/// ElementOperationResult is what an operation returned.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ElementOperationResult {
+    /// The specification name ("inheritedMemberships").
+    #[prost(string, tag="1")]
+    pub name: ::prost::alloc::string::String,
+    /// The metaclass declaring the operation ("Type"); empty when the element's metaclass
+    /// declares no such operation.
+    #[prost(string, tag="2")]
+    pub defining_class: ::prost::alloc::string::String,
+    /// Whether the operation returns a collection; otherwise it has at most one value.
+    #[prost(bool, tag="3")]
+    pub many: bool,
+    /// The returned values in order; none for an empty collection or null.
+    #[prost(message, repeated, tag="4")]
+    pub values: ::prost::alloc::vec::Vec<ElementPropertyValue>,
+    /// Set when the operation has no answer: the metaclass declares no such operation, the
+    /// arguments do not fit its parameters, or OpenSysML cannot evaluate it here (and why).
+    #[prost(string, tag="5")]
+    pub unsupported: ::prost::alloc::string::String,
+}
 /// DiagnosticsRequest gets all diagnostics for a model
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct DiagnosticsRequest {
