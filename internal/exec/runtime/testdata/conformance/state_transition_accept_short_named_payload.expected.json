@@ -1,0 +1,25 @@
+{
+  "type": "state",
+  "events": [
+    {
+      "signal": "Warning",
+      "value": {
+        "type": "Integer",
+        "value": 3
+      }
+    }
+  ],
+  "finalState": "done",
+  "stateVisits": [
+    "start",
+    "idle",
+    "alerting",
+    "done"
+  ],
+  "outputs": {
+    "level": {
+      "type": "Integer",
+      "value": 3
+    }
+  }
+}
