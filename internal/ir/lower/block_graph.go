@@ -48,10 +48,10 @@ func (graph *ActionGraph) StatementList() ([]Statement, bool) {
 	return steps, true
 }
 
-// Declarations returns the attributes of the block's own flow as the statements declaring
-// them, which are no step of Steps or StatementList and run before those.
+// Declarations returns the attributes a nested block's flow holds as the statements declaring
+// them, to run before its Steps; the body around an Own flow declares that flow's itself.
 func (block Block) Declarations() []Statement {
-	if block.Graph == nil {
+	if block.Graph == nil || block.Own {
 		return nil
 	}
 	decls := make([]Statement, 0, len(block.Graph.Attributes))
