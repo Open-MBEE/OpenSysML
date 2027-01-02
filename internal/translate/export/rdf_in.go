@@ -414,12 +414,15 @@ type documentEnds struct {
 	noElement                          [2]bool
 	// relatedElement holds the elements the document's relatedElement lists.
 	relatedElement []rdf.Term
+	// sourceMember holds a succession the document itself states the member it sequences from for.
+	sourceMember bool
 }
 
 // documentEndsOf returns what a graph states of the ends of its successions and flows, before it is normalized.
 func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[string]documentEnds {
 	stated := map[string]documentEnds{}
 	var owners map[rdf.Term]rdf.Term
+	elementForm := externalElementForm(graph)
 	lists := func(subject rdf.Term, ends *documentEnds) {
 		ends.noRelatedFeature = !graph.HasProperty(subject, rdf.SysML+pRelatedFeature) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedFeature)
 		ends.noRelatedElement = !graph.HasProperty(subject, rdf.SysML+pRelatedElement) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedElement)
@@ -457,7 +460,8 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 		}
 		_, references := endReferences(graph, metaclasses, subject)
 		for i, referenced := range references {
-			if element[i] || element[1-i] || feature[1-i] || listed && related >= 2 || referenced == references[1-i] {
+			// This mapping's own graph names an end that relates no element by a literal, never by an element.
+			if !elementForm || element[i] || element[1-i] || feature[1-i] || listed && related >= 2 || referenced == references[1-i] {
 				continue
 			}
 			if metaclasses[references[1-i]] == "" {
@@ -470,6 +474,7 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 			ends.unrelated[i] = owned && owner != owners[subject] && listed
 		}
 		lists(subject, &ends)
+		ends.sourceMember = graph.HasProperty(subject, rdf.OpenSysML+xSourceMember)
 		ends.noElement = [2]bool{!element[0], !element[1]}
 		stated[subject.Value] = ends
 	}

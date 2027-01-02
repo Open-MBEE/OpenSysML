@@ -2629,8 +2629,10 @@ func (d *decoder) impliedSource(el, from, thenDone *element) error {
 	target, _ := d.successionEnd(el, 1)
 	// A `then` written after a `then done;` sequences from `done`.
 	afterDone := thenDone != nil && stated.Equal(firstIRI(d.graph, rdf.IRI(thenDone.iri), pTargetFeature))
-	// A graph stating the features the succession relates and no source feature has none to sequence from.
-	derives := d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+pRelatedFeature)
+	// A graph stating the features the succession relates and no source feature has none to sequence from,
+	// unless it states the member itself.
+	derives := d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+pRelatedFeature) &&
+		!d.documentEnds[el.iri].sourceMember
 	other, known := d.byIRI[stated.Value]
 	sibling := known && other.owner == el.owner
 	if states && sibling && !stated.Equal(target) && !afterDone && !d.namesMember(stated, from) && !d.reachedByNameOf(other, from) ||
