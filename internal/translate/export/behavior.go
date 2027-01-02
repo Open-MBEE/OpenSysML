@@ -1863,16 +1863,27 @@ func (d *decoder) endPastNamesake(el *element, end rdf.Term, index int) error {
 		// features) it lists; one that lists neither does not show it.
 		// Beside an undeclared end the lists hold a target either way, and a source unless its end owns a multiplicity.
 		document := d.documentEnds[el.iri]
+		unlisted := false
 		if !document.unrelated[index] || document.besideUndeclared[index].Value != "" && index == 0 && !d.endsOwnMultiplicity(el) {
-			if listed, stated := d.endListed(el, end); listed || !stated {
+			listed, stated := d.endListed(el, end)
+			// One that lists neither does not show it. A name reaching more than one element is written qualified,
+			// which gives the ends a multiplicity; without one the end relates its element where the document states
+			// that element or its source feature, or the other end names something declared.
+			if listed || !stated && !d.endsOwnMultiplicity(el) &&
+				(!document.noElement[index] || index == 0 && document.sourceFeature || !document.otherUndeclared[index]) {
 				return nil
 			}
+			unlisted = !stated
 		}
 		for _, member := range target.owner.children {
 			if member != target && d.sharesDeclaredName(member, target) {
+				note := fmt.Sprintf("its end names <%s>, a member of another body, by a name <%s> of that body declares too, so the name reaches more than one element", end.Value, member.iri)
+				if unlisted {
+					note += "; the document lists neither its related features nor its related elements, so it does not show whether one of its ends relates an element"
+				}
 				return &UnsupportedError{
 					What: fmt.Sprintf("the succession <%s>", el.iri),
-					Note: fmt.Sprintf("its end names <%s>, a member of another body, by a name <%s> of that body declares too, so the name reaches more than one element", end.Value, member.iri),
+					Note: note,
 				}
 			}
 		}

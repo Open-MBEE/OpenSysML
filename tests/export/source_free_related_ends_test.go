@@ -139,7 +139,6 @@ func TestEndPastNamesakeReadsBackFromInterchangeWithoutRelatedLists(t *testing.T
 	readsBackWithout(t, []string{
 		`package T { action b; part b; action c; action s { first b then c; } }`,
 		`package T { action b; package b; action s { action c; first b then c; then done; } }`,
-		`package T { action b; part def b; action s { action c; succession l first c then b; } }`,
 	}, "Succession", []string{
 		"relatedFeature relatedElement", "relatedFeature relatedElement source", "relatedFeature relatedElement target sourceFeature",
 		"relatedFeature relatedElement source target sourceFeature targetFeature",
@@ -244,18 +243,15 @@ func TestEndBesideStartAndUndeclaredEndIsRefusedFromInterchangeWithoutItsElement
 	}
 }
 
-// A limit: with both related lists left out, a document no longer shows that an end relates no element. An
-// end whose qualified name reaches two elements, refused while either list is stated, is then the document of
-// the end that relates the first of them and is written so; a message end named as a `first` of its body
-// names its member is written with the name of the outer action.
+// A limit: with both related lists left out, a document no longer shows that an end relates no element: a
+// message end named as a `first` of its body names its member, refused while either list is stated, is then
+// written with the name of the outer action.
 func TestUnrelatedEndIsWrittenRelatedFromInterchangeWithoutRelatedLists(t *testing.T) {
 	t.Parallel()
 	for _, limit := range []struct {
 		model, prefix string
 		ids           []export.IDForm
 	}{
-		{`package T { action b; part b; action s { perform c; first T::b then c; then done; action a; } }`, "Succession", []export.IDForm{export.IDQualifiedName, export.IDUUID}},
-		{`package T { action <b>; part b; action s { merge a; then done; first c then T::b; } }`, "Succession", []export.IDForm{export.IDQualifiedName}},
 		{`package T { item def I; action <c> cc; action s { action b; message of I from b to c; first c; } }`, "Flow", []export.IDForm{export.IDUUID}},
 		{`package T { item def I; action c { in y; } action s { action b { out x; } message of I from b to c; first c; } }`, "Flow", []export.IDForm{export.IDUUID}},
 	} {
@@ -271,6 +267,48 @@ func TestUnrelatedEndIsWrittenRelatedFromInterchangeWithoutRelatedLists(t *testi
 				if _, _, err := convert.ModelNotation("m.json", document, convert.FormatAPIJSON, nil); err != nil {
 					t.Errorf("%s (%v) without %q: want the end written as one that relates its element, got %v", limit.model, id, drop, err)
 				}
+			}
+		}
+	}
+}
+
+// A limit: an end written with a qualified name that reaches two elements relates none, and with both
+// related lists left out its document is the one of a succession whose end relates the first of them, where
+// that is written `succession` or with a qualified name too. The reader refuses both and says why; the end
+// written with the plain name, whose ends own no multiplicity, reads back.
+func TestEndPastNamesakeIsRefusedFromInterchangeWithoutRelatedListsWhereQualified(t *testing.T) {
+	t.Parallel()
+	for _, pair := range [][2]string{
+		{`package T { action b; part def b; action s { action c; succession l first c then b; } }`, `package T { action b; part def b; action s { action c; succession l first c then T::b; } }`},
+		{`package T { action b; part b; action s { action c; succession first b then c; } }`, `package T { action b; part b; action s { action c; first T::b then c; } }`},
+	} {
+		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
+			for _, drop := range []string{"relatedFeature relatedElement", "relatedFeature relatedElement source target sourceFeature targetFeature"} {
+				related, _ := withoutSuccessionProperties(t, id, pair[0], drop)
+				unrelated, _ := withoutSuccessionProperties(t, id, pair[1], drop)
+				var left, right any
+				if err := json.Unmarshal(related, &left); err != nil {
+					t.Fatal(err)
+				}
+				if err := json.Unmarshal(unrelated, &right); err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(left, right) {
+					t.Errorf("%s (%v) without %q is not the document of %s", pair[0], id, drop, pair[1])
+				}
+				_, _, err := convert.ModelNotation("m.json", related, convert.FormatAPIJSON, nil)
+				if err == nil || !strings.Contains(err.Error(), "does not show whether one of its ends relates an element") {
+					t.Errorf("%s (%v) without %q: want the refusal of a document that does not show the end, got %v", pair[0], id, drop, err)
+				}
+			}
+			// Either list stated, the document shows which it is.
+			stated, _ := withoutSuccessionProperties(t, id, pair[0], "relatedFeature")
+			if _, _, err := convert.ModelNotation("m.json", stated, convert.FormatAPIJSON, nil); err != nil {
+				t.Errorf("%s (%v) without relatedFeature: refused: %v", pair[0], id, err)
+			}
+			stated, _ = withoutSuccessionProperties(t, id, pair[1], "relatedFeature")
+			if _, _, err := convert.ModelNotation("m.json", stated, convert.FormatAPIJSON, nil); err == nil {
+				t.Errorf("%s (%v) without relatedFeature: written, where the document relates no element by the end", pair[1], id)
 			}
 		}
 	}
