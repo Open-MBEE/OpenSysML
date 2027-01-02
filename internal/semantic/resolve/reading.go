@@ -30,6 +30,11 @@ func (rd Reading) Symbol() (*symbols.Symbol, bool) {
 	return rd.sym, rd.ok
 }
 
+// resolution is the reading as the answer to a lookup.
+func (rd Reading) resolution() resolution {
+	return resolution{sym: rd.sym, ok: rd.ok}
+}
+
 // Part returns the element segment i named, as PartSymbol does for a written name.
 func (rd Reading) Part(i int) (*symbols.Symbol, bool) {
 	if i < 0 || i >= len(rd.parts) || rd.parts[i] == nil {

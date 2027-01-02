@@ -220,6 +220,8 @@ type Resolver struct {
 	// columnChains is nonzero while a Column's expression argument resolves:
 	// a chain there may be a member path on the row, not a document reference.
 	columnChains int
+	// elsewhere is nonzero while names are read in scopes their reader chose (see Elsewhere).
+	elsewhere int
 	// allVisible is nonzero while the target of an `import all` (or of an
 	// expose) is resolved, which reaches every membership, not the visible ones.
 	allVisible int
@@ -837,6 +839,9 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 	// A filter that skips the naming target or the borrowed name is the one qn's own
 	// site resolves it under, so its answer is qn's and replaces an unfiltered one.
 	cacheMain := hide == nil || hide.skipNamingTarget || hide.skipBorrowedName
+	if r.elsewhere > 0 && hide == nil {
+		return r.found(r.ReadQualified(scope, qn).resolution())
+	}
 	if res, done := r.memoizedQualified(qn, hide, cacheMain); done {
 		return r.found(res)
 	}
@@ -882,6 +887,9 @@ func filteredKey(qn *ast.QualifiedName, hide *refFilter) filteredMemoKey {
 // memoizedQualified is the settled answer for qn under hide, when one is kept.
 func (r *Resolver) memoizedQualified(qn *ast.QualifiedName, hide *refFilter, cacheMain bool) (resolution, bool) {
 	if cacheMain {
+		if r.elsewhere > 0 {
+			return resolution{}, false
+		}
 		res, done := r.memo[qn]
 		if !done && hide == nil && r.missedAside[qn] {
 			return resolution{}, true
@@ -951,7 +959,7 @@ func (r *Resolver) ResolveName(scope *symbols.Scope, name string, at ast.Node) (
 		r.aside(func() { sym, ok = r.ResolveName(scope, name, at) })
 		return sym, ok
 	}
-	if at != nil {
+	if at != nil && r.elsewhere == 0 {
 		if res, done := r.memo[at]; done {
 			return r.found(res)
 		}
@@ -1149,7 +1157,7 @@ func (r *Resolver) modeKey(at ast.Node, hide *refFilter) (modeMemoKey, bool) {
 // condition's names were resolved: those lookups are unfiltered (see
 // InCondition), and an ordinary reference must not inherit an unjudged answer.
 func (r *Resolver) memoize(at ast.Node, res resolution) {
-	if at == nil || r.inCondition > 0 {
+	if at == nil || r.inCondition > 0 || r.elsewhere > 0 {
 		return
 	}
 	journalNew(r, r.memo, at, at)
@@ -1165,6 +1173,15 @@ func (r *Resolver) memoizeFeatureChain(scope *symbols.Scope, fc *ast.FeatureChai
 	key := featureChainKey{scope: scope, node: fc}
 	journalNew(r, r.featureChains, key, fc)
 	r.featureChains[key] = res
+}
+
+// Elsewhere runs f reading names in scopes f's caller chose, as an expression evaluated away
+// from where it is written does. A written name keeps one answer, that of the scope it is
+// written in (KerML §8.2.3.5.4), so f's reads neither take that answer nor leave one.
+func (r *Resolver) Elsewhere(f func()) {
+	r.elsewhere++
+	defer func() { r.elsewhere-- }()
+	f()
 }
 
 // InCondition runs the resolution of a filter condition's own names, which its

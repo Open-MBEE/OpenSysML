@@ -1,0 +1,1 @@
+- **A run no longer decides what a written name resolves to.** Selecting a call during a run typed its arguments in the scope the run evaluates them in and kept those answers for the written names, so a later reader in the scope the name is written in took them: the closed form of a model whose `for` sequence names its own loop variable differed when written after a run.
