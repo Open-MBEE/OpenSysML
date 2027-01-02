@@ -294,17 +294,17 @@ func (x lowered) chain() (lowered, []program.SymbolRef) {
 
 // chainTree is the tree of a chain, which the readers of a state's activity split.
 func (x lowered) chainTree() *ast.FeatureChainExpr {
-	n, _ := x.entry.Tree.(*ast.FeatureChainExpr)
+	n, _ := x.tree().(*ast.FeatureChainExpr)
 	return n
 }
 
 // name is the name a reference was written as, which the model's own members are read by.
-func (x lowered) name() *ast.QualifiedName { return ast.AsQualifiedName(x.entry.Tree) }
+func (x lowered) name() *ast.QualifiedName { return ast.AsQualifiedName(x.tree()) }
 
 // reference is the name of a feature reference, nil for any other expression; the
 // resolver memoizes what it resolves to by this node.
 func (x lowered) reference() *ast.QualifiedName {
-	if n, ok := x.entry.Tree.(*ast.FeatureReference); ok {
+	if n, ok := x.tree().(*ast.FeatureReference); ok {
 		return n.Name
 	}
 	return nil
