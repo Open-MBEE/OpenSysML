@@ -119,3 +119,32 @@ func TestEvalCountsOutputsNoRunWrites(t *testing.T) {
 		}
 	}
 }
+
+// TestEvalCountsOutputsSubsettingAnother checks that outputs no run wrote, subsetting an attribute of an exact
+// count, are among its values through the model, however many they may be.
+func TestEvalCountsOutputsSubsettingAnother(t *testing.T) {
+	for _, features := range []struct {
+		name, declared string
+		size           int
+	}{
+		{"alone", "action run : Run;", 2},
+		{"optional", "action run : Run [0..1];", 2},
+		{"filled", "action run : Run [2]; action s : Run :> run; action u : Run :> run;", 4},
+	} {
+		for _, output := range []string{"[0..1]", "[*]", "[1]", "[1..2]"} {
+			t.Run(features.name+"/"+output, func(t *testing.T) {
+				s := NewSession()
+				submitModel(t, s, `package Demo {
+	private import ScalarValues::*;
+	action def Run { attribute o : Integer [2]; out attribute y : Integer `+output+` :> o; first start; then done; }
+	part def Holder { `+features.declared+` }
+	part holder : Holder;
+	action go { first start; then perform holder.run; then done; }
+}`)
+				metaOK(t, s, "%action Demo::go")
+				metaOK(t, s, "%continue")
+				wants(t, evalOK(t, s, "SequenceFunctions::size(Demo::holder.run.o)"), fmt.Sprintf("= %d", features.size))
+			})
+		}
+	}
+}

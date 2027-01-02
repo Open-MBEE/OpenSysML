@@ -375,7 +375,8 @@ func TestRuntimeRobustnessUnwrittenAttributesOfRuns(t *testing.T) {
 		parameter = "out attribute o : Integer [0..1]; attribute v : Integer :> o = 5;"
 		short     = "attribute o : Integer [3]; attribute v : Integer :> o = 5;"
 		several   = "attribute o : Wide [0..*]; attribute v : Pair :> o; attribute w : Pair :> o;"
-		unbound   = "attribute o : Integer [2]; out attribute w : Integer [0..1] :> o;"
+		deep      = "attribute o : Pair [0..*]; attribute v : Pair :> o; attribute w : Pair :> o; attribute x : Pair :> o;"
+		redefined = "KIND def Sub :> Run { attribute :>> o : Pair [2]; attribute v : Pair :> o; } "
 		filled    = "KIND run : Run [2]; KIND s : Run :> run; KIND u : Run :> run;"
 		room      = "KIND run : Run [0..*]; KIND s : Run :> run;"
 	)
@@ -411,12 +412,31 @@ func TestRuntimeRobustnessUnwrittenAttributesOfRuns(t *testing.T) {
 		{"several/nested/filled", several, filled, "size(c.run.o.a) == 8", CheckExhaustive},
 		{"several/nested/filled/wrong", several, filled, "size(c.run.o.a) == 4", CheckViolation},
 		{"several/nested/optional", several, "KIND run : Run [0..1];", "size(c.run.o.a) == 4", CheckExhaustive},
-		{"unbound/alone", unbound, "KIND run : Run;", "size(c.run.o) == 2", CheckExhaustive},
-		{"unbound/filled", unbound, filled, "size(c.run.o) == 4", CheckExhaustive},
-		{"unbound/filled/wrong", unbound, filled, "size(c.run.o) == 2", CheckViolation},
-		{"unbound/optional", unbound, "KIND run : Run [0..1];", "size(c.run.o) == 2", CheckExhaustive},
-		{"unbound/several/filled", "attribute o : Integer [1..3]; out attribute w : Integer [0..1] :> o; attribute v : Integer :> o = 5;", filled, "size(c.run.o) == 2", CheckExhaustive},
-		{"unbound/any/filled", "attribute o : Integer [0..*]; out attribute w : Integer [0..1] :> o;", filled, "isEmpty(c.run.o)", CheckExhaustive},
+		{"several/nested/short/filled", "attribute o : Pair [2]; attribute v : Pair :> o;", filled, "size(c.run.o.a) == 8", CheckExhaustive},
+		{"several/nested/short/optional", "attribute o : Pair [2]; attribute v : Pair :> o;", "KIND run : Run [0..1];", "size(c.run.o.a) == 4", CheckExhaustive},
+		{"several/nested/twice/filled", deep, filled, "size(c.run.o.q.a) == 12", CheckExhaustive},
+		{"several/nested/twice/optional", deep, "KIND run : Run [0..1];", "size(c.run.o.q.a) == 6", CheckExhaustive},
+		{"several/nested/redefined/filled", "attribute o : Pair [2];", redefined + "KIND run : Sub [2]; KIND s : Sub :> run; KIND u : Sub :> run;", "size(c.run.o.a) == 8", CheckExhaustive},
+		{"several/nested/redefined/optional", "attribute o : Pair [2];", redefined + "KIND run : Sub [0..1];", "size(c.run.o.a) == 4", CheckExhaustive},
+		{"unbound/out/alone", "attribute o : Integer [2]; out attribute w : Integer [0..1] :> o;", "KIND run : Run;", "size(c.run.o) == 2", CheckExhaustive},
+		{"unbound/out/filled", "attribute o : Integer [2]; out attribute w : Integer [0..1] :> o;", filled, "size(c.run.o) == 4", CheckExhaustive},
+		{"unbound/out/filled/wrong", "attribute o : Integer [2]; out attribute w : Integer [0..1] :> o;", filled, "size(c.run.o) == 2", CheckViolation},
+		{"unbound/out/optional", "attribute o : Integer [2]; out attribute w : Integer [0..1] :> o;", "KIND run : Run [0..1];", "size(c.run.o) == 2", CheckExhaustive},
+		{"unbound/out/valued/filled", "attribute o : Integer [1..3]; out attribute w : Integer [0..1] :> o; attribute v : Integer :> o = 5;", filled, "size(c.run.o) == 2", CheckExhaustive},
+		{"unbound/out/any/filled", "attribute o : Integer [0..*]; out attribute w : Integer [0..1] :> o;", filled, "isEmpty(c.run.o)", CheckExhaustive},
+		{"unbound/in/alone", "attribute o : Integer [2]; in attribute w : Integer [0..1] :> o;", "KIND run : Run;", "size(c.run.o) == 2", CheckExhaustive},
+		{"unbound/in/filled", "attribute o : Integer [2]; in attribute w : Integer [0..1] :> o;", filled, "size(c.run.o) == 4", CheckExhaustive},
+		{"unbound/in/filled/wrong", "attribute o : Integer [2]; in attribute w : Integer [0..1] :> o;", filled, "size(c.run.o) == 2", CheckViolation},
+		{"unbound/in/optional", "attribute o : Integer [2]; in attribute w : Integer [0..1] :> o;", "KIND run : Run [0..1];", "size(c.run.o) == 2", CheckExhaustive},
+		{"unbound/in/valued/filled", "attribute o : Integer [1..3]; in attribute w : Integer [0..1] :> o; attribute v : Integer :> o = 5;", filled, "size(c.run.o) == 2", CheckExhaustive},
+		{"unbound/in/any/filled", "attribute o : Integer [0..*]; in attribute w : Integer [0..1] :> o;", filled, "isEmpty(c.run.o)", CheckExhaustive},
+		{"unbound/inout/alone", "attribute o : Integer [2]; inout attribute w : Integer [0..1] :> o;", "KIND run : Run;", "size(c.run.o) == 2", CheckExhaustive},
+		{"unbound/inout/filled", "attribute o : Integer [2]; inout attribute w : Integer [0..1] :> o;", filled, "size(c.run.o) == 4", CheckExhaustive},
+		{"unbound/inout/filled/wrong", "attribute o : Integer [2]; inout attribute w : Integer [0..1] :> o;", filled, "size(c.run.o) == 2", CheckViolation},
+		{"unbound/inout/optional", "attribute o : Integer [2]; inout attribute w : Integer [0..1] :> o;", "KIND run : Run [0..1];", "size(c.run.o) == 2", CheckExhaustive},
+		{"unbound/inout/valued/filled", "attribute o : Integer [1..3]; inout attribute w : Integer [0..1] :> o; attribute v : Integer :> o = 5;", filled, "size(c.run.o) == 2", CheckExhaustive},
+		{"unbound/inout/any/filled", "attribute o : Integer [0..*]; inout attribute w : Integer [0..1] :> o;", filled, "isEmpty(c.run.o)", CheckExhaustive},
+		{"unbound/many/optional", "attribute o : Integer [2]; out attribute w : Integer [*] :> o;", "KIND run : Run [0..1];", "size(c.run.o) == 2", CheckExhaustive},
 	} {
 		for behavior, body := range map[string]string{
 			"action": "first start; then action raise { assign z := 1; } then done;",

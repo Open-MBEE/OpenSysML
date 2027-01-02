@@ -586,6 +586,11 @@ func (ec *EvalContext) unsetRunElements(run ownedRun, self *Instance, member *sy
 		held = append(held, elems...)
 	}
 	count, beside := ec.ctx.featureMultiplicity(member, nil), fewestOf(countOfAll(held))
+	// Values of an open count are among those an exact count leaves unset, not beside them.
+	if exact, ok := count.Exactly(); ok && beside <= exact {
+		held = slices.DeleteFunc(held, func(elem Value) bool { _, fixed := countOf(elem).Exactly(); return !fixed })
+		beside = fewestOf(countOfAll(held))
+	}
 	if short := fewestOf(count) - beside; short > 0 {
 		if _, exact := count.Exactly(); exact || !ec.modelReads(self) {
 			count = semantics.CountRange(short)
