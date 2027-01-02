@@ -443,6 +443,9 @@ func (h *calcStmtHost) runBlockFlow(engine *stmtEngine, block lower.Block) (stmt
 	}
 	if block.Stated {
 		if steps, ok := block.Graph.StatementList(); ok {
+			if err := engine.declareAttributes(block); err != nil {
+				return flowNext, err
+			}
 			return engine.runWithOrder(steps, block.Order)
 		}
 	}

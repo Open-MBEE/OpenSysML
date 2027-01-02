@@ -873,7 +873,14 @@ func (fc *funcCompiler) compileSteps(block lower.Block) ([]Stmt, error) {
 			}
 		}
 	}
-	return fc.compileBlock(block.Steps())
+	decls := block.Declarations()
+	for _, stmt := range decls {
+		// A `=` value follows what it reads, which a compiled declaration would not.
+		if d, ok := stmt.(lower.Declare); ok && d.Binding {
+			return nil, fc.unsupported(fmt.Sprintf("attribute %s bound with `=` in a body ordering its steps", d.Name))
+		}
+	}
+	return fc.compileBlock(append(decls, block.Steps()...))
 }
 
 func (fc *funcCompiler) compileBlock(stmts []lower.Statement) ([]Stmt, error) {

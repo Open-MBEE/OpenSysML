@@ -378,6 +378,14 @@ func (a Attribute) FeatureIn(scope *symbols.Scope) Feature {
 	}
 }
 
+// declareIn is the attribute as the statement declaring it in a block, its value read in scope.
+func (a Attribute) declareIn(scope *symbols.Scope) Declare {
+	return Declare{
+		Name: a.Name, value: a.value, ValueID: a.ValueID, Binding: a.Binding,
+		node: a.Node, Scope: scope, Symbol: a.Symbol,
+	}
+}
+
 // Valued reports whether the setting states a value.
 func (c RunToCompletion) Valued() bool { return c.value != nil }
 

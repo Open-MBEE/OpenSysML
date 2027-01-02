@@ -79,3 +79,30 @@ func TestReturnedParametersReadABodyExpressionOfAForLoopsCollectionWhereTheLoopI
 		t.Fatalf("returned parameters = %v, want xs", passed)
 	}
 }
+
+// An attribute declared by a body ordering its statements with `then` passes on the parameter it holds.
+func TestReturnedParametersReadTheAttributesOfAThenOrderedBody(t *testing.T) {
+	t.Parallel()
+	src := `
+		part def Thing;
+		calc def Pick {
+			in given : Thing;
+			in other : Thing;
+			ref kept : Thing;
+			if true {
+				attribute held = given;
+				assign kept := other;
+				then assign kept := held;
+			}
+			kept
+		}
+	`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "pick.sysml", parseAndBuild(t, src))
+	shape, err := ctx.calcShapeOf(findSymbolByName(idx.DocumentRoot("pick.sysml"), "Pick", ast.DefCalc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if passed := ctx.returnedParameters(shape); !passed["given"] || !passed["other"] {
+		t.Fatalf("returned parameters = %v, want given and other", passed)
+	}
+}
