@@ -1260,7 +1260,7 @@ func complexProduct(name string, ctx *Context, args []Value) (Value, error) {
 func (ctx *Context) aggregateComplex(name string, collection Value, operator program.Operator) (Value, error) {
 	elements := elementsOf(collection)
 	if len(elements) > 0 && !holdsComplex(elements) {
-		return ctx.aggregate(name, []Value{collection}, lower.OperatorKindOf(operator), aggregateNumber)
+		return ctx.aggregate(name, []Value{collection}, operator, aggregateNumber)
 	}
 	acc := complex(0, 0)
 	if operator == program.OpMul {

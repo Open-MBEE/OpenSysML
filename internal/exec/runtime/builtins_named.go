@@ -3,7 +3,6 @@ package runtime
 import (
 	"fmt"
 
-	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -190,7 +189,7 @@ func (ctx *Context) aggregateWithIdentity(op, param string, args []Value, operat
 	if len(elementsOf(args[0])) == 0 {
 		return identity, nil
 	}
-	return ctx.aggregate(op, args[:1], lower.OperatorKindOf(operator), aggregateNumber)
+	return ctx.aggregate(op, args[:1], operator, aggregateNumber)
 }
 
 // isIdentityElement reports whether val is the additive (0) or multiplicative

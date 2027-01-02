@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
@@ -394,7 +393,7 @@ func toDimensionOneValue(name string, _ *Context, args []Value) (Value, error) {
 // unit; an empty collection has no unit, so it is the dimensionless 0 or 1.
 func quantityAggregate(op program.Operator) libraryApply {
 	return func(name string, ctx *Context, args []Value) (Value, error) {
-		return ctx.aggregate(name, args, lower.OperatorKindOf(op), aggregateNumber)
+		return ctx.aggregate(name, args, op, aggregateNumber)
 	}
 }
 
