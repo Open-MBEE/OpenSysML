@@ -230,3 +230,51 @@ func TestPlaceholderGivesWayAcrossAnArchivesDocuments(t *testing.T) {
 		}
 	}
 }
+
+// featureRead is a model whose read of a feature is written as a placeholder: the object
+// read is not one of the feature's owner. box is the xmi:id of the class owning the feature.
+func featureRead(node, box string) []byte {
+	return secondModel(`
+    <packagedElement xmi:type="uml:Class" xmi:id="` + box + `" name="Box">
+      <ownedAttribute xmi:type="uml:Property" xmi:id="_val" name="val"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="_other" name="Other"/>
+    <packagedElement xmi:type="uml:Activity" xmi:id="_readIt" name="ReadIt">
+      <ownedParameter xmi:type="uml:Parameter" xmi:id="_x" name="x" type="_other" direction="in"/>
+      <node xmi:type="uml:ActivityParameterNode" xmi:id="_xNode" name="x" parameter="_x" type="_other"/>
+      <node xmi:type="uml:ReadStructuralFeatureAction" xmi:id="` + node + `" name="readNoObj" structuralFeature="_val">
+        <object xmi:type="uml:InputPin" xmi:id="_readObj" name="object" type="_other"/>
+      </node>
+      <edge xmi:type="uml:ObjectFlow" xmi:id="_flow" source="_xNode" target="_readObj"/>
+    </packagedElement>`)
+}
+
+// The placeholder of a feature read whose object has no v2 name gives way as any other: to
+// an xmi:id derived of its node's, and to a class of an archive with the node's xmi:id.
+func TestPlaceholderOfAFeatureReadGivesWay(t *testing.T) {
+	for _, suffix := range []string{"_om", "_p0", "_p0_p1"} {
+		derived := "_readFeat" + suffix
+		r := migrateProject(t, featureRead("_readFeat", derived), "p")
+		wantClean(t, "read.sysml", r)
+		wantGaveWay(t, r, derived, "_readFeat", derivedOf(derived))
+		table, idx := identityTable(t, r.Notation)
+		wantIdentity(t, table, idx, "Second::Box", derived, "p")
+	}
+	r := migrateProject(t, featureRead("_readFeat", "_box"), "p")
+	table, idx := identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "Second::ReadIt::readNoObj", "_readFeat", "p")
+
+	class := bytes.Replace(secondModel(`<packagedElement xmi:type="uml:Class" xmi:id="_shared" name="BlockB"/>`), []byte(`"_m2" name="Second"`), []byte(`"_m1" name="First"`), 1)
+	r = migrateProject(t, xmiArchive(t, class, featureRead("_shared", "_box")), "p")
+	wantClean(t, "archive.sysml", r)
+	wantConvertsWithDistinctIds(t, r)
+	noted := false
+	for _, e := range entriesFor(r, "_shared") {
+		noted = noted || strings.Contains(e.Note, "its xmi:id is not written as its identity: it is the xmi:id of another element as well")
+	}
+	if n := bytes.Count(r.Notation, []byte(`id = "_shared"`)); n != 1 || !noted {
+		t.Errorf("_shared is written %d times, want once, with a note on the node (%v): %+v", n, noted, entriesFor(r, "_shared"))
+	}
+	table, idx = identityTable(t, r.Notation)
+	wantIdentity(t, table, idx, "First::BlockB", "_shared", "p")
+}

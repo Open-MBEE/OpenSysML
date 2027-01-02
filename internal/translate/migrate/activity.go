@@ -2882,7 +2882,7 @@ func (a *activity) readFeature(n *sysmlv1.Element, name string) {
 				why = "the object whose " + a.m.nameOf(f) + " is read has no v2 name"
 			}
 			a.inert[n] = true
-			a.m.placeholders[n] = true
+			a.m.placeholders[n], a.m.givesWay[n] = true, true
 			a.m.w.lines(commentLines("not migrated: " + why))
 			a.m.add(n, Unmapped, name, why)
 			return
