@@ -1,16 +1,16 @@
 # exported-not-answered disagreements between the api-json export and GetElementProperties over the
-# committed examples, counted per metamodel property (Metaclass::property, the
+# corpora part of the examples sweep, counted per metamodel property (Metaclass::property, the
 # export's metaclass). Tab-separated: class, count, key of the clause in clauses.txt
 # (the side that is correct and the KerML/SysML clause it rests on).
-# TestExamplesSweep fails on a row not here, on a count above the one here, on a row
+# The sweep of this part fails on a row not here, on a count above the one here, on a row
 # here the run no longer produces, and on a ? key; a count that fell is re-recorded
 # with -update-agreement-ratchet.
-BindingConnectorAsUsage::isReference	16	symbol-44
-BindingConnectorAsUsage::isVariation	16	symbol-44
-BindingConnectorAsUsage::mayTimeVary	16	symbol-44
-BindingConnectorAsUsage::nestedReference	16	symbol-43
-BindingConnectorAsUsage::nestedUsage	16	symbol-43
-BindingConnectorAsUsage::usage	16	symbol-43
+BindingConnectorAsUsage::isReference	6	symbol-44
+BindingConnectorAsUsage::isVariation	6	symbol-44
+BindingConnectorAsUsage::mayTimeVary	6	symbol-44
+BindingConnectorAsUsage::nestedReference	6	symbol-43
+BindingConnectorAsUsage::nestedUsage	6	symbol-43
+BindingConnectorAsUsage::usage	6	symbol-43
 FlowUsage::directedUsage	6	symbol-43
 FlowUsage::isIndividual	6	symbol-43
 FlowUsage::isReference	6	symbol-44
@@ -25,11 +25,11 @@ MetadataUsage::mayTimeVary	10	symbol-44
 MetadataUsage::nestedReference	2	symbol-43
 MetadataUsage::nestedUsage	2	symbol-43
 MetadataUsage::portionKind	10	symbol-43
-ReferenceUsage::definition	49	symbol-44
-ReferenceUsage::isReference	172	symbol-44
-ReferenceUsage::isVariation	172	symbol-44
-ReferenceUsage::mayTimeVary	172	symbol-44
-ReferenceUsage::owningUsage	54	symbol-44
+ReferenceUsage::definition	30	symbol-44
+ReferenceUsage::isReference	124	symbol-44
+ReferenceUsage::isVariation	124	symbol-44
+ReferenceUsage::mayTimeVary	124	symbol-44
+ReferenceUsage::owningUsage	30	symbol-44
 ReferenceUsage::usage	14	symbol-43
 Specialization::general	2	export-27
 Specialization::specific	3	export-27
@@ -44,9 +44,9 @@ Subsetting::specific	1	export-27
 Subsetting::subsettedFeature	1	export-27
 Subsetting::subsettingFeature	1	export-27
 SuccessionAsUsage::definition	1	symbol-44
-SuccessionAsUsage::isReference	9	symbol-44
-SuccessionAsUsage::isVariation	9	symbol-44
-SuccessionAsUsage::mayTimeVary	9	symbol-44
-SuccessionAsUsage::nestedReference	9	symbol-43
-SuccessionAsUsage::nestedUsage	9	symbol-43
-SuccessionAsUsage::usage	9	symbol-43
+SuccessionAsUsage::isReference	7	symbol-44
+SuccessionAsUsage::isVariation	7	symbol-44
+SuccessionAsUsage::mayTimeVary	7	symbol-44
+SuccessionAsUsage::nestedReference	7	symbol-43
+SuccessionAsUsage::nestedUsage	7	symbol-43
+SuccessionAsUsage::usage	7	symbol-43

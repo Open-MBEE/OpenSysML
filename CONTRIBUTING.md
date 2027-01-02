@@ -721,7 +721,8 @@ When a change needs documenting:
   merges `origin/develop` into the branch — the count baselines cell by cell
   (`tools/oracle/cellmerge`, the merge driver `./scripts/install-baseline-merge-driver.sh` configures
   in a clone; the element-property agreement ratchets under
-  `tests/corpus/testdata/element_properties_agreement/` merge that way too, but are not a generated
+  `tests/corpus/testdata/element_properties_agreement/` (one directory per sweep part, so each
+  `TestExamplesSweep*` test holds and re-records its own) merge that way too, but are not a generated
   path: a conflict in them fails the run, and `-update-agreement-ratchet` re-records them by hand), taking `develop`'s side of the remaining conflicts confined to the
   generated paths it lists (a conflict anywhere else fails the run) — keeps a merged api-json
   differential or derived census that its check reproduces against the recorded pilot side and
