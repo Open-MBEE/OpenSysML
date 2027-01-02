@@ -422,6 +422,7 @@ impl Runner {
             "ApplyEdits" => self.apply_edits(request, model),
             "Query" => self.query(request),
             "GetElementProperties" => self.get_element_properties(request),
+            "InvokeElementOperation" => self.invoke_element_operation(request),
             "RunDocumentQuery" => self.run_document_query(request),
             "RenderDocument" => self.render_document(request),
             "RenderView" => self.render_view(request),
@@ -919,6 +920,37 @@ impl Runner {
                     result_view: String::new(),
                 },
             )),
+            Err(error) => classify_error(error),
+        }
+    }
+
+    fn invoke_element_operation(&self, request: &DynamicMessage) -> Answer {
+        let request: wire::InvokeElementOperationRequest = match decode(request) {
+            Ok(request) => request,
+            Err(answer) => return answer,
+        };
+        let arguments: Vec<opensysml::OperationArgument> = request
+            .arguments
+            .into_iter()
+            .map(operation_argument_of)
+            .collect();
+        match self.connection.invoke_operation_of(
+            &request.model_hash,
+            &request.element_id,
+            lookup_of(request.lookup),
+            &request.operation,
+            &arguments,
+        ) {
+            Ok(result) => Answer::Response(self.wire_json(
+                "sysml.InvokeElementOperationResponse",
+                &operation_result_wire(result),
+            )),
+            Err(Error::SymbolNotFound { name, .. }) => {
+                Answer::InBand(serde_json::json!({ "error": format!("element not found: {name}") }))
+            }
+            Err(Error::Conversion { message, .. }) => {
+                Answer::InBand(serde_json::json!({ "error": message }))
+            }
             Err(error) => classify_error(error),
         }
     }
@@ -1883,11 +1915,66 @@ fn element_identity_wire(identity: opensysml::ElementIdentity) -> wire::ElementR
     }
 }
 
+fn property_value_wire(value: opensysml::PropertyValue) -> wire::ElementPropertyValue {
+    use opensysml::PropertyValue;
+    use wire::element_property_value::Value;
+    wire::ElementPropertyValue {
+        value: Some(match value {
+            PropertyValue::Element(e) => Value::Element(element_identity_wire(e)),
+            PropertyValue::String(s) => Value::StringValue(s),
+            PropertyValue::Bool(b) => Value::BoolValue(b),
+            PropertyValue::Int(i) => Value::IntValue(i),
+            PropertyValue::Real(r) => Value::RealValue(r),
+            PropertyValue::Number(n) => Value::Number(n),
+        }),
+    }
+}
+
+fn operation_argument_of(argument: wire::ElementOperationArgument) -> opensysml::OperationArgument {
+    use opensysml::PropertyValue;
+    use wire::element_property_value::Value;
+    opensysml::OperationArgument {
+        name: argument.name,
+        values: argument
+            .values
+            .into_iter()
+            .filter_map(|value| value.value)
+            .map(|value| match value {
+                Value::Element(e) => PropertyValue::Element(opensysml::ElementIdentity {
+                    id: e.id,
+                    qualified_name: e.qualified_name,
+                    metaclass: e.metaclass,
+                }),
+                Value::StringValue(s) => PropertyValue::String(s),
+                Value::BoolValue(b) => PropertyValue::Bool(b),
+                Value::IntValue(i) => PropertyValue::Int(i),
+                Value::RealValue(r) => PropertyValue::Real(r),
+                Value::Number(n) => PropertyValue::Number(n),
+            })
+            .collect(),
+    }
+}
+
+fn operation_result_wire(
+    result: opensysml::OperationResult,
+) -> wire::InvokeElementOperationResponse {
+    wire::InvokeElementOperationResponse {
+        element: Some(element_identity_wire(result.element)),
+        result: Some(wire::ElementOperationResult {
+            name: result.name,
+            defining_class: result.defining_class,
+            many: result.many,
+            values: result.values.into_iter().map(property_value_wire).collect(),
+            unsupported: result.unsupported,
+        }),
+        excluded_documents: Vec::new(),
+        error: String::new(),
+    }
+}
+
 fn element_properties_wire(
     read: opensysml::ElementProperties,
 ) -> wire::GetElementPropertiesResponse {
-    use opensysml::PropertyValue;
-    use wire::element_property_value::Value;
     wire::GetElementPropertiesResponse {
         element: Some(element_identity_wire(read.element)),
         properties: read
@@ -1901,16 +1988,7 @@ fn element_properties_wire(
                 values: property
                     .values
                     .into_iter()
-                    .map(|value| wire::ElementPropertyValue {
-                        value: Some(match value {
-                            PropertyValue::Element(e) => Value::Element(element_identity_wire(e)),
-                            PropertyValue::String(s) => Value::StringValue(s),
-                            PropertyValue::Bool(b) => Value::BoolValue(b),
-                            PropertyValue::Int(i) => Value::IntValue(i),
-                            PropertyValue::Real(r) => Value::RealValue(r),
-                            PropertyValue::Number(n) => Value::Number(n),
-                        }),
-                    })
+                    .map(property_value_wire)
                     .collect(),
                 unsupported: property.unsupported,
             })

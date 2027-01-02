@@ -147,6 +147,13 @@ relationships as elements too (`element_properties_implied`);
 children, members and specialization targets asks by element id, and a service without
 `symbol_lookup_kind` is asked in the legacy form.
 
+`model.invoke_operation("Demo::Pair", "specializes", &[OperationArgument::elements("supertype", &["Demo::Unit"])])`
+evaluates an operation the KerML or SysML metamodel declares, by its specification name
+(`allSupertypes`, `inheritedMemberships`, `resolve`, `directionOf`, ...), over the model with its
+implied relationships included; `invoke_operation_of` states the `Lookup`. The `OperationResult`
+carries `values` (with `value()` and `elements()`), `defining_class`, `many`, and `unsupported`
+saying why an operation has no answer. It needs the `element_operations` capability.
+
 `Symbol` exposes `id()`, `name()`, `kind()`, `children()`, `members()`, `own_members()`,
 `inherited_members()`, `withheld_library_members()`, `annotating_metadata_ids()` and
 `annotating_metadata()`, the metadata usages annotating it, `about` ones written elsewhere
