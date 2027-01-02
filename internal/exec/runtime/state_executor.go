@@ -1016,25 +1016,6 @@ func (e *StateExecutor) evalStepWithin(owner program.StateID, f *firing, id prog
 	return ec.evalPayload(id)
 }
 
-// StateVertexName returns the name of a StateNode or PseudostateNode, "" for
-// any other node.
-func StateVertexName(node ast.Node) string {
-	switch n := node.(type) {
-	case *ast.StateNode:
-		return n.Name
-	case *ast.PseudostateNode:
-		return n.Name
-	case *ast.Usage:
-		if lower.IsTerminateUsage(n) {
-			name, _ := ast.EffectiveName(n)
-			return name
-		}
-		return ""
-	default:
-		return ""
-	}
-}
-
 // getParentChain returns all ancestor states from child to root (inclusive).
 // Result is ordered: [child, parent, grandparent, ...]
 func (e *StateExecutor) getParentChain(state program.StateID) []program.StateID {
@@ -2914,11 +2895,11 @@ func (e *StateExecutor) completeMachine() error {
 // terminateMachine ends the machine's performance at the terminate action a
 // transition reached (SysML v2 §7.18.3): no state is exited and no exit behavior
 // runs; the do behaviors under way are abandoned, and no state stays active.
-func (e *StateExecutor) terminateMachine(fromName string, trans *lower.Transition, stop *ast.Usage) error {
+func (e *StateExecutor) terminateMachine(fromName string, trans *lower.Transition, stop program.VertexRef) error {
 	if err := e.ctx.freezeBodyCells(e.stateCells); err != nil {
 		return err
 	}
-	name, _ := ast.EffectiveName(stop)
+	name := e.graph.TerminateName(stop)
 	e.ctx.noteTransitionTaken(e.self, e.stateMachine, []string{fromName}, []string{name}, trans)
 	if e.trace() != nil {
 		event := ""
@@ -3336,7 +3317,7 @@ func (e *StateExecutor) moveToHistory(trans *lower.Transition, currentState prog
 		return err
 	}
 	e.noteFired(r.segments...)
-	if stop := e.terminateDecl(r.terminate); stop != nil {
+	if stop := r.terminate; e.graph.IsTerminate(stop) {
 		return e.terminateAt(trans, fromName, r, r.effects(e), e.descendantChain(below, e.terminateOwner(stop)))
 	}
 	if err := e.runEffects(r.effects(e), e.descendantChain(below, r.target)); err != nil {
@@ -5899,7 +5880,7 @@ func (e *StateExecutor) continueEntryRoute(fromName string, via program.PseudoID
 		e.ctx.withTransitionChoices(choiceSerialsOf(route.notes))
 		e.noteAll(route.notes)
 		route.notes = nil
-		if stop := e.terminateDecl(route.terminate); stop != nil {
+		if stop := route.terminate; e.graph.IsTerminate(stop) {
 			if err := e.terminateMachine(fromName, nil, stop); err != nil {
 				return 0, err
 			}
@@ -6704,12 +6685,6 @@ func (e *StateExecutor) Resume() bool {
 // ClearBreakpoints removes every breakpoint; a pause already reached stands.
 func (e *StateExecutor) ClearBreakpoints() {
 	e.breakpointNodes = make(map[program.VertexRef]bool)
-}
-
-// PausedAt is the breakpoint state or pseudostate the last run paused at, nil
-// when none did.
-func (e *StateExecutor) PausedAt() ast.Node {
-	return e.vertexDecl(e.pausedAt)
 }
 
 // CompletionDue reports a machine paused on its completion vertex by a

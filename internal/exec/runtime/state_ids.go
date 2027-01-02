@@ -77,12 +77,6 @@ func (e *StateExecutor) guardOf(id program.ExprID) ast.Node {
 	return written(e.graph.Exprs.Entry(id))
 }
 
-// terminateDecl is the terminate action usage under ref, nil for any other reference.
-func (e *StateExecutor) terminateDecl(ref program.VertexRef) *ast.Usage {
-	stop, _ := e.vertexDecl(ref).(*ast.Usage)
-	return stop
-}
-
 // nameOfState is the name the state under id declares, empty for 0.
 func (e *StateExecutor) nameOfState(id program.StateID) string {
 	return e.graph.StateName(id)
@@ -133,7 +127,7 @@ func (e *StateExecutor) nameOfVertex(ref program.VertexRef) string {
 	case program.VertexPseudostate:
 		return e.pseudoName(ref.Pseudo())
 	}
-	return StateVertexName(e.vertexDecl(ref))
+	return e.graph.TerminateName(ref)
 }
 
 // bodySpan is where the state or region whose body it is was written, the zero span for the machine's own.

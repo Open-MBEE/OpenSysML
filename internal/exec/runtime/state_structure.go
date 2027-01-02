@@ -3,7 +3,6 @@ package runtime
 import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // The executor asks the graph for a machine's structure by id; these put the question
@@ -65,6 +64,6 @@ func (e *StateExecutor) pseudostateOwner(ps program.PseudoID) program.StateID {
 }
 
 // terminateOwner is the composite state declaring the terminate action, 0 for one of the machine.
-func (e *StateExecutor) terminateOwner(stop *ast.Usage) program.StateID {
-	return e.graph.TerminateOwnerOf(e.vertexRef(stop))
+func (e *StateExecutor) terminateOwner(stop program.VertexRef) program.StateID {
+	return e.graph.TerminateOwnerOf(stop)
 }

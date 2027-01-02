@@ -149,9 +149,8 @@ func (e *StateExecutor) resolveRoute(trans *lower.Transition, event *Event) (rou
 		}
 		return r, nil
 	case program.VertexTerminate:
-		target := e.terminateDecl(ref)
-		if lower.IsTerminateUsage(target) {
-			return e.terminateRoute(r, target), nil
+		if e.graph.IsTerminate(ref) {
+			return e.terminateRoute(r, ref), nil
 		}
 	}
 	return route{}, fmt.Errorf("transition target must be a state, pseudostate or terminate action, got %T", e.vertexDecl(trans.TargetRef))
@@ -279,13 +278,13 @@ func (e *StateExecutor) settleDraws(r route) (route, error) {
 // terminateRoute ends r at the terminate action usage stop: one naming an
 // occurrence performs its behavior and enters the completion vertex of the body
 // declaring it, as a transition to `done` there does; any other ends the machine.
-func (e *StateExecutor) terminateRoute(r route, stop *ast.Usage) route {
-	if behavior, completion, named := e.graph.TerminatePerforms(e.vertexRef(stop)); named {
+func (e *StateExecutor) terminateRoute(r route, stop program.VertexRef) route {
+	if behavior, completion, named := e.graph.TerminatePerforms(stop); named {
 		r.performs = append(r.performs, behavior)
 		r.target = completion
 		return r
 	}
-	r.terminate = e.vertexRef(stop)
+	r.terminate = stop
 	return r
 }
 
@@ -315,9 +314,8 @@ func (e *StateExecutor) follow(from program.PseudoID, seg *lower.Transition, r r
 		}
 		return e.followOut(target, r)
 	case program.VertexTerminate:
-		target := e.terminateDecl(ref)
-		if lower.IsTerminateUsage(target) {
-			return e.terminateRoute(r, target), nil
+		if e.graph.IsTerminate(ref) {
+			return e.terminateRoute(r, ref), nil
 		}
 	}
 	return r, fmt.Errorf("%s %s: target must be a state, pseudostate or terminate action, got %T", e.pseudoKind(from), e.pseudoName(from), e.vertexDecl(seg.TargetRef))
@@ -501,7 +499,7 @@ func (e *StateExecutor) pseudostateWhere(ps program.PseudoID) string {
 // choice or a draw can end at: along the route settled beyond each branch of the
 // junction enabled (one that could not be settled ends nowhere), or through every
 // branch of the choice and whatever pseudostates lie beyond, each once.
-func (e *StateExecutor) reachable(r route) (states []program.StateID, stops []*ast.Usage, err error) {
+func (e *StateExecutor) reachable(r route) (states []program.StateID, stops []program.VertexRef, err error) {
 	reach := &reachSet{exec: e, graph: e.graph, seen: make(map[program.PseudoID]bool)}
 	for _, ps := range r.crossed {
 		reach.seen[ps] = true
@@ -517,7 +515,7 @@ type reachSet struct {
 	graph  *lower.StateGraph
 	seen   map[program.PseudoID]bool
 	states []program.StateID
-	stops  []*ast.Usage
+	stops  []program.VertexRef
 }
 
 func (s *reachSet) add(target program.StateID) {
@@ -526,7 +524,7 @@ func (s *reachSet) add(target program.StateID) {
 	}
 }
 
-func (s *reachSet) stop(target *ast.Usage) {
+func (s *reachSet) stop(target program.VertexRef) {
 	if !slices.Contains(s.stops, target) {
 		s.stops = append(s.stops, target)
 	}
@@ -552,11 +550,10 @@ func (s *reachSet) visit(ps program.PseudoID, branches []*lower.Transition) erro
 				return err
 			}
 		case program.VertexTerminate:
-			target := s.exec.terminateDecl(ref)
-			if !lower.IsTerminateUsage(target) {
+			if !s.graph.IsTerminate(ref) {
 				return fmt.Errorf("%s %s: target must be a state, pseudostate or terminate action, got %T", s.exec.pseudoKind(ps), s.exec.pseudoName(ps), s.exec.vertexDecl(branch.TargetRef))
 			}
-			s.stop(target)
+			s.stop(ref)
 		default:
 			return fmt.Errorf("%s %s: target must be a state, pseudostate or terminate action, got %T", s.exec.pseudoKind(ps), s.exec.pseudoName(ps), s.exec.vertexDecl(branch.TargetRef))
 		}
@@ -572,7 +569,7 @@ func (s *reachSet) settled(r route) error {
 		return nil
 	}
 	if !r.terminate.IsZero() {
-		s.stop(s.exec.terminateDecl(r.terminate))
+		s.stop(r.terminate)
 		return nil
 	}
 	if r.draw != nil {
@@ -592,7 +589,7 @@ func (s *reachSet) settled(r route) error {
 
 // terminateBoundary is the state a move from `from` into stop's owner stays inside
 // of, as moveBoundary finds it for a state target: 0 for the machine's body.
-func (e *StateExecutor) terminateBoundary(from program.StateID, trans *lower.Transition, stop *ast.Usage) program.StateID {
+func (e *StateExecutor) terminateBoundary(from program.StateID, trans *lower.Transition, stop program.VertexRef) program.StateID {
 	owner := e.terminateOwner(stop)
 	if source := trans.SourceRef.State(); source != 0 && e.encloses(source, owner) {
 		return e.parentOf(source)
@@ -605,13 +602,13 @@ func (e *StateExecutor) terminateBoundary(from program.StateID, trans *lower.Tra
 
 // terminateExits lists the states a move from `from` to stop exits, innermost
 // first: those below the boundary, as a move to a state in stop's body would.
-func (e *StateExecutor) terminateExits(from program.StateID, trans *lower.Transition, stop *ast.Usage) []program.StateID {
+func (e *StateExecutor) terminateExits(from program.StateID, trans *lower.Transition, stop program.VertexRef) []program.StateID {
 	return e.exitPath(from, e.terminateBoundary(from, trans, stop), 0)
 }
 
 // terminateEntries lists the states a move from `from` to stop enters, outermost
 // first: the chain from the boundary down to the state declaring stop.
-func (e *StateExecutor) terminateEntries(from program.StateID, trans *lower.Transition, stop *ast.Usage) []program.StateID {
+func (e *StateExecutor) terminateEntries(from program.StateID, trans *lower.Transition, stop program.VertexRef) []program.StateID {
 	return e.descendantChain(e.terminateBoundary(from, trans, stop), e.terminateOwner(stop))
 }
 
@@ -884,7 +881,7 @@ func (e *StateExecutor) travelResolving(trans *lower.Transition, from program.St
 		}
 	}
 	var leaving, entering []program.StateID
-	if stop := e.terminateDecl(r.terminate); stop != nil {
+	if stop := r.terminate; e.graph.IsTerminate(stop) {
 		leaving = e.expandExits(e.terminateExits(from, trans, stop))
 		entering = e.terminateEntries(from, trans, stop)
 	} else {
@@ -975,8 +972,7 @@ func (e *StateExecutor) vertexState(end program.VertexRef) program.StateID {
 		v := ref.Pseudo()
 		return e.pseudostateOwner(v)
 	case program.VertexTerminate:
-		v := e.terminateDecl(ref)
-		return e.terminateOwner(v)
+		return e.terminateOwner(ref)
 	}
 	return 0
 }
@@ -985,10 +981,10 @@ func (e *StateExecutor) vertexState(end program.VertexRef) program.StateID {
 // (SysML v2 §7.18.3): the states the move leaves are exited and the ones down to
 // the action's owner entered, as for a state beside it, then the machine ends.
 func (e *StateExecutor) terminateAlong(trans *lower.Transition, from program.StateID, r route, effects []routeEffect) error {
-	if err := e.exitStates(e.terminateExits(from, trans, e.terminateDecl(r.terminate))); err != nil {
+	if err := e.exitStates(e.terminateExits(from, trans, r.terminate)); err != nil {
 		return err
 	}
-	return e.terminateAt(trans, e.nameOfState(from), r, effects, e.terminateEntries(from, trans, e.terminateDecl(r.terminate)))
+	return e.terminateAt(trans, e.nameOfState(from), r, effects, e.terminateEntries(from, trans, r.terminate))
 }
 
 // terminateAt ends the machine's performance at the terminate action r reaches,
@@ -1004,7 +1000,7 @@ func (e *StateExecutor) terminateAt(trans *lower.Transition, fromName string, r 
 	}
 	// The machine ends here: the entries made ahead are the move's own.
 	clear(e.enteredAhead)
-	return e.terminateMachine(fromName, trans, e.terminateDecl(r.terminate))
+	return e.terminateMachine(fromName, trans, r.terminate)
 }
 
 // runBehaviors performs a transition's effects, in order.
@@ -1021,7 +1017,7 @@ func (e *StateExecutor) mayExit(r route, trans *lower.Transition, from program.S
 	if r.target != 0 {
 		return exits(r.target), true
 	}
-	if stop := e.terminateDecl(r.terminate); stop != nil {
+	if stop := r.terminate; e.graph.IsTerminate(stop) {
 		return e.terminateExits(from, trans, stop), true
 	}
 	targets, stops, err := e.reachable(r)

@@ -1154,8 +1154,8 @@ func TestAcceptRoutingAgreesBetweenDispatchAndAcceptance(t *testing.T) {
 	if err := exec.RunToQuiescence(); err != nil {
 		t.Fatalf("settle Listen: %v", err)
 	}
-	active := exec.ActiveStates()
-	if len(active) != 1 || active[0].Name != "waiting" {
+	active := exec.ActiveStateIDs()
+	if len(active) != 1 || exec.StateName(active[0]) != "waiting" {
 		t.Fatalf("Listen settled in %v, want waiting", active)
 	}
 	waiting := active[0]
@@ -1192,7 +1192,7 @@ func TestAcceptRoutingAgreesBetweenDispatchAndAcceptance(t *testing.T) {
 	}
 	for _, tc := range tests {
 		var fired []string
-		for _, trans := range exec.graph.TransitionsOf(exec.vertexRef(waiting)) {
+		for _, trans := range exec.graph.TransitionsOf(exec.vertexRef(exec.stateDecl(waiting))) {
 			matches, err := exec.matchesEvent(trans, &Event{Type: eventAccept, Payload: tc.msg})
 			if err != nil {
 				t.Fatalf("%s: matchesEvent %s: %v", tc.name, trans.Name, err)
@@ -1204,7 +1204,7 @@ func TestAcceptRoutingAgreesBetweenDispatchAndAcceptance(t *testing.T) {
 		if len(fired) != 1 || fired[0] != tc.fires {
 			t.Errorf("%s: matchesEvent enables %v, want [%s]", tc.name, fired, tc.fires)
 		}
-		accepts, err := exec.acceptsSignalAlong(exec.stateID(waiting), tc.msg)
+		accepts, err := exec.acceptsSignalAlong(waiting, tc.msg)
 		if err != nil {
 			t.Fatalf("%s: acceptsSignalAlong: %v", tc.name, err)
 		}
