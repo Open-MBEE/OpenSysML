@@ -174,3 +174,22 @@ func TestElementEditFollowsTheElementARenameMoved(t *testing.T) {
 		t.Errorf("the redefinition stays or the created attribute is gone (created %+v):\n%s", committed.Created, content)
 	}
 }
+
+func TestElementEditAnswersTheDocumentItLeftAsItWas(t *testing.T) {
+	ctx := context.Background()
+	client := newClient(t)
+	const source = "package D { attribute a = 1; }\n"
+	model, err := client.ParseSource(ctx, source)
+	if err != nil {
+		t.Fatalf("ParseSource: %v", err)
+	}
+	edit := client.EditElements(model)
+	edit.Set(opensysml.ElementNamed("D::a"), opensysml.ElementPropertyValue, "1")
+	committed, err := edit.Commit(ctx)
+	if err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	if len(committed.Documents) != 1 || committed.Documents[0].Content != source {
+		t.Errorf("documents %+v; want the one document as it was", committed.Documents)
+	}
+}

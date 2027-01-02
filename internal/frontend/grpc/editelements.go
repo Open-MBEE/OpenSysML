@@ -68,8 +68,11 @@ func (s *Service) EditElements(ctx context.Context, req *pb.EditElementsRequest)
 	current := s.cache.Add(edited.hash, edited.model)
 	resp.ModelHash = edited.hash
 	resp.Documents = changedDocuments(cached, current)
-	if len(cached.Documents) == 1 && len(resp.Documents) == 1 {
-		resp.Content = resp.Documents[0].Content
+	if len(current.Documents) == 1 {
+		// One document is answered whatever the changes left of its text, as ApplyEdits does.
+		only := current.Documents[0].Source
+		resp.Content = string(only.Bytes())
+		resp.Documents = []*pb.EditedDocument{{Name: only.Name(), Content: resp.Content}}
 	}
 	if !documents {
 		resp.Documents = nil
@@ -252,9 +255,8 @@ func (tx *elementTransaction) index() *symbols.Index {
 	return tx.current.model.Index
 }
 
-// place is where a reference's element is declared by now, what the reference states, and the id
-// the parsed model reports it under ("" for one the transaction created). Of namesakes declared
-// in several documents, document chooses one.
+// place is where a reference's element is declared by now, what the reference states, and its
+// id in the parsed model ("" for a created one). Among namesakes, document chooses one.
 func (tx *elementTransaction) place(i int, ref *pb.EditElementRef, document string) (place elementPlace, stated, id string, err error) {
 	var syms []*symbols.Symbol
 	switch r := ref.GetRef().(type) {

@@ -19795,9 +19795,8 @@ func (x *ExportGraphsResponse) GetSubject() string {
 type EditElementsRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ModelHash string                 `protobuf:"bytes,1,opt,name=model_hash,json=modelHash,proto3" json:"model_hash,omitempty"`
-	// The changes, made in order: a later change sees what the earlier ones made. Each run of
-	// consecutive changes to one document must leave that document valid before a change to another
-	// is made, and each change reads its document again, so the cost grows with both.
+	// The changes, made in order, each reading its document again. Every run of consecutive
+	// changes to one document must leave it valid before a change to another document is made.
 	Changes []*ElementChange `protobuf:"bytes,2,rep,name=changes,proto3" json:"changes,omitempty"`
 	// Report what committing the changes would do and change nothing: the
 	// response then carries no documents, content or model hash.
@@ -19968,8 +19967,6 @@ func (*ElementChange_Remove) isElementChange_Change() {}
 
 // EditElementRef names an element of the model, or one an earlier change created by its handle.
 // An element of the model stays named as the model names it, whatever the transaction renamed.
-// Only an element the notation names is edited: one declaring no name, such as a connector
-// `connect a to b` or a binding, is refused (EDIT_FAILURE_NOT_NAMED) under the id reported for it.
 type EditElementRef struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Ref:
@@ -20055,6 +20052,8 @@ type EditElementRef_QualifiedName struct {
 }
 
 type EditElementRef_ElementId struct {
+	// An element declaring no name, such as a connector `connect a to b` or a binding, is
+	// refused (EDIT_FAILURE_NOT_NAMED) under the id reported for it.
 	ElementId string `protobuf:"bytes,2,opt,name=element_id,json=elementId,proto3,oneof"`
 }
 
@@ -20205,13 +20204,13 @@ func (x *CreateElement) GetDocument() string {
 	return ""
 }
 
-// RemoveElement removes an element with everything it owns. A reference to it from outside it
-// refuses the change (EDIT_FAILURE_DELETE_REFERENCED), so what refers to an element is removed by
-// an earlier change, of two referring to each other the referring member first. There is no
-// cascade, and what an unnamed connector or binding refers to goes only with their owner.
+// RemoveElement removes an element with everything it owns. There is no cascade: what an
+// unnamed connector or binding refers to goes only with their owner.
 type RemoveElement struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Element       *EditElementRef        `protobuf:"bytes,1,opt,name=element,proto3" json:"element,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A reference from outside it refuses the change (EDIT_FAILURE_DELETE_REFERENCED): remove what
+	// refers to it first, and of two referring to each other the referring member first.
+	Element       *EditElementRef `protobuf:"bytes,1,opt,name=element,proto3" json:"element,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -20269,10 +20268,10 @@ type EditElementsResponse struct {
 	// Every diagnostic of the edited model, so a client sees what the
 	// transaction leaves as well as what it changed.
 	Findings []*Diagnostic `protobuf:"bytes,4,rep,name=findings,proto3" json:"findings,omitempty"`
-	// The edited notation of every document the transaction rewrote, as
-	// ApplyEdits answers it; unset on a check and on a refusal.
+	// The notation of every document the transaction rewrote, and of a single-document
+	// model whatever it left of the text; unset on a check and on a refusal.
 	Documents []*EditedDocument `protobuf:"bytes,5,rep,name=documents,proto3" json:"documents,omitempty"`
-	// The edited notation of a single-document model; unset on a check and on a refusal.
+	// The notation of a single-document model; unset on a check and on a refusal.
 	Content string `protobuf:"bytes,6,opt,name=content,proto3" json:"content,omitempty"`
 	// The hash the edited model is cached under; unset on a check and on a refusal.
 	ModelHash string `protobuf:"bytes,7,opt,name=model_hash,json=modelHash,proto3" json:"model_hash,omitempty"`

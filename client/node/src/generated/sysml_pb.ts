@@ -11421,9 +11421,8 @@ export type EditElementsRequest = Message<"sysml.EditElementsRequest"> & {
   modelHash: string;
 
   /**
-   * The changes, made in order: a later change sees what the earlier ones made. Each run of
-   * consecutive changes to one document must leave that document valid before a change to another
-   * is made, and each change reads its document again, so the cost grows with both.
+   * The changes, made in order, each reading its document again. Every run of consecutive
+   * changes to one document must leave it valid before a change to another document is made.
    *
    * @generated from field: repeated sysml.ElementChange changes = 2;
    */
@@ -11493,8 +11492,6 @@ export const ElementChangeSchema: GenMessage<ElementChange> = /*@__PURE__*/
 /**
  * EditElementRef names an element of the model, or one an earlier change created by its handle.
  * An element of the model stays named as the model names it, whatever the transaction renamed.
- * Only an element the notation names is edited: one declaring no name, such as a connector
- * `connect a to b` or a binding, is refused (EDIT_FAILURE_NOT_NAMED) under the id reported for it.
  *
  * @generated from message sysml.EditElementRef
  */
@@ -11510,6 +11507,9 @@ export type EditElementRef = Message<"sysml.EditElementRef"> & {
     case: "qualifiedName";
   } | {
     /**
+     * An element declaring no name, such as a connector `connect a to b` or a binding, is
+     * refused (EDIT_FAILURE_NOT_NAMED) under the id reported for it.
+     *
      * @generated from field: string element_id = 2;
      */
     value: string;
@@ -11605,15 +11605,16 @@ export const CreateElementSchema: GenMessage<CreateElement> = /*@__PURE__*/
   messageDesc(file_sysml, 209);
 
 /**
- * RemoveElement removes an element with everything it owns. A reference to it from outside it
- * refuses the change (EDIT_FAILURE_DELETE_REFERENCED), so what refers to an element is removed by
- * an earlier change, of two referring to each other the referring member first. There is no
- * cascade, and what an unnamed connector or binding refers to goes only with their owner.
+ * RemoveElement removes an element with everything it owns. There is no cascade: what an
+ * unnamed connector or binding refers to goes only with their owner.
  *
  * @generated from message sysml.RemoveElement
  */
 export type RemoveElement = Message<"sysml.RemoveElement"> & {
   /**
+   * A reference from outside it refuses the change (EDIT_FAILURE_DELETE_REFERENCED): remove what
+   * refers to it first, and of two referring to each other the referring member first.
+   *
    * @generated from field: sysml.EditElementRef element = 1;
    */
   element?: EditElementRef | undefined;
@@ -11666,15 +11667,15 @@ export type EditElementsResponse = Message<"sysml.EditElementsResponse"> & {
   findings: Diagnostic[];
 
   /**
-   * The edited notation of every document the transaction rewrote, as
-   * ApplyEdits answers it; unset on a check and on a refusal.
+   * The notation of every document the transaction rewrote, and of a single-document
+   * model whatever it left of the text; unset on a check and on a refusal.
    *
    * @generated from field: repeated sysml.EditedDocument documents = 5;
    */
   documents: EditedDocument[];
 
   /**
-   * The edited notation of a single-document model; unset on a check and on a refusal.
+   * The notation of a single-document model; unset on a check and on a refusal.
    *
    * @generated from field: string content = 6;
    */

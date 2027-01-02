@@ -3118,7 +3118,8 @@ first. Each change reads its document again, so a transaction costs its number o
 times the size of the documents they edit, and a cancelled call stops between two changes. With `check` unset
 the transaction is committed: the edited model is cached and `EditElementsResponse` carries
 its `model_hash`, the rewritten `documents` (`EditedDocument`) and, for a one-document model,
-`content`. With `check` set the same report is answered and nothing is kept: `model_hash`,
+`content`. A one-document model is answered in both whatever the changes left of its text, a
+change that sets what was there included, as `ApplyEdits` answers it. With `check` set the same report is answered and nothing is kept: `model_hash`,
 `documents` and `content` are unset, and the model is as it was. Either way the report carries
 `text_edits` (`AppliedEdit`, `operation_index` being the index of the change in `changes`,
 and offsets being into the document as that change found it, so the edits replay in order),

@@ -56,8 +56,8 @@ type ElementEditReport struct {
 	Removed []string
 	// Findings is every diagnostic of the edited model.
 	Findings []Diagnostic
-	// Documents is the edited notation of every document the commit rewrote and
-	// ModelHash the hash of the edited model; both are empty for a Check.
+	// Documents is the notation of every document the commit rewrote, and of the one
+	// document of a model either way; ModelHash is its hash. Both are empty for a Check.
 	Documents []EditedDocument
 	ModelHash string
 }

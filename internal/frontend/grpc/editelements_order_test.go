@@ -340,3 +340,21 @@ func TestEditElementsDocumentationNeedsItsCapability(t *testing.T) {
 	}
 	acceptedElements(t, srv, hash, setChange(elementNamed("Demo::Vehicle::mass"), "value", "2.0"))
 }
+
+// A commit that leaves the text as it was still answers the one document of its model.
+func TestEditElementsAnswersTheDocumentItLeftAsItWas(t *testing.T) {
+	t.Parallel()
+	srv := mustNewService(t, 10)
+	const model = "package D { attribute a = 1; }\n"
+	hash := mustParse(t, srv, model)
+	for name, changes := range map[string][]*pb.ElementChange{
+		"same value":    {setChange(elementNamed("D::a"), "value", "1")},
+		"same name":     {setChange(elementNamed("D::a"), "declaredName", "a")},
+		"away and back": {setChange(elementNamed("D::a"), "declaredName", "b"), setChange(elementNamed("D::a"), "declaredName", "a")},
+	} {
+		resp := acceptedElements(t, srv, hash, changes...)
+		if resp.ModelHash == "" || resp.Content != model || len(resp.Documents) != 1 || resp.Documents[0].Content != model {
+			t.Errorf("%s: hash %q, content %q, documents %v; want the document as it was", name, resp.ModelHash, resp.Content, resp.Documents)
+		}
+	}
+}

@@ -2,11 +2,8 @@ package edit
 
 import "github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 
-// Session makes operations on one document one at a time, each on the notation
-// the ones before it left, and judges the notation they leave once, at Finish.
-// Between operations a caller reads Index to find an element under the name it
-// has by then. It makes the operations that name their element; a layout
-// operation, which Apply checks against the rest of its batch, is not made here.
+// Session makes operations on one document one at a time, each on the notation the ones
+// before it left, and judges the result once, at Finish. A layout operation is not made here.
 type Session struct {
 	base, current Model
 	edited        rewrites
@@ -29,9 +26,8 @@ func Begin(m Model) (*Session, error) {
 // until an operation is made, then one of the notation as the operations left it.
 func (s *Session) Index() *symbols.Index { return s.current.Index }
 
-// Apply makes op, numbered i in what it reports and refuses, and returns what it
-// replaced in each document, the edited one first. Spans are offsets into the
-// notation op found. A refused operation leaves the session unusable.
+// Apply makes op, numbered i in its reports, and returns what it replaced in each document,
+// the edited one first, at offsets into the notation op found. A refusal ends the session.
 func (s *Session) Apply(i int, op Operation) ([]DocumentResult, error) {
 	s.base.places.operation(i, op)
 	splices, err := s.current.splicesFor(i, op)

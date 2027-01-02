@@ -54,8 +54,8 @@ class ElementEditReport:
         created: The elements the transaction created, in the order it did.
         removed: The ids of the elements the transaction removed.
         findings: Every diagnostic of the edited model.
-        documents: The edited notation of every document a commit rewrote;
-            empty for a check.
+        documents: The notation of every document a commit rewrote, and of
+            the one document of a model either way; empty for a check.
         model_hash: The hash the service caches the committed model under;
             empty for a check.
     """

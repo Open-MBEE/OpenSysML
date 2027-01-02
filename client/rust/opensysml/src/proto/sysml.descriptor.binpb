@@ -1,5 +1,5 @@
 
-êã
+åâ
 sysml.protosysml"à
 Verdict
 kind (	Rkind
@@ -1972,8 +1972,8 @@ RenderView.sysml.RenderViewRequest.sysml.RenderViewResponseG
 
 ImportData.sysml.ImportDataRequest.sysml.ImportDataResponseJ
 ImportDiagram.sysml.ImportDiagramRequest.sysml.ImportDiagramResponseM
-CompareResults.sysml.CompareResultsRequest.sysml.CompareResultsResponseB*Z(github.com/Open-MBEE/OpenSysML/api/protoJ®´
-  ‘"
+CompareResults.sysml.CompareResultsRequest.sysml.CompareResultsResponseB*Z(github.com/Open-MBEE/OpenSysML/api/protoJ©³
+  "
 
   
 
@@ -15978,7 +15978,7 @@ J
 
 Ìù
 ]
-Íı ‰N EditElementsRequest is one transaction of element changes on a cached model.
+Íı ˆN EditElementsRequest is one transaction of element changes on a cached model.
 
 
 Íı
@@ -15990,1622 +15990,1621 @@ J
 Í ş	
 
 Í ş
-™
-Í‚%‰ The changes, made in order: a later change sees what the earlier ones made. Each run of
- consecutive changes to one document must leave that document valid before a change to another
- is made, and each change reads its document again, so the cost grows with both.
+Á
+Í%± The changes, made in order, each reading its document again. Every run of consecutive
+ changes to one document must leave it valid before a change to another document is made.
 
 
-Í‚
+Í
 
 
-Í‚
+Í
 
-Í‚ 
+Í 
 
-Í‚#$
+Í#$
 ‘
-Í… Report what committing the changes would do and change nothing: the
+Í„ Report what committing the changes would do and change nothing: the
  response then carries no documents, content or model hash.
 
 
-Í…
+Í„
 
-Í…
+Í„
 
-Í…
+Í„
 ¦
-Íˆ– Accept every edited document in documents when the model has several;
+Í‡– Accept every edited document in documents when the model has several;
  without it, a model of several documents is refused as ApplyEdits refuses it.
 
 
-Íˆ
+Í‡
 
-Íˆ
+Í‡
 
-Íˆ
+Í‡
 >
-ÎŒ ’/ ElementChange is one change of a transaction.
+Î‹ ‘/ ElementChange is one change of a transaction.
 
 
-ÎŒ
+Î‹
 
-Î ‘
+Î Œ
 
-Î 
+Î Œ
 
-Î 
+Î 
 
-Î 
+Î 
 
-Î 
+Î 
 
-Î 
+Î 
 
-Î
+Î
 
-Î
+Î
 
-Î
+Î
 
-Î
+Î
 
-Î
+Î
 
-Î
+Î
 
-Î
+Î
 
-Î
-‰
-Ï˜ ù EditElementRef names an element of the model, or one an earlier change created by its handle.
+Î
+Í
+Ï• ½ EditElementRef names an element of the model, or one an earlier change created by its handle.
  An element of the model stays named as the model names it, whatever the transaction renamed.
- Only an element the notation names is edited: one declaring no name, such as a connector
- `connect a to b` or a binding, is refused (EDIT_FAILURE_NOT_NAMED) under the id reported for it.
 
 
-Ï˜
+Ï•
 
-Ï ™
+Ï –œ
 
-Ï ™
+Ï –
 
-Ï š
+Ï —
 
-Ï š
-
-
-Ï š
-
-Ï š
-
-Ï›
-
-Ï›
+Ï —
 
 
-Ï›
+Ï —
 
-Ï›
+Ï —
+¥
+Ïš• An element declaring no name, such as a connector `connect a to b` or a binding, is
+ refused (EDIT_FAILURE_NOT_NAMED) under the id reported for it.
 
-Ïœ
 
-Ïœ
+Ïš
 
 
-Ïœ
+Ïš
 
-Ïœ
+Ïš
+
+Ï›
+
+Ï›
+
+
+Ï›
+
+Ï›
 ¨
-Ğ¢ ¦˜ SetElementProperty sets `declaredName` (references are respelled), `value` (an expression in
+Ğ¡ ¥˜ SetElementProperty sets `declaredName` (references are respelled), `value` (an expression in
  notation) or `documentation` (plain text) of an element.
 
 
-Ğ¢
+Ğ¡
 
-Ğ £
+Ğ ¢
 
-Ğ £
+Ğ ¢
 
-Ğ £
+Ğ ¢
 
-Ğ £
+Ğ ¢
 
-Ğ¤
+Ğ£
 
-Ğ¤
+Ğ£
 
-Ğ¤	
+Ğ£	
 
-Ğ¤
+Ğ£
 
-Ğ¥
+Ğ¤
 
-Ğ¥
+Ğ¤
 
-Ğ¥	
+Ğ¤	
 
-Ğ¥
+Ğ¤
 I
-Ñ© ´: CreateElement creates an element its owner comes to own.
+Ñ¨ ³: CreateElement creates an element its owner comes to own.
 
 
-Ñ©
+Ñ¨
 ­
-Ñ ¬ A name of the client's choosing, unique in the transaction, by which later
+Ñ « A name of the client's choosing, unique in the transaction, by which later
  changes name the element (EditElementRef.created); may be empty when none does.
 
 
-Ñ ¬
+Ñ «
 
-Ñ ¬	
+Ñ «	
 
-Ñ ¬
+Ñ «
 H
-Ñ®9 The owning namespace; unset for the root of `document`.
+Ñ­9 The owning namespace; unset for the root of `document`.
 
 
-Ñ®
+Ñ­
 
-Ñ®
+Ñ­
 
-Ñ®
+Ñ­
 \
-Ñ°M The element, as ApplyEdits' add_member states it; its own `owner` is unset.
+Ñ¯M The element, as ApplyEdits' add_member states it; its own `owner` is unset.
 
 
-Ñ°
+Ñ¯
 
-Ñ°
+Ñ¯
 
-Ñ°
+Ñ¯
 ­
-Ñ³ The document a root element is created in; empty for a one-document model.
+Ñ² The document a root element is created in; empty for a one-document model.
  With `owner`, the document declaring it, which chooses among namesake packages.
 
 
-Ñ³
+Ñ²
 
-Ñ³	
+Ñ²	
 
-Ñ³
-‚
-Òº ¼ò RemoveElement removes an element with everything it owns. A reference to it from outside it
- refuses the change (EDIT_FAILURE_DELETE_REFERENCED), so what refers to an element is removed by
- an earlier change, of two referring to each other the referring member first. There is no
- cascade, and what an unnamed connector or binding refers to goes only with their owner.
+Ñ²
+¬
+Ò· »œ RemoveElement removes an element with everything it owns. There is no cascade: what an
+ unnamed connector or binding refers to goes only with their owner.
 
 
-Òº
+Ò·
+Â
+Ò º² A reference from outside it refuses the change (EDIT_FAILURE_DELETE_REFERENCED): remove what
+ refers to it first, and of two referring to each other the referring member first.
 
-Ò »
 
-Ò »
+Ò º
 
-Ò »
+Ò º
 
-Ò »
+Ò º
 –
-ÓÀ ß† EditElementsResponse is the report of a transaction: what committing it
+Ó¿ Ş† EditElementsResponse is the report of a transaction: what committing it
  changed, or on a check would change, or why it was refused.
 
 
-ÓÀ
+Ó¿
 ¥
-Ó Ã&• The text each change replaced. `operation_index` is the index of the change
+Ó Â&• The text each change replaced. `operation_index` is the index of the change
  in the request; offsets are into the document as that change found it.
 
 
-Ó Ã
+Ó Â
 
 
-Ó Ã
+Ó Â
 
-Ó Ã!
+Ó Â!
 
-Ó Ã$%
+Ó Â$%
 ‘
-ÓÆ& The created elements, in request order, each under the handle its change
+ÓÅ& The created elements, in request order, each under the handle its change
  gave it and the id the edited model reports it under.
 
 
-ÓÆ
+ÓÅ
 
 
-ÓÆ
+ÓÅ
 
-ÓÆ!
+ÓÅ!
 
-ÓÆ$%
+ÓÅ$%
 ‡
-ÓÉx The ids of the elements the removals named, as the model before the edit
+ÓÈx The ids of the elements the removals named, as the model before the edit
  reported them; what each owned went with it.
 
 
-ÓÉ
+ÓÈ
 
 
-ÓÉ
+ÓÈ
 
-ÓÉ
+ÓÈ
 
-ÓÉ
+ÓÈ
 €
-ÓÌ#q Every diagnostic of the edited model, so a client sees what the
+ÓË#q Every diagnostic of the edited model, so a client sees what the
  transaction leaves as well as what it changed.
 
 
-ÓÌ
+ÓË
 
 
-ÓÌ
+ÓË
 
-ÓÌ
+ÓË
 
-ÓÌ!"
-
-ÓÏ(~ The edited notation of every document the transaction rewrote, as
- ApplyEdits answers it; unset on a check and on a refusal.
+ÓË!"
+ª
+ÓÎ(š The notation of every document the transaction rewrote, and of a single-document
+ model whatever it left of the text; unset on a check and on a refusal.
 
 
-ÓÏ
+ÓÎ
 
 
-ÓÏ
+ÓÎ
 
-ÓÏ#
+ÓÎ#
 
-ÓÏ&'
-c
-ÓÑT The edited notation of a single-document model; unset on a check and on a refusal.
+ÓÎ&'
+\
+ÓĞM The notation of a single-document model; unset on a check and on a refusal.
 
 
-ÓÑ
+ÓĞ
 
-ÓÑ	
+ÓĞ	
 
-ÓÑ
+ÓĞ
 ^
-ÓÓO The hash the edited model is cached under; unset on a check and on a refusal.
+ÓÒO The hash the edited model is cached under; unset on a check and on a refusal.
 
 
-ÓÓ
+ÓÒ
 
-ÓÓ	
+ÓÒ	
 
-ÓÓ
+ÓÒ
 Z
-ÓÕK Why the transaction was refused, "" when it was not; nothing was changed.
+ÓÔK Why the transaction was refused, "" when it was not; nothing was changed.
 
 
-ÓÕ
+ÓÔ
 
-ÓÕ	
+ÓÔ	
 
-ÓÕ
+ÓÔ
 7
-Ó×( Which kind of refusal `error` reports.
+ÓÖ( Which kind of refusal `error` reports.
 
 
-Ó×
+ÓÖ
 
-Ó×
+ÓÖ
 
-Ó×
+ÓÖ
 ¢
-Ó	Ú’ The index in the request of the change that was refused, or -1 when the
+Ó	Ù’ The index in the request of the change that was refused, or -1 when the
  refusal is of the transaction as a whole. Meaningful only with `error`.
 
 
-Ó	Ú
+Ó	Ù
 
-Ó	Ú
+Ó	Ù
 
-Ó	Ú
+Ó	Ù
 Q
 Ó
-Ü'B Diagnostics behind a refusal, as ApplyEditsResponse.diagnostics.
+Û'B Diagnostics behind a refusal, as ApplyEditsResponse.diagnostics.
 
 
 Ó
-Ü
+Û
 
 
 Ó
-Ü
+Û
 
 Ó
-Ü!
+Û!
 
 Ó
-Ü$&
+Û$&
 Y
-ÓŞ#J The declarations referring to the target of a refused rename or removal.
+Óİ#J The declarations referring to the target of a refused rename or removal.
 
 
-ÓŞ
+Óİ
 
 
-ÓŞ
+Óİ
 
-ÓŞ
+Óİ
 
-ÓŞ "
+Óİ "
 E
-Ôâ è6 CreatedElement is one element a transaction created.
+Ôá ç6 CreatedElement is one element a transaction created.
 
 
-Ôâ
+Ôá
 
-Ô ã
+Ô â
 
-Ô ã
+Ô â
 
-Ô ã	
+Ô â	
 
-Ô ã
+Ô â
 ^
-ÔåO The element's id in the edited model, naming it under LOOKUP_KIND_ELEMENT_ID.
+ÔäO The element's id in the edited model, naming it under LOOKUP_KIND_ELEMENT_ID.
 
 
-Ôå
+Ôä
 
-Ôå	
+Ôä	
 
-Ôå
+Ôä
 R
-ÔçC Its qualified name; empty for an element declared without a name.
+ÔæC Its qualified name; empty for an element declared without a name.
 
 
-Ôç
+Ôæ
 
-Ôç	
+Ôæ	
 
-Ôç
+Ôæ
 •
-Õì ú… ImportDataRequest is the data `sysml -import` sets the feature values of, one
+Õë ù… ImportDataRequest is the data `sysml -import` sets the feature values of, one
  file per -import, applied in order as one edit each.
 
 
-Õì
+Õë
 
-Õ í
+Õ ì
 
-Õ í
+Õ ì
 
-Õ í	
+Õ ì	
 
-Õ í
+Õ ì
 k
-Õğ"\ The files, in the order they are applied; each is read as its own format
+Õï"\ The files, in the order they are applied; each is read as its own format
  and mapping say.
 
 
-Õğ
+Õï
 
 
-Õğ
+Õï
 
-Õğ
+Õï
 
-Õğ !
+Õï !
 Ÿ
-Õó What each row is made into, as -import-as: "values", the default, sets the
+Õò What each row is made into, as -import-as: "values", the default, sets the
  features of the element the row names; nothing else is supported.
 
 
-Õó
+Õò
 
-Õó	
+Õò	
 
-Õó
+Õò
 y
-Õöj Report the values the imports would set, changing nothing; the documents
+Õõj Report the values the imports would set, changing nothing; the documents
  and model hash are then unset.
 
 
-Õö
+Õõ
 
-Õö
+Õõ
 
-Õö
+Õõ
 ¦
-Õù– Accept every edited document in documents when the model has several;
+Õø– Accept every edited document in documents when the model has several;
  without it, a model of several documents is refused as ApplyEdits refuses it.
 
 
-Õù
+Õø
 
-Õù
+Õø
 
-Õù
+Õø
 
-Öş ‡  DataImport is one data file: its name, which names the format by extension
+Öı †  DataImport is one data file: its name, which names the format by extension
  and the file in what goes wrong, and its content.
 
 
-Öş
+Öı
 
-Ö ÿ
+Ö ş
 
-Ö ÿ
+Ö ş
 
-Ö ÿ	
+Ö ş	
 
-Ö ÿ
+Ö ş
 
-Ö€ 
+Öÿ
 
-Ö€ 
+Öÿ
 
-Ö€ 	
+Öÿ	
 
-Ö€ 
+Öÿ
 z
-Öƒ k Read the content as csv, tsv, json or jsonl rather than as the name's
+Ö‚ k Read the content as csv, tsv, json or jsonl rather than as the name's
  extension says, as -import-format.
 
 
-Öƒ 
+Ö‚ 
 
-Öƒ 	
+Ö‚ 	
 
-Öƒ 
+Ö‚ 
 ™
-Ö† ‰ The JSON mapping onto elements and features the content is read by, as the
+Ö… ‰ The JSON mapping onto elements and features the content is read by, as the
  file -import-map names; empty for the content's own header.
 
 
-Ö† 
+Ö… 
 
-Ö† 	
+Ö… 	
 
-Ö† 
+Ö… 
 U
-×Š  — F ImportDataResponse is what the imports set, and the model they made.
+×‰  – F ImportDataResponse is what the imports set, and the model they made.
 
 
-×Š 
+×‰ 
 w
-×  "h One per import, in order; unset when the model refuses an import, with
+× Œ "h One per import, in order; unset when the model refuses an import, with
  error set and nothing changed.
 
 
-×  
+× Œ 
 
 
-×  
+× Œ 
 
-×  
+× Œ 
 
-×   !
+× Œ  !
 V
-× (G The edited documents, as ApplyEdits answers them; unset on a dry run.
+× (G The edited documents, as ApplyEdits answers them; unset on a dry run.
 
 
-× 
+× 
 
 
-× 
+× 
 
-× #
+× #
 
-× &'
+× &'
 P
-×‘ A The edited content of a one-document model; unset on a dry run.
+× A The edited content of a one-document model; unset on a dry run.
 
 
-×‘ 
+× 
 
-×‘ 	
+× 	
 
-×‘ 
+× 
 W
-×“ H The hash of the imported model, parsed and cached; unset on a dry run.
+×’ H The hash of the imported model, parsed and cached; unset on a dry run.
 
 
-×“ 
+×’ 
 
-×“ 	
+×’ 	
 
-×“ 
+×’ 
 ^
-×• O Why the import was refused, "" when it was made; the model is then unchanged.
+×” O Why the import was refused, "" when it was made; the model is then unchanged.
 
 
-×• 
+×” 
 
-×• 	
+×” 	
 
-×• 
+×” 
 
-×– &
+×• &
 
-×– 
+×• 
 
 
-×– 
+×• 
 
-×– !
+×• !
 
-×– $%
+×• $%
 –
-Ø›    † ImportedFile is what one data file set: the values, the elements they were
+Øš  Ÿ † ImportedFile is what one data file set: the values, the elements they were
  set on, and each assignment as `sysml -import` lists it.
 
 
-Ø› 
+Øš 
 
-Ø œ 
+Ø › 
 
-Ø œ 
+Ø › 
 
-Ø œ 	
+Ø › 	
 
-Ø œ 
+Ø › 
 
-Ø 
+Øœ 
 
-Ø 
+Øœ 
 
-Ø 
+Øœ 
 
-Ø 
+Øœ 
 
-Ø 
+Ø 
 
-Ø 
+Ø 
 
-Ø 
+Ø 
 
-Ø 
+Ø 
 
-ØŸ )
+Ø )
 
-ØŸ 
+Ø 
 
 
-ØŸ 
+Ø 
 
-ØŸ $
+Ø $
 
-ØŸ '(
+Ø '(
 ˆ
-Ù§  ® ø ImportedValue is one assignment: the qualified name of the element, the
+Ù¦  ­ ø ImportedValue is one assignment: the qualified name of the element, the
  feature set, the literal it is set to, the qualified name of the inherited
  feature redefined to set it ("" when the element declares the feature), where
  in the data it came from, and the line `sysml -import` reports it as. A
  redefinition made only to reach a nested inherited feature sets no value.
 
 
-Ù§ 
+Ù¦ 
 
-Ù ¨ 
+Ù § 
 
-Ù ¨ 
+Ù § 
 
-Ù ¨ 	
+Ù § 	
 
-Ù ¨ 
+Ù § 
 
-Ù© 
+Ù¨ 
 
-Ù© 
+Ù¨ 
 
-Ù© 	
+Ù¨ 	
 
-Ù© 
+Ù¨ 
 
-Ùª 
+Ù© 
 
-Ùª 
+Ù© 
 
-Ùª 	
+Ù© 	
 
-Ùª 
+Ù© 
 
-Ù« 
+Ùª 
 
-Ù« 
+Ùª 
 
-Ù« 	
+Ùª 	
 
-Ù« 
+Ùª 
 
-Ù¬ 
+Ù« 
 
-Ù¬ 
+Ù« 
 
-Ù¬ 	
+Ù« 	
 
-Ù¬ 
+Ù« 
 
-Ù­ 
+Ù¬ 
 
-Ù­ 
+Ù¬ 
 
-Ù­ 	
+Ù¬ 	
 
-Ù­ 
+Ù¬ 
 c
-Ú±  Ã T ImportDiagramRequest is the edited draw.io file and the model whose view it draws.
+Ú°  Â T ImportDiagramRequest is the edited draw.io file and the model whose view it draws.
 
 
-Ú± 
+Ú° 
 
-Ú ² 
+Ú ± 
 
-Ú ² 
+Ú ± 
 
-Ú ² 	
+Ú ± 	
 
-Ú ² 
+Ú ± 
 x
-Úµ i The draw.io file's text, as RenderView form "drawio" wrote it and draw.io
+Ú´ i The draw.io file's text, as RenderView form "drawio" wrote it and draw.io
  saved it, compressed or not.
 
 
-Úµ 
+Ú´ 
 
-Úµ 	
+Ú´ 	
 
-Úµ 
+Ú´ 
 c
-Ú· T The view to import when the file has several pages; empty for the one page's view.
+Ú¶ T The view to import when the file has several pages; empty for the one page's view.
 
 
-Ú· 
+Ú¶ 
 
-Ú· 	
+Ú¶ 	
 
-Ú· 
+Ú¶ 
 Z
-Ú¹ K Write the annotations beside the elements rather than in the view's body.
+Ú¸ K Write the annotations beside the elements rather than in the view's body.
 
 
-Ú¹ 
+Ú¸ 
 
-Ú¹ 
+Ú¸ 
 
-Ú¹ 
+Ú¸ 
 §
-Ú¼ — Report the edits the import would make and the notation they amount to,
+Ú» — Report the edits the import would make and the notation they amount to,
  changing nothing: no model is parsed or cached, and the model hash is unset.
 
 
-Ú¼ 
+Ú» 
 
-Ú¼ 
+Ú» 
 
-Ú¼ 
+Ú» 
 ¦
-Ú¿ – Accept every edited document in documents when the model has several;
+Ú¾ – Accept every edited document in documents when the model has several;
  without it, a model of several documents is refused as ApplyEdits refuses it.
 
 
-Ú¿ 
+Ú¾ 
 
-Ú¿ 
+Ú¾ 
 
-Ú¿ 
+Ú¾ 
 ú
-ÚÂ ê Let the file author the model, as `sysml -import-structure` does: a shape or line drawn is declared and an element
+ÚÁ ê Let the file author the model, as `sysml -import-structure` does: a shape or line drawn is declared and an element
  whose cells were deleted is deleted, never cascading. UNIMPLEMENTED without the import_diagram_structure capability.
 
 
-ÚÂ 
+ÚÁ 
 
-ÚÂ 
+ÚÁ 
 
-ÚÂ 
+ÚÁ 
 ~
-ÛÇ  å o ImportDiagramResponse is what the import made of the file, what it left
+ÛÆ  ä o ImportDiagramResponse is what the import made of the file, what it left
  alone, and the model the edits made.
 
 
-ÛÇ 
+ÛÆ 
 <
-Û É - The view the file draws, by qualified name.
+Û È - The view the file draws, by qualified name.
 
 
-Û É 
+Û È 
 
-Û É 	
+Û È 	
 
-Û É 
+Û È 
 ë
-ÛÍ !Û The edits: the structural ones of an import with structure in the order they apply,
+ÛÌ !Û The edits: the structural ones of an import with structure in the order they apply,
  then one per annotation changed or element renamed in file order; those of an
  import the model refuses too, none of which was made.
 
 
-ÛÍ 
+ÛÌ 
 
 
-ÛÍ 
+ÛÌ 
 
-ÛÍ 
+ÛÌ 
 
-ÛÍ  
+ÛÌ  
 `
-ÛÏ  Q Elements the file names that the rendering lacks; their cells are not imported.
+ÛÎ  Q Elements the file names that the rendering lacks; their cells are not imported.
 
 
-ÛÏ 
+ÛÎ 
 
 
-ÛÏ 
+ÛÎ 
 
-ÛÏ 
+ÛÎ 
 
-ÛÏ 
+ÛÎ 
 ±
-ÛÒ ¡ Ids of cells naming no element; nothing is created for them. With structure,
+ÛÑ ¡ Ids of cells naming no element; nothing is created for them. With structure,
  the ones no shape or line was read from; one read and then refused is in notices.
 
 
-ÛÒ 
+ÛÑ 
 
 
-ÛÒ 
+ÛÑ 
 
-ÛÒ 
+ÛÑ 
 
-ÛÒ 
+ÛÑ 
 ù
-ÛÖ é Elements whose cells the file lost; nothing is deleted for them. With structure,
+ÛÕ é Elements whose cells the file lost; nothing is deleted for them. With structure,
  each is deleted or a notice says why it is kept, so none is listed unless the file's
  missing cells cannot be told from elements its export left out.
 
 
-ÛÖ 
+ÛÕ 
 
 
-ÛÖ 
+ÛÕ 
 
-ÛÖ 
+ÛÕ 
 
-ÛÖ 
+ÛÕ 
 Z
-ÛØ K Changes the file shows that no edit carries, a refused rename among them.
+Û× K Changes the file shows that no edit carries, a refused rename among them.
 
 
-ÛØ 
+Û× 
 
 
-ÛØ 
+Û× 
 
-ÛØ 
+Û× 
 
-ÛØ 
+Û× 
 j
-ÛÛ ([ The edited documents, as ApplyEdits answers them; none when the file
+ÛÚ ([ The edited documents, as ApplyEdits answers them; none when the file
  differs in nothing.
 
 
-ÛÛ 
+ÛÚ 
 
 
-ÛÛ 
+ÛÚ 
 
-ÛÛ #
+ÛÚ #
 
-ÛÛ &'
+ÛÚ &'
 <
-Ûİ - The edited content of a one-document model.
+ÛÜ - The edited content of a one-document model.
 
 
-Ûİ 
+ÛÜ 
 
-Ûİ 	
+ÛÜ 	
 
-Ûİ 
+ÛÜ 
 ˆ
-Ûà y The hash of the imported model, parsed and cached; the request's when the
+Ûß y The hash of the imported model, parsed and cached; the request's when the
  file differs in nothing, unset on a dry run.
 
 
-Ûà 
+Ûß 
 
-Ûà 	
+Ûß 	
 
-Ûà 
+Ûß 
 ^
-Û	â O Why the import was refused, "" when it was made; the model is then unchanged.
+Û	á O Why the import was refused, "" when it was made; the model is then unchanged.
 
 
-Û	â 
+Û	á 
 
-Û	â 	
+Û	á 	
 
-Û	â 
+Û	á 
 I
 Û
-ä ': The errors behind a refusal, as ApplyEdits answers them.
+ã ': The errors behind a refusal, as ApplyEdits answers them.
 
 
 Û
-ä 
+ã 
 
 
 Û
-ä 
+ã 
 
 Û
-ä !
+ã !
 
 Û
-ä $&
+ã $&
 [
-Üè  õ L DiagramEdit is one edit a diagram import makes, from one cell of the file.
+Üç  ô L DiagramEdit is one edit a diagram import makes, from one cell of the file.
 
 
-Üè 
+Üç 
 ¦
-Ü ë – The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
+Ü ê – The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
  "Picture"; or "Rename"; or a structural edit: "add", "connect" or "delete".
 
 
-Ü ë 
+Ü ê 
 
-Ü ë 	
+Ü ê 	
 
-Ü ë 
+Ü ê 
 ¯
-Üî Ÿ What the edit is about: the element's qualified name, an edge's ends, or
+Üí Ÿ What the edit is about: the element's qualified name, an edge's ends, or
  "" for the page; a structural edit in words, as `sysml -import-structure` lists it.
 
 
-Üî 
+Üí 
 
-Üî 	
+Üí 	
 
-Üî 
+Üí 
 5
-Üğ & The name a rename gives the element.
+Üï & The name a rename gives the element.
 
 
-Üğ 
+Üï 
 
-Üğ 	
+Üï 	
 
-Üğ 
+Üï 
 T
-Üò E The cell's label, which names an element no qualified name reaches.
+Üñ E The cell's label, which names an element no qualified name reaches.
 
 
-Üò 
+Üñ 
 
-Üò 	
+Üñ 	
 
-Üò 
+Üñ 
 ?
-Üô 0 The id of the file's cell the edit comes from.
+Üó 0 The id of the file's cell the edit comes from.
 
 
-Üô 
+Üó 
 
-Üô 	
+Üó 	
 
-Üô 
+Üó 
 °
-İù  ‘!  CompareResultsRequest runs the configurations a tool's results sidecar indexes
+İø  !  CompareResultsRequest runs the configurations a tool's results sidecar indexes
  â€” the JSON `sysml -migration-results` writes â€” against the migrated model.
 
 
-İù 
+İø 
 
-İ ú 
+İ ù 
 
-İ ú 
+İ ù 
 
-İ ú 	
+İ ù 	
 
-İ ú 
+İ ù 
 .
-İü  The results sidecar, as JSON.
+İû  The results sidecar, as JSON.
 
 
-İü 
+İû 
 
-İü 	
+İû 	
 
-İü 
+İû 
 Š
-İÿ { The configurations compared, by qualified or simple name, as -action names
+İş { The configurations compared, by qualified or simple name, as -action names
  them; every indexed configuration when empty.
 
 
-İÿ 
+İş 
 
 
-İÿ 
+İş 
 
-İÿ 
+İş 
 
-İÿ 
+İş 
 ƒ
-İ‚!t The runs made of every configuration when positive, as -runs; else each
+İ!t The runs made of every configuration when positive, as -runs; else each
  configuration's own numberOfRuns, or one.
 
 
-İ‚!
+İ!
 
-İ‚!
+İ!
 
-İ‚!
+İ!
 Œ
-İ…!} The seed the runs derive theirs from, as -seed; without one, runs that draw
+İ„!} The seed the runs derive theirs from, as -seed; without one, runs that draw
  at random are refused unless draws fixes them.
 
 
-İ…!
+İ„!
 
 
-İ…!
+İ„!
 
-İ…!
+İ„!
 
-İ…!
+İ„!
 Š
-İˆ!{ The draw policy replacing every configuration's durationSimulationMode when
+İ‡!{ The draw policy replacing every configuration's durationSimulationMode when
  set, as -draws: random, min, max or average.
 
 
-İˆ!
+İ‡!
 
-İˆ!	
+İ‡!	
 
-İˆ!
+İ‡!
 s
-İ‹!!d The clock step replacing every configuration's when set, as -clock-step;
+İŠ!!d The clock step replacing every configuration's when set, as -clock-step;
  0 is a continuous clock.
 
 
-İ‹!
+İŠ!
 
 
-İ‹!
+İŠ!
 
-İ‹!
+İŠ!
 
-İ‹! 
+İŠ! 
 Ë
-İ!&» The stored observables compared, each with the feature of the run that
+İ!&» The stored observables compared, each with the feature of the run that
  answers it, as -observe; without any, every stored observable is read from
  the target's feature of its own name.
 
 
-İ!
+İ!
 
 
-İ!
+İ!
 
-İ!!
+İ!!
 
-İ!$%
+İ!$%
 
-İ!
+İ!
 
-İ!
+İ!
 
-İ!	
+İ!	
 
-İ!
+İ!
 «
-Ş•! ˜!› ObservablePair is a stored observable and the feature of the run that answers
+Ş”! —!› ObservablePair is a stored observable and the feature of the run that answers
  it; an empty feature is the target's feature of the observable's own name.
 
 
-Ş•!
+Ş”!
 
-Ş –!
+Ş •!
 
-Ş –!
+Ş •!
 
-Ş –!	
+Ş •!	
 
-Ş –!
+Ş •!
 
-Ş—!
+Ş–!
 
-Ş—!
+Ş–!
 
-Ş—!	
+Ş–!	
 
-Ş—!
+Ş–!
 t
-ßœ! §!e CompareResultsResponse is one comparison per configuration, in the order the
+ß›! ¦!e CompareResultsResponse is one comparison per configuration, in the order the
  sidecar indexes them.
 
 
-ßœ!
+ß›!
 
-ß !6
+ß œ!6
 
-ß !
+ß œ!
 
 
-ß !"
+ß œ!"
 
-ß !#1
+ß œ!#1
 
-ß !45
+ß œ!45
 K
-ßŸ!< The tool the sidecar records as the source of the results.
+ß!< The tool the sidecar records as the source of the results.
 
 
-ßŸ!
+ß!
 
-ßŸ!	
+ß!	
 
-ßŸ!
+ß!
 O
-ß¡!@ Why nothing was compared, "" when the configurations were run.
+ß !@ Why nothing was compared, "" when the configurations were run.
 
 
-ß¡!
+ß !
 
-ß¡!	
+ß !	
 
-ß¡!
+ß !
 
-ß¢!&
+ß¡!&
 
-ß¢!
-
-
-ß¢!
-
-ß¢!!
-
-ß¢!$%
-
-ß£!#
-
-ß£!
-
-ß£!
-
-ß£!!"
-
-ß¤!
-
-ß¤!
-
-ß¤!	
-
-ß¤!
-
-ß¥!
-
-ß¥!
-
-ß¥!	
-
-ß¥!
-
-ß¦!
-
-ß¦!
+ß¡!
 
 
-ß¦!
+ß¡!
 
-ß¦!
+ß¡!!
 
-ß¦!
+ß¡!$%
+
+ß¢!#
+
+ß¢!
+
+ß¢!
+
+ß¢!!"
+
+ß£!
+
+ß£!
+
+ß£!	
+
+ß£!
+
+ß¤!
+
+ß¤!
+
+ß¤!	
+
+ß¤!
+
+ß¥!
+
+ß¥!
+
+
+ß¥!
+
+ß¥!
+
+ß¥!
 _
-àª! Ë!P ConfigurationComparison is one configuration's runs beside the tool's results.
+à©! Ê!P ConfigurationComparison is one configuration's runs beside the tool's results.
 
 
-àª!
+à©!
 
-à «!
+à ª!
 
-à «!
+à ª!
 
-à «!	
+à ª!	
 
-à «!
+à ª!
 
-à¬!
+à«!
 
-à¬!
+à«!
 
-à¬!	
+à«!	
 
-à¬!
+à«!
 \
-à®!M The migrated behavior the configuration performs, "" when it performs none.
+à­!M The migrated behavior the configuration performs, "" when it performs none.
 
 
-à®!
+à­!
 
-à®!	
+à­!	
 
-à®!
+à­!
 P
-à°!A The feature of the configuration the observables are read from.
+à¯!A The feature of the configuration the observables are read from.
 
 
-à°!
+à¯!
 
-à°!	
+à¯!	
 
-à°!
+à¯!
 
-à±!
+à°!
 
-à±!
+à°!
 
-à±!	
+à°!	
 
-à±!
+à°!
 ¦
-à´!– holds when runs complete and observables compare; undecided when some do not;
+à³!– holds when runs complete and observables compare; undecided when some do not;
  fails when a run fails; unresolved when the configuration cannot run.
 
 
-à´!
+à³!
 
-à´!	
+à³!	
 
-à´!
+à³!
 S
-à¶!D Why the configuration could not be run, when status is unresolved.
+àµ!D Why the configuration could not be run, when status is unresolved.
 
 
-à¶!
+àµ!
 
-à¶!	
+àµ!	
 
-à¶!
+àµ!
 G
-à¸!8 The runs the tool stored, and over how many snapshots.
+à·!8 The runs the tool stored, and over how many snapshots.
 
 
-à¸!
+à·!
 
-à¸!
+à·!
 
-à¸!
+à·!
 
-à¹!
+à¸!
 
-à¹!
+à¸!
 
-à¹!
+à¸!
 
-à¹!
+à¸!
 @
-à	»!1 The runs OpenSysML made and how many completed.
+à	º!1 The runs OpenSysML made and how many completed.
 
 
-à	»!
+à	º!
 
-à	»!
+à	º!
 
-à	»!
+à	º!
 
 à
-¼!
+»!
 
 à
-¼!
+»!
 
 à
-¼!
+»!
 
 à
-¼!
+»!
 
-à½!
+à¼!
 
-à½!
+à¼!
 
-à½!	
+à¼!	
 
-à½!
+à¼!
 Y
-à¿!J The seed the runs derived theirs from; unset when the runs drew nothing.
+à¾!J The seed the runs derived theirs from; unset when the runs drew nothing.
 
 
-à¿!
+à¾!
 
 
-à¿!
+à¾!
 
-à¿!
+à¾!
 
-à¿!
+à¾!
 
-àÀ!
+à¿!
 
-àÀ!
+à¿!
 
-àÀ!	
+à¿!	
 
-àÀ!
+à¿!
 :
-àÂ!+ One row per run, as RunSweep tables them.
+àÁ!+ One row per run, as RunSweep tables them.
 
 
-àÂ!
+àÁ!
 
 
-àÂ!
+àÁ!
 
-àÂ!
+àÁ!
 
-àÂ!
+àÁ!
 
-àÃ!#
+àÂ!#
 
-àÃ!
-
-
-àÃ!
-
-àÃ!
-
-àÃ! "
-
-àÄ!1
-
-àÄ!
+àÂ!
 
 
-àÄ!
+àÂ!
 
-àÄ! +
+àÂ!
 
-àÄ!.0
+àÂ! "
+
+àÃ!1
+
+àÃ!
+
+
+àÃ!
+
+àÃ! +
+
+àÃ!.0
 q
-àÇ!b The errors failed runs ended in, deduplicated, and the notes on the
+àÆ!b The errors failed runs ended in, deduplicated, and the notes on the
  configuration and its runs.
 
 
-àÇ!
+àÆ!
 
 
-àÇ!
+àÆ!
 
-àÇ!
+àÆ!
 
-àÇ!
+àÆ!
 
-àÈ!
+àÇ!
 
-àÈ!
+àÇ!
 
 
-àÈ!
+àÇ!
 
-àÈ!
+àÇ!
 
-àÈ!
+àÇ!
 F
-àÊ!7 The comparison as `sysml -compare-results` prints it.
+àÉ!7 The comparison as `sysml -compare-results` prints it.
 
 
-àÊ!
+àÉ!
 
 
-àÊ!
+àÉ!
 
-àÊ!
+àÉ!
 
-àÊ!
+àÉ!
 ²
-áĞ! é!¢ ObservableComparison is one observable: the tool's distribution beside the
+áÏ! è!¢ ObservableComparison is one observable: the tool's distribution beside the
  runs' with the relative difference of each statistic, or why they are not
  compared.
 
 
-áĞ!
+áÏ!
 
-á Ñ!
+á Ğ!
 
-á Ñ!
+á Ğ!
 
-á Ñ!	
+á Ğ!	
 
-á Ñ!
+á Ğ!
 
-áÒ!
+áÑ!
 
-áÒ!
+áÑ!
 
-áÒ!	
+áÑ!	
 
-áÒ!
+áÑ!
 A
-áÔ!2 The unit the runs' numbers came in, "" for none.
+áÓ!2 The unit the runs' numbers came in, "" for none.
 
 
-áÔ!
+áÓ!
 
-áÔ!	
+áÓ!	
 
-áÔ!
+áÓ!
 Û
-áØ! Ë The tool's distribution, unset when it stored no number; pooled when it
+á×! Ë The tool's distribution, unset when it stored no number; pooled when it
  was pooled from summaries, so only count and mean are known; unstored
  when the tool stored no result at all to compare against.
 
 
-áØ!
+á×!
 
-áØ!
+á×!
 
-áØ!
+á×!
 
-áÙ!
+áØ!
 
-áÙ!
+áØ!
 
-áÙ!
+áØ!
 
-áÙ!
+áØ!
 
-áÚ!
+áÙ!
 
-áÚ!
+áÙ!
 
-áÚ!
+áÙ!
 
-áÚ!
+áÙ!
 ™
-áİ!‰ The distribution of the completed runs, unset when they are not compared;
+áÜ!‰ The distribution of the completed runs, unset when they are not compared;
  produced is how many runs produced a number for the feature.
 
 
-áİ!
+áÜ!
 
-áİ!
+áÜ!
 
-áİ!
+áÜ!
 
-áŞ!
+áİ!
 
-áŞ!
+áİ!
 
-áŞ!
+áİ!
 
-áŞ!
+áİ!
 ˆ
-áá!y Whether the runs were made and are reported, false when the tool stored no
+áà!y Whether the runs were made and are reported, false when the tool stored no
  observable of the name or no number for it.
 
 
-áá!
+áà!
 
-áá!
+áà!
 
-áá!
+áà!
 “
-á	ä!&ƒ The relative difference of each statistic, unset without both
+á	ã!&ƒ The relative difference of each statistic, unset without both
  distributions; a pooled tool distribution compares the mean alone.
 
 
-á	ä!
+á	ã!
 
-á	ä! 
+á	ã! 
 
-á	ä!#%
+á	ã!#%
 „
 á
-ç!u The per-statistic comparison of the Simulation::MonteCarlo case the
+æ!u The per-statistic comparison of the Simulation::MonteCarlo case the
  observable is analysed by, unset when none is.
 
 
 á
-ç!
+æ!
 
 á
-ç!
+æ!
 
 á
-ç!
+æ!
 
-áè!
+áç!
 
-áè!
+áç!
 
 
-áè!
+áç!
 
-áè!
+áç!
 
-áè!
+áç!
 ~
-âí! õ!o ComparedDistribution is a distribution of numbers by its statistics; a pooled
+âì! ô!o ComparedDistribution is a distribution of numbers by its statistics; a pooled
  one sets count and mean alone.
 
 
-âí!
+âì!
 
-â î!
+â í!
 
-â î!
+â í!
 
-â î!
+â í!
 
-â î!
+â í!
 
-âï!
+âî!
 
-âï!
+âî!
 
-âï!	
+âî!	
 
-âï!
+âî!
 
-âğ!
+âï!
 
-âğ!
+âï!
 
-âğ!	
+âï!	
 
-âğ!
+âï!
 
-âñ!
+âğ!
 
-âñ!
+âğ!
 
-âñ!	
+âğ!	
 
-âñ!
+âğ!
 
-âò!
+âñ!
 
-âò!
+âñ!
 
-âò!	
+âñ!	
 
-âò!
+âñ!
 
-âó!
+âò!
 
-âó!
+âò!
 
-âó!	
+âò!	
 
-âó!
+âò!
 
-âô!
+âó!
 
-âô!
+âó!
 
-âô!	
+âó!	
 
-âô!
+âó!
 ‡
-ãù! ÿ!x StatisticDifference is the relative difference of each statistic as a signed
+ãø! ş!x StatisticDifference is the relative difference of each statistic as a signed
  percentage, "" where it is not compared.
 
 
-ãù!
+ãø!
 
-ã ú!
+ã ù!
 
-ã ú!
+ã ù!
 
-ã ú!	
+ã ù!	
 
-ã ú!
+ã ù!
 
-ãû!
+ãú!
 
-ãû!
+ãú!
 
-ãû!	
+ãú!	
 
-ãû!
+ãú!
 
-ãü!
+ãû!
 
-ãü!
+ãû!
 
-ãü!	
+ãû!	
 
-ãü!
+ãû!
 
-ãı!
+ãü!
 
-ãı!
+ãü!
 
-ãı!	
+ãü!	
 
-ãı!
+ãü!
 
-ãş!
+ãı!
 
-ãş!
+ãı!
 
-ãş!	
+ãı!	
 
-ãş!
+ãı!
 §
-äƒ" ‡"— CaseStatistics compares the statistics a Simulation::MonteCarlo case declares
+ä‚" †"— CaseStatistics compares the statistics a Simulation::MonteCarlo case declares
  of an observable with the tool's pooled values, one row per statistic.
 
 
-äƒ"
+ä‚"
 
-ä „"
+ä ƒ"
 
-ä „"
+ä ƒ"
 
-ä „"	
+ä ƒ"	
 
-ä „"
+ä ƒ"
 
-ä…""
+ä„""
 
-ä…"
-
-
-ä…"
-
-ä…"
-
-ä…" !
-
-ä†"
-
-ä†"
+ä„"
 
 
-ä†"
+ä„"
 
-ä†"
+ä„"
 
-ä†"
+ä„" !
+
+ä…"
+
+ä…"
+
+
+ä…"
+
+ä…"
+
+ä…"
 ¢
-å‹" ‘"’ CaseStatistic is one statistic of the case: which, where the case declares
+åŠ" "’ CaseStatistic is one statistic of the case: which, where the case declares
  it, the tool's value, the runs' value and their relative difference.
 
 
-å‹"
+åŠ"
 
-å Œ"
+å ‹"
 
-å Œ"
+å ‹"
 
-å Œ"	
+å ‹"	
 
-å Œ"
+å ‹"
 
-å"
+åŒ"
 
-å"
+åŒ"
 
-å"	
+åŒ"	
 
-å"
+åŒ"
 
-å"
+å"
 
-å"
+å"
 
-å"	
+å"	
 
-å"
+å"
 
-å"
+å"
 
-å"
+å"
 
-å"	
+å"	
 
-å"
+å"
 
-å"
+å"
 
-å"
+å"
 
-å"	
+å"	
 
-å"bproto3Òö  
+å"bproto3Òö  
