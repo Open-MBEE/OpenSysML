@@ -413,6 +413,10 @@ func declaredTraits(decl ast.Node) (ast.FeatureDirection, symbols.Modifiers) {
 	case *ast.ConnectorEnd:
 		set(true, symbols.ModEnd)
 		return ast.DirNone, mods
+	case *ast.TransitionMember:
+		set(d.IsOrdered, symbols.ModOrdered)
+		set(d.IsNonunique, symbols.ModNonunique)
+		return ast.DirNone, mods
 	case *ast.SubjectMember:
 		set(d.BindingExpr != nil, symbols.ModValued)
 		set(d.ValueIsDefault, symbols.ModDefault)

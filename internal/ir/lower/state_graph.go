@@ -1832,14 +1832,18 @@ func (t *Transition) stateTrigger(trigger ast.Node) {
 }
 
 // AcceptedNames lists the names a classified trigger binds when it fires: the
-// payload an accept declares, or a call trigger's parameters, in order.
+// payload an accept declares, its name then its short name, or a call trigger's parameters.
 func AcceptedNames(trigger ast.Node) []string {
 	switch t := trigger.(type) {
 	case *ast.AcceptEvent:
-		if t.Payload == nil || !t.Payload.Ident.HasName() {
+		if t.Payload == nil || !t.Payload.Ident.Declared() {
 			return nil
 		}
-		return []string{t.Payload.Ident.Name}
+		name, _ := t.Payload.Ident.DeclaredName()
+		if short := t.Payload.Ident.ShortName; short != "" && short != name {
+			return []string{name, short}
+		}
+		return []string{name}
 	case *ast.CallEvent:
 		if len(t.Parameters) == 0 {
 			return nil

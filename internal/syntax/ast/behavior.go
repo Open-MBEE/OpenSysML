@@ -116,6 +116,8 @@ func NodeBodyMembers(n Node) []Node {
 		return v.Members
 	case *AssignmentActionNode:
 		return v.Members
+	case *TerminateStatement:
+		return v.Members
 	}
 	return nil
 }
@@ -824,6 +826,12 @@ type TransitionMember struct {
 	// ShortName is the `<short>` name of the transition's identification, empty when none.
 	ShortName     string
 	ShortNameSpan source.Span
+	// The FeatureSpecializationPart the transition declares before its `first`:
+	// `transition t : T first a then b;` (SysML v2 8.2.2.18.3 TransitionUsage).
+	Relationships []*Relationship
+	Multiplicity  *Multiplicity
+	IsOrdered     bool
+	IsNonunique   bool
 	Source        *QualifiedName // source state
 	Target        *QualifiedName // target state
 	Trigger       Node           // optional trigger event (TimeEvent/ChangeEvent/etc)
@@ -884,12 +892,16 @@ type SendStatement struct {
 }
 
 // TerminateStatement terminates an action or lifecycle.
-// Syntax: terminate [<target>];
+// Syntax: terminate [<target>]; | terminate [<target>] { … }
 type TerminateStatement struct {
 	NodeBase
 	// Prefixes are the user keywords written before the node: the `#M` of `#M terminate;`.
 	Prefixes []*PrefixMetadata
 	Target   Node // occurrence to terminate; nil terminates the performing occurrence
+	// Members and HasBody carry the ActionBody a terminate node ends in
+	// (SysML v2 8.2.2.17.6 TerminateNode): `terminate { action process; }`.
+	Members []Node
+	HasBody bool
 }
 
 // AcceptActionUsage represents an action that waits for a signal.
