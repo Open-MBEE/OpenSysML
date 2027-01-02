@@ -23,8 +23,16 @@ reevaluate through `evalNameGeneral`/`declaredValue`. A body-local calc usage
 lowered as `DeclareUsage` remains one-shot: its input pins are captured on the
 first read in an activation and do not track later changes to body `=` values.
 
+An expression evaluated later than its owner — the body of a `select`, `.?`,
+`reject`, `collect`, `selectOne`, `exists`, `forAll`, `minimize`, `maximize` or
+`reduce` predicate — reads a copy of the enclosing bindings. While a tracking
+cell is being derived, a read of that copy is recorded against the cell the copy
+was taken from, so the derived value follows a later write to a feature it reads
+only from inside a predicate.
+
 Implementation: `runtime/body_bindings.go` (`registerBodyBinding`, `deriveBodyCell`,
-`writeBodyCell`, `freezeBodyCells`), `runtime/dependents.go` (`deriveWith`),
+`writeBodyCell`, `freezeBodyCells`, `noteCopiedRead`), `runtime/frame.go`
+(`frame.snapshot`, `frame.read`), `runtime/dependents.go` (`deriveWith`),
 `runtime/held_image_behavior.go`, `runtime/snapshot.go`, and
 `runtime/check_state.go`. Tests: conformance `action_body_feature_binding`,
 `action_body_feature_occurrence_mirror`,
@@ -34,8 +42,14 @@ Implementation: `runtime/body_bindings.go` (`registerBodyBinding`, `deriveBodyCe
 `action_body_feature_initial_binding`, `action_body_feature_written`,
 `action_body_feature_read_only`, `state_behavior_body_feature_bindings`,
 `action_step_multiplicity_shared_writers`, `action_inherited_default_root`,
-`action_inherited_default_root_fallback`, and
-`action_inherited_supplied_parameter`; trace
+`action_inherited_default_root_fallback`,
+`action_inherited_supplied_parameter`,
+`action_body_binding_reads_inside_predicate`,
+`action_body_binding_predicate_read_scopes`,
+`action_block_body_feature_bindings_predicate_read`,
+`calc_body_feature_binding_predicate_read`,
+`state_attribute_body_feature_binding_predicate_read`, and
+`state_behavior_body_feature_bindings_predicate_read`; trace
 `action_body_feature_binding.trace.golden`; robustness
 `TestRuntimeRobustnessBodyFeatureBindings`. Status: ✅ Faithful for action,
 calculation, statement-block and state-machine cells; ⚠️ body-local calc usages

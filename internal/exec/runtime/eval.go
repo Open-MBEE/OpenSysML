@@ -233,8 +233,23 @@ func (ec *EvalContext) writtenEnv(scope *symbols.Scope, stating *symbols.Symbol)
 // are copied since an invocation's frame storage is reused once it returns, and
 // the calc evaluation whose outputs it may name is detached from that storage.
 func (ec *EvalContext) closure() *EvalContext {
-	out := ec.over(ec.scope, snapshotFrames(ec.frames))
+	out := ec.over(ec.scope, snapshotFrames(ec.trackedFrames(ec.frames)))
 	out.calcRun = ec.calcRun.detached()
+	return out
+}
+
+// trackedFrames are frames with the store of each made while a value is being derived,
+// as a read of one then makes it, so a snapshot taken of them tracks what it copies.
+func (ec *EvalContext) trackedFrames(frames []frame) []frame {
+	if len(ec.ctx.deriving) == 0 {
+		return frames
+	}
+	out := slices.Clone(frames)
+	for i := range out {
+		if out[i].cells == nil && out[i].ensureCells != nil {
+			out[i].cells = out[i].ensureCells()
+		}
+	}
 	return out
 }
 

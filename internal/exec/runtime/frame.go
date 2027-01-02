@@ -16,8 +16,11 @@ type frame struct {
 	vars        map[string]Value
 	cells       *bodyCells
 	ensureCells func() *bodyCells
-	masked      map[string]bool
-	visible     map[string]bool
+	// tracked is the store a snapshot copied its bindings from, so a value being
+	// derived that reads the copy still depends on the binding; nil for a live frame.
+	tracked *trackedBindings
+	masked  map[string]bool
+	visible map[string]bool
 	// unvalued marks names the frame declares but holds no value for: a read
 	// answers as missing, a write binds.
 	unvalued map[string]bool
@@ -156,6 +159,7 @@ func (f frame) withVars(vars map[string]Value) frame {
 		vars: vars, masked: f.masked, visible: f.visible, unvalued: f.unvalued, stated: f.stated,
 		aliases: f.aliases, held: f.held, perf: f.perf, owner: f.owner, lexical: f.lexical, write: f.write,
 		performed: f.performed, run: f.run, merged: f.merged, firing: f.firing, machine: f.machine,
+		tracked: f.tracked,
 	}
 }
 
@@ -210,6 +214,9 @@ func (f frame) read(ctx *Context, name string) (Value, bool, error) {
 				ctx.noteRead(nil, &f.cells.cell(name).fv)
 			}
 		}
+	}
+	if f.cells == nil && f.tracked != nil && len(ctx.deriving) != 0 {
+		ctx.noteCopiedRead(f.tracked, name)
 	}
 	if held, ok := f.occurrenceValue(name, ok); ok {
 		f.set(name, held) // the run's data mirrors what its occurrence holds
@@ -384,7 +391,21 @@ func (f frame) snapshot() frame {
 	out.firing = f.firing.snapshot()
 	out.machine = f.machine
 	out.held = f.held
+	out.tracked = f.trackedBindings()
 	return out
+}
+
+// trackedBindings is the store a snapshot of the frame copies its bindings from:
+// the frame's own, or the one a snapshot it is itself was taken from.
+func (f frame) trackedBindings() *trackedBindings {
+	if f.cells == nil {
+		return f.tracked
+	}
+	tracked := &trackedBindings{cells: f.cells}
+	if perf := f.perf; perf != nil {
+		tracked.declared = func(name string) bool { _, ok := perf.features[name]; return ok }
+	}
+	return tracked
 }
 
 // snapshot copies the firing and its payload into independent storage.
