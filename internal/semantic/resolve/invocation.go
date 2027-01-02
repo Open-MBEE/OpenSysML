@@ -58,7 +58,7 @@ func (r *Resolver) qualifiedCandidates(scope *symbols.Scope, qn *ast.QualifiedNa
 	if last == 0 {
 		return r.appendNamed(out, r.rootCandidates(scope, qn.Parts[0].Text))
 	}
-	parts := r.parts[qn]
+	parts, _ := r.segments(qn)
 	if len(parts) <= last || parts[last-1] == nil {
 		return out
 	}

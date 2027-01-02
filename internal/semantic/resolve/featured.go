@@ -101,7 +101,7 @@ func (r *Resolver) importedSymbols(scope *symbols.Scope, imp *ast.Import) []*sym
 	}
 	var target *symbols.Symbol
 	var ok bool
-	r.aside(func() { target, ok = r.ResolveQualified(scope, imp.Imported) })
+	r.whereWritten(func() { r.aside(func() { target, ok = r.ResolveQualified(scope, imp.Imported) }) })
 	if !ok || target == nil {
 		return nil
 	}

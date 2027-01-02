@@ -1,0 +1,8 @@
+{
+	"type": "action",
+	"libraries": true,
+	"evaluate": "test::a",
+	"outputs": {
+		"r": {"type": "Integer", "value": 15}
+	}
+}

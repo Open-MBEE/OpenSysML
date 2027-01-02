@@ -44,7 +44,10 @@ func (argumentTyper) ForModel(resolver *resolve.Resolver, model *semantics.Model
 
 func (t argumentTyper) InvocationArguments(scope *symbols.Scope, e *ast.InvocationExpr) []semantics.Argument {
 	silent := exprChecker{resolver: t.resolver, model: t.model}
-	return silent.argumentTypes(scope, e).arguments()
+	var arguments []semantics.Argument
+	// The model's consumer chose scope, which need not be where e is written.
+	t.resolver.Elsewhere(func() { arguments = silent.argumentTypes(scope, e).arguments() })
+	return arguments
 }
 
 // argumentTypes are the types of e's arguments: the positional ones, the

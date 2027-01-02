@@ -561,6 +561,14 @@ func (r *Resolver) Owned(doc string) int {
 	return 0
 }
 
+// Journaled reports how many tables and drops doc's frame keeps; for tests.
+func (r *Resolver) Journaled(doc string) int {
+	if f := r.owners[doc]; f != nil {
+		return len(f.journal)
+	}
+	return 0
+}
+
 // Scratch runs f, then forgets what f memoized about the transient nodes, so
 // syntax the model does not own (a request expression) is not retained.
 func (r *Resolver) Scratch(transient map[ast.Node]bool, f func()) {

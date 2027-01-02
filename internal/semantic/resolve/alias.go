@@ -172,8 +172,9 @@ func (r *Resolver) AliasTarget(sym *symbols.Symbol) (*symbols.Symbol, bool) {
 // start marker bears the name of the member it starts at and is no member of that name, so a
 // target naming one reads that member as the namespace named has it, and names nothing where
 // that namespace has none.
-func (r *Resolver) resolveAliasFor(scope *symbols.Scope, qn *ast.QualifiedName) (*symbols.Symbol, bool) {
-	return r.resolveStarted(scope, qn, nil)
+func (r *Resolver) resolveAliasFor(scope *symbols.Scope, qn *ast.QualifiedName) (sym *symbols.Symbol, ok bool) {
+	r.whereWritten(func() { sym, ok = r.resolveStarted(scope, qn, nil) })
+	return sym, ok
 }
 
 // resolveStarted is resolveQualified reading a start marker as the member it starts at, as the

@@ -1,0 +1,9 @@
+{
+  "libraries": true,
+  "type": "instance",
+  "instantiate": "test::Probe",
+  "slots": {
+    "direct": {"type": "Integer", "value": 100},
+    "nested": {"type": "Integer", "value": 200}
+  }
+}
