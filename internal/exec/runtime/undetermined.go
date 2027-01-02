@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // UndeterminedText is how every surface spells a result the model does not
@@ -179,16 +179,16 @@ func unsetFeatureValue(spelled string, count semantics.Range, sym *symbols.Symbo
 // chainThroughUndetermined reads parts from an undetermined feature read: unresolved
 // when its type declares no such member, else undetermined over all it may hold,
 // certainly holding what the chain reads from the values it certainly holds.
-func (ec *EvalContext) chainThroughUndetermined(value Value, parts []ast.NameSegment, from string) (Value, error) {
+func (ec *EvalContext) chainThroughUndetermined(value Value, parts []program.SymbolRef, from string) (Value, error) {
 	u := value.Undetermined()
 	if u == nil || u.feature == nil {
-		return Value{}, &memberOfValueError{member: parts[0].Text, from: from, value: value}
+		return Value{}, &memberOfValueError{member: parts[0].Name, from: from, value: value}
 	}
 	cur, count := u.feature, u.unknownCount()
 	for _, part := range parts {
-		next, ok := ec.ctx.declaredMember(cur, part.Text)
+		next, ok := ec.ctx.declaredMember(cur, part.Name)
 		if !ok {
-			return Value{}, fmt.Errorf("%w: %s has no member %s", ErrUnresolvedReference, cur.Name, part.Text)
+			return Value{}, fmt.Errorf("%w: %s has no member %s", ErrUnresolvedReference, cur.Name, part.Name)
 		}
 		count = count.Times(ec.ctx.featureMultiplicity(next, ec.ctx.findOwnerType(next)))
 		cur = next

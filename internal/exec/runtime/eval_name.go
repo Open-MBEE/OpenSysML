@@ -320,7 +320,7 @@ func (ec *EvalContext) evalQualifiedName(qn *ast.QualifiedName, at *program.Expr
 		if err != nil {
 			return Value{}, err
 		}
-		return ec.evalSubactionPath(perf, qn.Parts[1:])
+		return ec.evalSubactionPath(perf, at.Path[1:])
 	}
 
 	// A calc usage's output features are computed rather than declared values,
@@ -407,14 +407,14 @@ func (ec *EvalContext) evalQualifiedName(qn *ast.QualifiedName, at *program.Expr
 }
 
 // calcUsageQualifier finds the first calc usage qualifying the name, with the parts that follow it.
-func calcUsageQualifier(qn *ast.QualifiedName, at *program.Expr) (*symbols.Symbol, []ast.NameSegment, bool) {
+func calcUsageQualifier(qn *ast.QualifiedName, at *program.Expr) (*symbols.Symbol, []program.SymbolRef, bool) {
 	for i := 0; i < len(qn.Parts)-1; i++ {
 		part, resolved := partOf(at, i)
 		if !resolved {
 			break
 		}
 		if lower.IsCalcUsageSymbol(part) {
-			return part, qn.Parts[i+1:], true
+			return part, at.Path[i+1:], true
 		}
 	}
 	return nil, nil, false

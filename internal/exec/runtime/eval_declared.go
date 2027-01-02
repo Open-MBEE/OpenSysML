@@ -39,9 +39,9 @@ func (ec *EvalContext) lookupSubaction(name string) (perf *actionFrame, declared
 
 // evalSubactionPath reads `node.pin` or `node.inner.pin` through the named nodes' performances;
 // the path past a pin chains through its value, and one ending at a node reads its result.
-func (ec *EvalContext) evalSubactionPath(perf *actionFrame, parts []ast.NameSegment) (Value, error) {
+func (ec *EvalContext) evalSubactionPath(perf *actionFrame, parts []program.SymbolRef) (Value, error) {
 	for i, part := range parts {
-		if inner, declared, err := perf.subaction(part.Text, nil); declared {
+		if inner, declared, err := perf.subaction(part.Name, nil); declared {
 			if err != nil {
 				return Value{}, err
 			}
@@ -49,13 +49,13 @@ func (ec *EvalContext) evalSubactionPath(perf *actionFrame, parts []ast.NameSegm
 			continue
 		}
 		across := ec.readsAcross(perf)
-		name, err := ec.stepConnector(perf, part.Text, across)
+		name, err := ec.stepConnector(perf, part.Name, across)
 		if err != nil {
 			return Value{}, err
 		}
 		if i != len(parts)-1 && !perf.holds(name) {
 			return Value{}, fmt.Errorf("%w: %s declares no node or pin %s to read %s through",
-				errNodePin, perf.describe(), part.Text, parts[len(parts)-1].Text)
+				errNodePin, perf.describe(), part.Name, parts[len(parts)-1].Name)
 		}
 		var value Value
 		if across {
@@ -66,7 +66,7 @@ func (ec *EvalContext) evalSubactionPath(perf *actionFrame, parts []ast.NameSegm
 		if err != nil {
 			return Value{}, err
 		}
-		return ec.chainMemberValue(value, parts[i+1:], perf.path()+"."+part.Text)
+		return ec.chainMemberValue(value, parts[i+1:], perf.path()+"."+part.Name)
 	}
 	if ec.readsAcross(perf) && perf.result != "" {
 		return perf.repeatedPin(perf.result)

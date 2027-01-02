@@ -285,13 +285,15 @@ func (x lowered) appliedChain() *ast.FeatureChainExpr {
 }
 
 // chain is the base and members of the chain x was written as.
-func (x lowered) chain() (ast.Node, []ast.NameSegment) {
-	n, _ := x.entry.Tree.(*ast.FeatureChainExpr)
-	return ast.FeatureChainBase(n)
+func (x lowered) chain() (ast.Node, []program.SymbolRef) {
+	if len(x.expr().Chain) == 0 {
+		return nil, nil
+	}
+	return x.arg(0).tree(), x.expr().Chain
 }
 
 // chainOfMember is a chain of the one member name.
-func chainOfMember(name string) []ast.NameSegment { return []ast.NameSegment{{Text: name}} }
+func chainOfMember(name string) []program.SymbolRef { return []program.SymbolRef{{Name: name}} }
 
 // constructor is the tree of a construction, whose type and labels the model resolves.
 func (x lowered) constructor() *ast.ConstructorExpr {

@@ -19,7 +19,7 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 	// A member is declared by what holds it at run time, so the members are read by
 	// their spelling, which the helpers shared with the other chain forms take as written.
 	n, _ := x.tree().(*ast.FeatureChainExpr)
-	base, parts := ast.FeatureChainBase(n)
+	base, parts := x.arg(0).tree(), x.expr().Chain
 	defer ec.restoreChain(ec.noteChainMembers(x, n, base, parts))
 
 	// A chain's members resolve in the namespace of the feature before them, where
@@ -60,7 +60,7 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 		if len(parts) == 0 {
 			return Value{}, fmt.Errorf("empty member chain")
 		}
-		sym, first := ec.redefiningCalcUsage(base, sym, parts[0].Text)
+		sym, first := ec.redefiningCalcUsage(base, sym, parts[0].Name)
 		return ec.evalCalcUsageMembersAs(sym, first, parts)
 	}
 
@@ -105,7 +105,7 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 
 // enactedConstraintChain reads a chain whose base names a constraint usage the
 // object being evaluated enacts through that object, unless the name has a value.
-func (ec *EvalContext) enactedConstraintChain(base ast.Node, parts []ast.NameSegment) (Value, bool, error) {
+func (ec *EvalContext) enactedConstraintChain(base ast.Node, parts []program.SymbolRef) (Value, bool, error) {
 	name := simpleEndName(base)
 	if name == "" || ec.self == nil {
 		return Value{}, false, nil
@@ -118,12 +118,12 @@ func (ec *EvalContext) enactedConstraintChain(base ast.Node, parts []ast.NameSeg
 	} else if names {
 		return Value{}, false, nil
 	}
-	val, err := ec.chainMemberValue(Value{Kind: ValInstance, Instance: ec.self.ID}, append([]ast.NameSegment{{Text: name}}, parts...), "")
+	val, err := ec.chainMemberValue(Value{Kind: ValInstance, Instance: ec.self.ID}, append([]program.SymbolRef{{Name: name}}, parts...), "")
 	return val, true, err
 }
 
 // occurrenceChainValue reads the chain's members from the object sym denotes.
-func (ec *EvalContext) occurrenceChainValue(sym *symbols.Symbol, parts []ast.NameSegment) (Value, error) {
+func (ec *EvalContext) occurrenceChainValue(sym *symbols.Symbol, parts []program.SymbolRef) (Value, error) {
 	// A connection the behavior performed declares is the performance's connector, as a bare `link` reads it.
 	if val, ok, err := ec.performedConnector(sym); ok {
 		if err != nil {
@@ -161,7 +161,7 @@ func (ec *EvalContext) occurrenceChainValue(sym *symbols.Symbol, parts []ast.Nam
 
 // valuelessChain answers a chain whose base has no value: unresolved when a
 // member is undeclared, the declared member value when there is one, else err.
-func (ec *EvalContext) valuelessChain(err error, base ast.Node, parts []ast.NameSegment) (Value, error) {
+func (ec *EvalContext) valuelessChain(err error, base ast.Node, parts []program.SymbolRef) (Value, error) {
 	var noValue *NoValueError
 	if !errors.As(err, &noValue) {
 		return Value{}, err
@@ -178,7 +178,7 @@ func (ec *EvalContext) valuelessChain(err error, base ast.Node, parts []ast.Name
 }
 
 // operandChainValue reads the chain's members from the value its base evaluated to.
-func (ec *EvalContext) operandChainValue(operand Value, base ast.Node, parts []ast.NameSegment) (Value, error) {
+func (ec *EvalContext) operandChainValue(operand Value, base ast.Node, parts []program.SymbolRef) (Value, error) {
 	if operand.Kind == ValInstance {
 		if _, ok := ec.ctx.instances[operand.Instance]; !ok {
 			return Value{}, fmt.Errorf("instance ID %d not found", operand.Instance)
@@ -251,15 +251,15 @@ func readFrom(err error, base ast.Node) error {
 
 // chainMembersDeclared reports the first chain member nothing declares, so
 // `wheels.nonexistent` is unresolved rather than unset when wheels has no value.
-func (ec *EvalContext) chainMembersDeclared(base ast.Node, parts []ast.NameSegment) error {
+func (ec *EvalContext) chainMembersDeclared(base ast.Node, parts []program.SymbolRef) error {
 	cur, ok := ec.chainBaseSymbol(base)
 	if !ok {
 		return nil
 	}
 	for _, part := range parts {
-		next, ok := ec.ctx.declaredMember(cur, part.Text)
+		next, ok := ec.ctx.declaredMember(cur, part.Name)
 		if !ok {
-			return fmt.Errorf("%w: %s has no member %s", ErrUnresolvedReference, cur.Name, part.Text)
+			return fmt.Errorf("%w: %s has no member %s", ErrUnresolvedReference, cur.Name, part.Name)
 		}
 		cur = next
 	}
@@ -291,21 +291,21 @@ func (ec *EvalContext) chainBaseSymbol(base ast.Node) (*symbols.Symbol, bool) {
 
 // maskedChainMember is the static read's error for a segment naming a feature a redefinition
 // removed from the namespace of the segment before it (KerML §7.3.4.5, §8.3.3.1.10), else nil.
-func (ec *EvalContext) maskedChainMember(base ast.Node, parts []ast.NameSegment) error {
+func (ec *EvalContext) maskedChainMember(base ast.Node, parts []program.SymbolRef) error {
 	cur, ok := ec.chainBaseSymbol(base)
 	if !ok {
 		return nil
 	}
 	for _, part := range parts {
-		feat, masked := ec.ctx.shapeMember(cur, part.Text)
+		feat, masked := ec.ctx.shapeMember(cur, part.Name)
 		if feat == nil {
 			return nil
 		}
 		if masked {
-			if redefiner := ec.ctx.redefiningMember(cur, part.Text); redefiner != nil {
-				return fmt.Errorf("%w: %s has no member %s: %s redefines it", ErrUnresolvedReference, cur.Name, part.Text, ec.ctx.QualifiedName(redefiner))
+			if redefiner := ec.ctx.redefiningMember(cur, part.Name); redefiner != nil {
+				return fmt.Errorf("%w: %s has no member %s: %s redefines it", ErrUnresolvedReference, cur.Name, part.Name, ec.ctx.QualifiedName(redefiner))
 			}
-			return fmt.Errorf("%w: %s has no member %s: a redefinition removes it", ErrUnresolvedReference, cur.Name, part.Text)
+			return fmt.Errorf("%w: %s has no member %s: a redefinition removes it", ErrUnresolvedReference, cur.Name, part.Name)
 		}
 		cur = feat
 	}
@@ -314,7 +314,7 @@ func (ec *EvalContext) maskedChainMember(base ast.Node, parts []ast.NameSegment)
 
 // chainMemberValue reads the members parts name from value, through each object an intermediate
 // member names, in order and flattened one level (KerML 1.0 §7.3.4.6); from names value's source.
-func (ec *EvalContext) chainMemberValue(value Value, parts []ast.NameSegment, from string) (Value, error) {
+func (ec *EvalContext) chainMemberValue(value Value, parts []program.SymbolRef, from string) (Value, error) {
 	if len(parts) == 0 {
 		if inst, ok := ec.ctx.instances[value.Instance]; ok && value.Kind == ValInstance {
 			return ec.ctx.objectValue(inst)
@@ -368,7 +368,7 @@ func (ec *EvalContext) chainMemberValue(value Value, parts []ast.NameSegment, fr
 		if err := metadataOfAValue(value, parts); err != nil {
 			return Value{}, err
 		}
-		return Value{}, &memberOfValueError{member: parts[0].Text, from: from, value: value}
+		return Value{}, &memberOfValueError{member: parts[0].Name, from: from, value: value}
 	}
 
 	return ec.chainObjectMember(value, parts, from)
@@ -400,15 +400,15 @@ func (ec *EvalContext) bodyMemberValue(value Value, member *symbols.Symbol) (Val
 
 // chainObjectMember continues a chain through a member of the object an instance or
 // selected variant materialized: what the object is answers first, then its features.
-func (ec *EvalContext) chainObjectMember(value Value, parts []ast.NameSegment, from string) (Value, error) {
-	name, rest := parts[0].Text, parts[1:]
+func (ec *EvalContext) chainObjectMember(value Value, parts []program.SymbolRef, from string) (Value, error) {
+	name, rest := parts[0].Name, parts[1:]
 	// A selected variant is chained through the object it materialized.
 	id, isObject := value.Object()
 	if !isObject {
 		if err := metadataOfAValue(value, parts); err != nil {
 			return Value{}, err
 		}
-		return Value{}, &memberOfValueError{member: parts[0].Text, from: from, value: value}
+		return Value{}, &memberOfValueError{member: parts[0].Name, from: from, value: value}
 	}
 	inst, ok := ec.ctx.instances[id]
 	if !ok {
@@ -463,7 +463,7 @@ func (ec *EvalContext) chainObjectMember(value Value, parts []ast.NameSegment, f
 
 // chainThroughStructured continues a chain through an array, vector, quantity or frame
 // value: its own features answer from the value, the rest from the object it was read from.
-func (ec *EvalContext) chainThroughStructured(value Value, parts []ast.NameSegment, from string) (Value, error) {
+func (ec *EvalContext) chainThroughStructured(value Value, parts []program.SymbolRef, from string) (Value, error) {
 	inst, ok := ec.ctx.structuredObject(value)
 	if !ok || !(isStructuredValue(&value) || value.Kind == ValQuantity) {
 		return ec.chainOwnFeature(value, parts)
@@ -471,7 +471,7 @@ func (ec *EvalContext) chainThroughStructured(value Value, parts []ast.NameSegme
 	// A scalar quantity answers its own features (`num`, `mRef`) as the value it
 	// is; its object answers the members a specialization adds.
 	if value.Kind == ValQuantity {
-		name := parts[0].Text
+		name := parts[0].Name
 		member := ec.chainMember(parts)
 		if member == nil {
 			member, _ = ec.ctx.declaredMember(inst.Type, name)
@@ -500,7 +500,7 @@ func (ec *EvalContext) chainThroughStructured(value Value, parts []ast.NameSegme
 
 // chainUnheldMember continues a chain through a member no feature value holds: a calc
 // usage's run, a derived Kernel collection, a holder-governed default or a Kernel member.
-func (ec *EvalContext) chainUnheldMember(inst *Instance, name string, rest []ast.NameSegment, from string) (Value, error) {
+func (ec *EvalContext) chainUnheldMember(inst *Instance, name string, rest []program.SymbolRef, from string) (Value, error) {
 	// A calc usage is an evaluation rather than a feature value, so its outputs are
 	// read from a run of it against this object.
 	if sym, found := ec.ctx.model.semantics.LookupMember(inst.Type, name); found && lower.IsCalcUsageSymbol(sym) {
@@ -525,7 +525,7 @@ func (ec *EvalContext) chainUnheldMember(inst *Instance, name string, rest []ast
 }
 
 // chainFeatureValue continues a chain through the named feature value of inst.
-func (ec *EvalContext) chainFeatureValue(inst *Instance, name string, rest []ast.NameSegment, from string) (Value, error) {
+func (ec *EvalContext) chainFeatureValue(inst *Instance, name string, rest []program.SymbolRef, from string) (Value, error) {
 	if sym, ok := ec.enactedConstraint(inst, name); ok {
 		// The constraint's own members read through it as any usage's do; the
 		// usage itself, or its `result`, is the predicate evaluated on the object.
@@ -565,17 +565,17 @@ func (ec *EvalContext) chainFeatureValue(inst *Instance, name string, rest []ast
 
 // chainOwnFeature continues a chain through a feature the value answers from
 // itself rather than from an object it names.
-func (ec *EvalContext) chainOwnFeature(value Value, parts []ast.NameSegment) (Value, error) {
-	member, err := ec.ownFeature(value, parts[0].Text)
+func (ec *EvalContext) chainOwnFeature(value Value, parts []program.SymbolRef) (Value, error) {
+	member, err := ec.ownFeature(value, parts[0].Name)
 	if err != nil {
 		return Value{}, err
 	}
-	return ec.chainMemberValue(member, parts[1:], parts[0].Text)
+	return ec.chainMemberValue(member, parts[1:], parts[0].Name)
 }
 
 // chainOverElements reads the rest of a chain from every element of a
 // multi-valued member, concatenating the values each contributes.
-func (ec *EvalContext) chainOverElements(value Value, parts []ast.NameSegment, from string) (Value, error) {
+func (ec *EvalContext) chainOverElements(value Value, parts []program.SymbolRef, from string) (Value, error) {
 	var collected, reads []Value
 	elements := elementsOf(value)
 	for _, elem := range elements {
