@@ -224,7 +224,7 @@ to move into lowering.
 | `invocationKey.node *ast.InvocationExpr` | cache the resolved callee per call site | id | key by `ExprID` |
 | `calcShape{Nodes, ResultExpr}` and its lowering in `invoke_calc.go` | the calc's parameters, steps and result | smell (lowering in the wrong layer; named by the roadmap) | `lower.CalcBody` grows into `lower.ToCalc` returning an IR `Calc`; the runtime memoizes by symbol as now |
 | every expression payload (44 fields in `lower`, `Condition.Expr`, `Objective.Value`, `actionInvocation.args/named/expr`, `messageArgs`, `valueSource.expr`, `writtenArgument.expr`, `SatisfyAssertion.SubjectChain`, `passedReference.ref`) | evaluate | expression | `ExprID` into the graph's expression table; `eval` and `compile` switch on `ExprKind`. Each `lower` graph carries its table as `Exprs` and each payload field its id beside the tree (`Guard`/`GuardID`), the runtime's own payloads theirs in the model's table; the runtime evaluates the id, and the tree fields go in step 8 |
-| the semantic questions asked of an expression's syntax: `EvalWithin`, `DimensionOfExpr`, `ValuesHeldBy`, `EvalClassification`, `UnitOfExpr` (ten call sites, `Context.UnitOf` among them) | constant fold, declared dimension and count, classification verdict, unit of a quantity | expression | asked of the lowered record: `lower.ExprEntry.Folded/Dimension/Held/Classifies/Unit` take the semantic model and the scope to read in, and answer from the syntax the record keeps until step 8; the runtime passes no tree to the semantic layer |
+| the semantic questions asked of an expression's syntax: `EvalWithin`, `DimensionOfExpr`, `ValuesHeldBy`, `EvalClassification`, `UnitOfExpr` (ten call sites, `Context.UnitOf` among them) | constant fold, declared dimension and count, classification verdict, unit of a quantity | expression | asked of the lowered record: `lower.ExprEntry.Folded/Dimension/Held/Classifies/Unit` take the semantic model and the scope to read in, and answer from the syntax the record keeps until step 8; the runtime passes no tree to the semantic layer. `lower.ExprEntry.FeaturePath`, the dotted path of the feature an expression names, is answered from that kept syntax too |
 | `ExpressionParser func(origin, text string) (ast.Node, bool)` | parse notation text handed to a run | seam | the seam returns a lowered expression: `func(origin, text string, scope *symbols.Scope) (*lower.ExprTable, program.ExprID, bool)`, the table-and-id shape every lowered expression has, read in the scope the run names; the installer (frontend/workspace) parses *and* lowers with `lower.ExpressionReader`, so parsing and lowering both stay out of `exec` |
 | `lower`'s exported AST-signature helpers (56 first counted, 118 now) (`DeclaresNodeFeature`, `SendPayload`, `IsCaseNode`, `ClassifierBehaviorOf`, `StartShot`, …) | used by `check/passes`, `ir/view`, `tools` on declarations | not on the runtime path | unchanged; `lower` stays the one package that reads both the tree and the IR |
 
@@ -830,8 +830,8 @@ where a record gives an id and the id is turned back into the declaration (`Decl
 the list does not cover (`Transfer`, `FeatureFlow`, `BehaviorOrder`), so
 a handle leaving the list does not mean a decoded document could serve its reader. What the
 runtime reads is measured over its type-checked production files and may only fall
-(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 980 references to the tree in 91
-production files, 90 reads of a tree node from lowering and 3,241 expressions holding one. `develop` before the
+(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 975 references to the tree in 90
+production files, 90 reads of a tree node from lowering and 3,221 expressions holding one. `develop` before the
 state executor named its states by id stood at 2,233 references in 126 files and 623 reads.
 Progress is stated in those four figures, with the handle count beside them.
 
@@ -854,10 +854,12 @@ between build machines, so a row compares only with the rows beside it:
 | Parameter directions as IR values in the tools and a framed quantity read from the record | 16,248,861 | 1,722 |
 | Aggregates folded over the IR's operator | 16,247,938 | -925 |
 | What holds a subsetted event named by a chain, interned beside the chain | 16,247,355 | -583 |
+| A run-to-completion literal, two footprints and a subsetted event with what holds it, read by expression id | 16,247,888 | 536 |
 
 The last two rows were taken beside a second measurement of the row above them (16,248,863). Why
 either falls is not explained: both add code, the first measured 262 bytes fewer and then 1,132
-bytes more on another machine over two bases, and neither is to be read as a saving.
+bytes more on another machine over two bases, and neither is to be read as a saving. The row after them was
+taken beside a third measurement of the row above it (16,247,352).
 
 Most slices leave every closed form of the conformance cases byte-identical. The ones that do not
 are listed here with the forms they move:
