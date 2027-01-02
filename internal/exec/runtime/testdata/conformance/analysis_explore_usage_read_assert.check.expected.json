@@ -1,0 +1,9 @@
+{
+  "verdict": "violation",
+  "agreed": {
+    "r": "1"
+  },
+  "failures": [
+    "constraint c: assertion evaluated to false: u.result > 20"
+  ]
+}

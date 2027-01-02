@@ -506,7 +506,12 @@ refused. UML, fUML and PSSM were not used to settle any of these.
 
 ### Concurrent branches writing one feature: the value is open, the writes are not
 
-Fixture: `action_fork_branches_write_one_feature` (golden).
+Fixtures: `action_fork_branches_write_one_feature` (golden),
+`analysis_explore_usage_read_fork` and `analysis_explore_usage_read_fork_beside_step` (explored:
+the fork is in a case usage an expression reads), `calc_explore_invoked_fork`,
+`calc_explore_invoked_fork_guard`, `calc_explore_invoked_fork_beside_step`,
+`analysis_explore_invoked_fork` and `analysis_explore_invoked_fork_guard` (explored: it is in a
+definition an expression invokes).
 
 ```
 start → split ⇉ left  { x := 1; leftRan := true  } ─┐
@@ -750,7 +755,17 @@ stating `last: 1`; the independent case a single result with `orderDependent` `{
 
 ### Subactions no succession orders: each is performed during the owner, in which order is open
 
-Fixtures: `action_unordered_subactions_write_conflict` (golden, explored), with
+Fixtures: `action_unordered_subactions_write_conflict` (golden, explored),
+`action_explore_nested_flow_write_order`, `action_explore_recursive_flow_write_order`,
+`analysis_explore_step_order_beside_step`, `analysis_explore_performed_flow`,
+`analysis_explore_performed_flow_beside`, `analysis_explore_usage_read`,
+`analysis_explore_usage_read_in_part`, `analysis_explore_usage_read_beside_step`,
+`analysis_explore_usage_read_guard`, `analysis_explore_usage_read_guard_beside_step`,
+`analysis_explore_usage_read_while`, `analysis_explore_usage_read_for`,
+`analysis_explore_usage_read_assert`, `calc_explore_usage_read` and
+`verification_explore_usage_read` (explored: the
+order is open inside a step that is the only one of its own flow able to act, inside an invocation
+another step stands beside, and inside a case usage whose result an expression reads), with
 `action_unordered_subactions`, `action_unordered_beside_first`, `action_unordered_nested_subactions`,
 `action_unordered_statements`, `action_unordered_send_accept`, `action_unordered_reference_not_performed`,
 `action_unordered_accept_holds_owner`, `action_unordered_send_to_receiver`,

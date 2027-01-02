@@ -452,7 +452,9 @@ func (ctx *Context) calcUsageRun(reader *EvalContext, sym *symbols.Symbol) (*cal
 // finishCalcUsageRun runs the begun usage's body to its end, refusing a wait the
 // body would pause on while its outputs are read.
 func (ctx *Context) finishCalcUsageRun(start *calcUsageStart) (*calcRun, error) {
+	restore := ctx.readBoundary()
 	run, err := ctx.finishCalcUsage(start)
+	restore()
 	if paused(err) && ctx.body.paused.onWait {
 		return nil, ctx.caseReadWaits(start)
 	}

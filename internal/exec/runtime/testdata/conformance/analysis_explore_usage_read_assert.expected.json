@@ -1,0 +1,19 @@
+{
+  "libraries": true,
+  "type": "action",
+  "evaluate": "test::Use",
+  "outcomes": [
+    {
+      "error": "constraint c: assertion evaluated to false: u.result > 20"
+    },
+    {
+      "outputs": {
+        "r": {
+          "type": "Integer",
+          "value": 1
+        }
+      }
+    }
+  ],
+  "admissible": "Subactions no succession orders: each is performed during the owner, in which order is open"
+}

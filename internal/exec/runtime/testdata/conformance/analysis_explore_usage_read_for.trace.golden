@@ -1,0 +1,37 @@
+stmt for i
+    eval literal 1 -> 1
+      enter analysis test::u
+        stmt declare x
+          eval literal 1 -> 1
+        stmt action body
+enter action node: analysis test::u
+          stmt assign x
+              eval feature x -> 1
+              eval literal 10 -> 10
+            eval operator * -> 10
+          stmt assign x
+              eval feature x -> 10
+              eval literal 2 -> 2
+            eval operator + -> 12
+choice step 1: tokens 1@s1, 2@s2 (unordered; took 1@s1 first; order-dependent: x)
+leave action node: analysis test::u
+        stmt return
+          eval feature x -> 12
+      exit analysis test::u -> (12)
+    eval chain result -> (12)
+  eval sequence of 2 -> (1, 12)
+materialize: Use #1
+materialize: ForLoopAction #2
+  iteration 1
+materialize: body #3
+    stmt assign r
+        eval feature r -> 0
+        eval feature i -> 1
+      eval operator + -> 1
+  iteration 2
+materialize: body #4
+    stmt assign r
+        eval feature r -> 1
+        eval feature i -> 12
+      eval operator + -> 13
+step 1: no active tokens
