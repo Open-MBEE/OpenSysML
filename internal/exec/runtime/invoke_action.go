@@ -584,6 +584,16 @@ func namedActionCandidates(
 	if scope == nil || ctx.model.resolver == nil {
 		return nil, nil, fmt.Errorf("cannot resolve action %s: no scope", name)
 	}
+	// A `references` or `::>` target is written in the usage's head, so it resolves in the
+	// scope enclosing the usage, not its own, which asks for the reference being resolved.
+	headScope := func() *symbols.Scope {
+		if owner := scope.Owner(); owner != nil && owner.Decl == inv.referrer {
+			if parent := scope.Parent(); parent != nil {
+				return parent
+			}
+		}
+		return scope
+	}
 	var sym *symbols.Symbol
 	var ok bool
 	switch {
@@ -603,20 +613,9 @@ func namedActionCandidates(
 			sym = ctx.performedThrough(inv.step, sym)
 		}
 	case inv.chain != nil:
-		// A `::>` target is written in the usage's head, so it resolves in the
-		// scope enclosing the usage (as the document walk resolves it), not the
-		// usage's own scope where a parameter the typed def declares, such as
-		// the context parameter, would shadow the enclosing def's. A caller
-		// already passing the enclosing scope needs no walk.
-		chainScope := scope
-		if owner := scope.Owner(); owner != nil && owner.Decl == inv.referrer {
-			if parent := scope.Parent(); parent != nil {
-				chainScope = parent
-			}
-		}
-		sym, ok = ctx.resolveReferenceTarget(chainScope, inv.referrer, inv.chain)
+		sym, ok = ctx.resolveReferenceTarget(headScope(), inv.referrer, inv.chain)
 	case inv.referrer != nil:
-		sym, ok = ctx.resolveReferenceTarget(scope, inv.referrer, target)
+		sym, ok = ctx.resolveReferenceTarget(headScope(), inv.referrer, target)
 	case inv.expr != nil:
 		sel, err := ctx.selectInvocation(scope, inv.expr, semantics.PerformsAction)
 		if err != nil {
