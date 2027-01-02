@@ -34,6 +34,12 @@ type closedForm struct {
 func closedFormsOf(t *testing.T, conformanceDir, caseName string) []closedForm {
 	t.Helper()
 	model, root := closedCase(t, conformanceDir, caseName)
+	return closedFormsUnder(t, model, root)
+}
+
+// closedFormsUnder is the canonical form of every behavior declared under root, then of the model.
+func closedFormsUnder(t *testing.T, model *Model, root *symbols.Scope) []closedForm {
+	t.Helper()
 	var forms []closedForm
 	seen := map[*symbols.Scope]bool{}
 	var walk func(scope *symbols.Scope)
@@ -72,6 +78,22 @@ func closedFormsOf(t *testing.T, conformanceDir, caseName string) []closedForm {
 
 func closedCase(t *testing.T, conformanceDir, caseName string) (*Model, *symbols.Scope) {
 	t.Helper()
+	c := loadClosedCase(t, conformanceDir, caseName)
+	return c.model, c.idx.DocumentRoot(c.path)
+}
+
+// loadedCase is a conformance case parsed and indexed afresh, nothing of it resolved yet.
+type loadedCase struct {
+	model    *Model
+	resolver *resolve.Resolver
+	idx      *symbols.Index
+	path     string
+	file     *ast.RootNamespace
+	expected ExpectedOutcome
+}
+
+func loadClosedCase(t *testing.T, conformanceDir, caseName string) loadedCase {
+	t.Helper()
 	path := fixtures.ModelPath(conformanceDir, caseName)
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -86,11 +108,11 @@ func closedCase(t *testing.T, conformanceDir, caseName string) (*Model, *symbols
 		t.Fatalf("parse the expectation of %s: %v", caseName, err)
 	}
 	src := source.New(path, data)
-	idx, _ := indexCaseDocuments(t, conformanceDir, src, parser.New(src).ParseFile(), expected)
+	file := parser.New(src).ParseFile()
+	idx, _ := indexCaseDocuments(t, conformanceDir, src, file, expected)
 	resolver := resolve.New(idx)
 	model := typedModel(semantics.NewModel(resolver), resolver)
-
-	return model, idx.DocumentRoot(path)
+	return loadedCase{model: model, resolver: resolver, idx: idx, path: path, file: file, expected: expected}
 }
 
 // encodeClosedModel closes the behaviors under root as one model and checks the published
