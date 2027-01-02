@@ -115,12 +115,13 @@ class ElementEdit:
                is_abstract=False, is_default=False, direction="", doc="", document=None):
         """Create an element owned by ``owner``, or in the root of ``document``
         (``""`` the one document of a single-document model) when ``owner`` is None.
+        With both, ``document`` chooses the declaration of a package several documents declare.
 
         Returns:
             CreatedRef: The name later changes of this transaction know the element by
         """
-        if (owner is None) == (document is None):
-            raise ValueError("create needs an owner or a document, not both")
+        if owner is None and document is None:
+            raise ValueError("create needs an owner or a document")
         self._created += 1
         handle = f"created{self._created}"
         member = sysml_pb2.AddMemberEdit(
@@ -128,16 +129,17 @@ class ElementEdit:
             specializes=list(specializes), redefines=list(redefines), is_abstract=is_abstract,
             is_default=is_default, direction=direction, doc=doc)
         create = sysml_pb2.CreateElement(handle=handle, member=member)
-        if owner is None:
+        if document is not None:
             create.document = document
-        else:
+        if owner is not None:
             create.owner.CopyFrom(_ref(owner))
         self._changes.append(sysml_pb2.ElementChange(create=create))
         return CreatedRef(handle)
 
     def remove(self, element):
-        """Remove an element with everything it owns; a reference left to it
-        from an element that stays refuses the transaction."""
+        """Remove an element with everything it owns. What refers to it from outside is
+        removed by an earlier change, of two referring to each other the referring member
+        first: there is no cascade."""
         self._changes.append(sysml_pb2.ElementChange(remove=sysml_pb2.RemoveElement(element=_ref(element))))
         return self
 

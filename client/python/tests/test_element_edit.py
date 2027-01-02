@@ -91,16 +91,17 @@ def test_refusal_raises_the_typed_error_and_keeps_the_changes_until_abort():
     assert len(edit) == 0
 
 
-def test_a_root_element_names_its_document_and_an_owner_excludes_one():
+def test_a_root_element_names_its_document_and_an_owner_may_choose_one():
     edit = ElementEdit(make_connection(Mock()), "h1")
     edit.create(None, "package", name="Extra", document="")
-    with pytest.raises(ValueError):
-        edit.create("Demo", "part", name="x", document="a.sysml")
+    edit.create("Demo", "part", name="x", document="a.sysml")
     with pytest.raises(ValueError):
         edit.create(None, "part", name="x")
     with pytest.raises(TypeError):
         edit.remove(7)
-    assert len(edit) == 1
+    assert len(edit) == 2
+    chosen = edit._changes[1].create
+    assert (chosen.owner.qualified_name, chosen.document) == ("Demo", "a.sysml")
 
 
 def test_a_service_without_the_capability_is_not_called():

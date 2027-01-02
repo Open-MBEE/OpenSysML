@@ -19795,7 +19795,9 @@ func (x *ExportGraphsResponse) GetSubject() string {
 type EditElementsRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ModelHash string                 `protobuf:"bytes,1,opt,name=model_hash,json=modelHash,proto3" json:"model_hash,omitempty"`
-	// The changes, made in order: a later change sees what the earlier ones made.
+	// The changes, made in order: a later change sees what the earlier ones made. Each run of
+	// consecutive changes to one document must leave that document valid before a change to another
+	// is made, and each change reads its document again, so the cost grows with both.
 	Changes []*ElementChange `protobuf:"bytes,2,rep,name=changes,proto3" json:"changes,omitempty"`
 	// Report what committing the changes would do and change nothing: the
 	// response then carries no documents, content or model hash.
@@ -19966,6 +19968,8 @@ func (*ElementChange_Remove) isElementChange_Change() {}
 
 // EditElementRef names an element of the model, or one an earlier change created by its handle.
 // An element of the model stays named as the model names it, whatever the transaction renamed.
+// Only an element the notation names is edited: one declaring no name, such as a connector
+// `connect a to b` or a binding, is refused (EDIT_FAILURE_NOT_NAMED) under the id reported for it.
 type EditElementRef struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Ref:
@@ -20137,7 +20141,7 @@ type CreateElement struct {
 	// The element, as ApplyEdits' add_member states it; its own `owner` is unset.
 	Member *AddMemberEdit `protobuf:"bytes,3,opt,name=member,proto3" json:"member,omitempty"`
 	// The document a root element is created in; empty for a one-document model.
-	// Unset when `owner` is set.
+	// With `owner`, the document declaring it, which chooses among namesake packages.
 	Document      string `protobuf:"bytes,4,opt,name=document,proto3" json:"document,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -20201,8 +20205,10 @@ func (x *CreateElement) GetDocument() string {
 	return ""
 }
 
-// RemoveElement removes an element with everything it owns. A reference left
-// to it from an element that stays refuses the transaction.
+// RemoveElement removes an element with everything it owns. A reference to it from outside it
+// refuses the change (EDIT_FAILURE_DELETE_REFERENCED), so what refers to an element is removed by
+// an earlier change, of two referring to each other the referring member first. There is no
+// cascade, and what an unnamed connector or binding refers to goes only with their owner.
 type RemoveElement struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Element       *EditElementRef        `protobuf:"bytes,1,opt,name=element,proto3" json:"element,omitempty"`

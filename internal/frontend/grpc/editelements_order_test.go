@@ -36,10 +36,6 @@ func acceptedElements(t *testing.T, srv *Service, hash string, changes ...*pb.El
 	return resp
 }
 
-func rootChange(document string, member *pb.AddMemberEdit) *pb.ElementChange {
-	return &pb.ElementChange{Change: &pb.ElementChange_Create{Create: &pb.CreateElement{Document: document, Member: member}}}
-}
-
 // Each run of consecutive changes to one document must leave it valid: a usage
 // made before its type is accepted in one document and refused across two.
 func TestEditElementsValidatesEachDocumentRun(t *testing.T) {

@@ -121,3 +121,56 @@ func TestElementEditRefusalChangesNothingAndAbortDrops(t *testing.T) {
 		t.Errorf("the refused value change was made:\n%s", content)
 	}
 }
+
+func TestElementEditReplacesDocumentation(t *testing.T) {
+	ctx := context.Background()
+	client := newClient(t)
+	model, err := client.ParseSource(ctx, "package D {\n\tpart def W {\n\t\tdoc /* old */\n\t}\n}\n")
+	if err != nil {
+		t.Fatalf("ParseSource: %v", err)
+	}
+	edit := client.EditElements(model)
+	edit.Set(opensysml.ElementNamed("D::W"), opensysml.ElementPropertyDocumentation, "first")
+	edit.Set(opensysml.ElementNamed("D::W"), opensysml.ElementPropertyDocumentation, "second")
+	made := edit.Create(opensysml.ElementNamed("D"), opensysml.AddMember{Kind: "part def", Name: "X", Doc: "born"})
+	edit.Set(made, opensysml.ElementPropertyDocumentation, "grown")
+	if _, err := edit.Commit(ctx); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	edit.Set(opensysml.ElementNamed("D::W"), opensysml.ElementPropertyDocumentation, "third")
+	committed, err := edit.Commit(ctx)
+	if err != nil {
+		t.Fatalf("second Commit: %v", err)
+	}
+	content := committed.Documents[0].Content
+	for _, gone := range []string{"old", "first", "second", "born"} {
+		if strings.Contains(content, gone) {
+			t.Errorf("the replaced documentation %q is kept:\n%s", gone, content)
+		}
+	}
+	if strings.Count(content, "doc ") != 2 || !strings.Contains(content, "third") || !strings.Contains(content, "grown") {
+		t.Errorf("want one documentation each, third and grown:\n%s", content)
+	}
+}
+
+func TestElementEditFollowsTheElementARenameMoved(t *testing.T) {
+	ctx := context.Background()
+	client := newClient(t)
+	model, err := client.ParseSource(ctx, "package D {\n\tpart def A {\n\t\tattribute n;\n\t}\n"+
+		"\tpart def B :> A {\n\t\tattribute :>> n = 2;\n\t}\n}\n")
+	if err != nil {
+		t.Fatalf("ParseSource: %v", err)
+	}
+	edit := client.EditElements(model)
+	edit.Set(opensysml.ElementNamed("D::A::n"), opensysml.ElementPropertyDeclaredName, "num")
+	edit.Create(opensysml.ElementNamed("D::B"), opensysml.AddMember{Kind: "attribute", Name: "n"})
+	edit.Remove(opensysml.ElementNamed("D::B::n"))
+	committed, err := edit.Commit(ctx)
+	if err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	content := committed.Documents[0].Content
+	if strings.Contains(content, ":>> num") || !strings.Contains(content, "attribute n;") || len(committed.Created) != 1 {
+		t.Errorf("the redefinition stays or the created attribute is gone (created %+v):\n%s", committed.Created, content)
+	}
+}

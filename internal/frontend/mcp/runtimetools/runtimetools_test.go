@@ -1045,6 +1045,37 @@ func TestConvertMigrateAndApplyEditsAnswerText(t *testing.T) {
 	}
 }
 
+func TestEditElementsToolFollowsElementsAndReplacesDocumentation(t *testing.T) {
+	h := attach(t, newService(t))
+	var parsed pb.ParseSourcesResponse
+	h.ok("parse", map[string]any{"sources": []map[string]any{{"path": "d.sysml", "text": "package D {\n\tpart def A {\n\t\tdoc /* old */\n\t\tattribute n;\n\t}\n" +
+		"\tpart def B :> A {\n\t\tattribute :>> n = 2;\n\t}\n}\n"}}}, &parsed)
+	named := func(name string) map[string]any { return map[string]any{"qualifiedName": name} }
+	set := func(name, property, value string) map[string]any {
+		return map[string]any{"set": map[string]any{"element": named(name), "property": property, "value": value}}
+	}
+	var transaction pb.EditElementsResponse
+	h.ok("edit_elements", map[string]any{"modelHash": parsed.GetModelHash(), "changes": []any{
+		set("D::A", "documentation", "first"),
+		set("D::A", "documentation", "second"),
+		set("D::A::n", "declaredName", "num"),
+		map[string]any{"create": map[string]any{"handle": "c", "owner": named("D::B"), "member": map[string]any{"kind": "attribute", "name": "n"}}},
+		map[string]any{"remove": map[string]any{"element": named("D::B::n")}},
+	}}, &transaction)
+	content := transaction.GetContent()
+	if transaction.GetError() != "" || strings.Contains(content, "old") || strings.Contains(content, "first") ||
+		strings.Count(content, "doc ") != 1 || !strings.Contains(content, "second") {
+		t.Errorf("documentation set twice: %q\n%s", transaction.GetError(), content)
+	}
+	if strings.Contains(content, ":>> num") || !strings.Contains(content, "attribute n;") || len(transaction.GetCreated()) != 1 {
+		t.Errorf("the redefinition stays or the created attribute is gone:\n%s", content)
+	}
+	h.ok("edit_elements", map[string]any{"modelHash": transaction.GetModelHash(), "changes": []any{set("D::A", "documentation", "third")}}, &transaction)
+	if content = transaction.GetContent(); strings.Contains(content, "second") || !strings.Contains(content, "third") {
+		t.Errorf("documentation on a second commit: %q\n%s", transaction.GetError(), content)
+	}
+}
+
 func TestListEnginesAndServerInfo(t *testing.T) {
 	h := attach(t, newService(t))
 	var engines pb.ListEnginesResponse

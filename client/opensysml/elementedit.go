@@ -98,6 +98,12 @@ func (e *ElementEdit) Create(owner ElementTarget, member AddMember) ElementTarge
 	return e.create(&pb.CreateElement{Owner: owner.ref}, member)
 }
 
+// CreateIn is Create in the declaration of owner that document holds, for a
+// package several documents declare.
+func (e *ElementEdit) CreateIn(owner ElementTarget, document string, member AddMember) ElementTarget {
+	return e.create(&pb.CreateElement{Owner: owner.ref, Document: document}, member)
+}
+
 // CreateRoot creates the element member states in the root of a document,
 // named as the parse named it; "" is the one document of a single-document model.
 func (e *ElementEdit) CreateRoot(document string, member AddMember) ElementTarget {
@@ -114,8 +120,8 @@ func (e *ElementEdit) create(create *pb.CreateElement, member AddMember) Element
 	return ElementTarget{&pb.EditElementRef{Ref: &pb.EditElementRef_Created{Created: create.Handle}}}
 }
 
-// Remove removes an element with everything it owns. A reference left to it
-// from an element that stays refuses the transaction.
+// Remove removes an element with everything it owns. What refers to it from outside is removed by
+// an earlier change, of two referring to each other the referring member first: there is no cascade.
 func (e *ElementEdit) Remove(element ElementTarget) {
 	e.changes = append(e.changes, &pb.ElementChange{Change: &pb.ElementChange_Remove{
 		Remove: &pb.RemoveElement{Element: element.ref},

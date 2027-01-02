@@ -5064,7 +5064,9 @@ pub struct ExportGraphsResponse {
 pub struct EditElementsRequest {
     #[prost(string, tag="1")]
     pub model_hash: ::prost::alloc::string::String,
-    /// The changes, made in order: a later change sees what the earlier ones made.
+    /// The changes, made in order: a later change sees what the earlier ones made. Each run of
+    /// consecutive changes to one document must leave that document valid before a change to another
+    /// is made, and each change reads its document again, so the cost grows with both.
     #[prost(message, repeated, tag="2")]
     pub changes: ::prost::alloc::vec::Vec<ElementChange>,
     /// Report what committing the changes would do and change nothing: the
@@ -5096,6 +5098,8 @@ pub mod element_change {
 }
 /// EditElementRef names an element of the model, or one an earlier change created by its handle.
 /// An element of the model stays named as the model names it, whatever the transaction renamed.
+/// Only an element the notation names is edited: one declaring no name, such as a connector
+/// `connect a to b` or a binding, is refused (EDIT_FAILURE_NOT_NAMED) under the id reported for it.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct EditElementRef {
     #[prost(oneof="edit_element_ref::Ref", tags="1, 2, 3")]
@@ -5138,12 +5142,14 @@ pub struct CreateElement {
     #[prost(message, optional, tag="3")]
     pub member: ::core::option::Option<AddMemberEdit>,
     /// The document a root element is created in; empty for a one-document model.
-    /// Unset when `owner` is set.
+    /// With `owner`, the document declaring it, which chooses among namesake packages.
     #[prost(string, tag="4")]
     pub document: ::prost::alloc::string::String,
 }
-/// RemoveElement removes an element with everything it owns. A reference left
-/// to it from an element that stays refuses the transaction.
+/// RemoveElement removes an element with everything it owns. A reference to it from outside it
+/// refuses the change (EDIT_FAILURE_DELETE_REFERENCED), so what refers to an element is removed by
+/// an earlier change, of two referring to each other the referring member first. There is no
+/// cascade, and what an unnamed connector or binding refers to goes only with their owner.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RemoveElement {
     #[prost(message, optional, tag="1")]
