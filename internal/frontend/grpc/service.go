@@ -542,7 +542,6 @@ var capabilities = []string{
 	CapabilityQueryResultView,
 	CapabilityRenderNodeShape,
 	CapabilityElementPropertiesImplied,
-	CapabilityElementOperations,
 	CapabilityGraphCutoffWarnings,
 	CapabilityUnitSystem,
 	CapabilitySymbolWrittenFacts,
@@ -551,6 +550,7 @@ var capabilities = []string{
 	CapabilityRenderViewRoles,
 	CapabilityParseGraphFormats,
 	CapabilityUserLibrary,
+	CapabilityElementOperations,
 }
 
 type capabilityAvailability struct {
