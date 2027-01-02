@@ -540,10 +540,13 @@ func TestAcceptStatesTheEventItSubsetsByID(t *testing.T) {
 			first start;
 			action interrupt accept :> shutDown;
 			action typed accept msg : Warning;
+			part engine { event occurrence stalled; }
+			action held accept :> engine.stalled;
 			done;
 			succession first start then interrupt;
 			succession first interrupt then typed;
-			succession first typed then done;
+			succession first typed then held;
+			succession first held then done;
 		}
 	`)
 	acceptOf := func(name string) Accept {
@@ -562,7 +565,18 @@ func TestAcceptStatesTheEventItSubsetsByID(t *testing.T) {
 	if FeaturePath(entry.Tree) != "shutDown" || entry.Tree != interrupt.subsets {
 		t.Errorf("the accept subsets %q in the table, want shutDown as written", FeaturePath(entry.Tree))
 	}
-	if typed := acceptOf("typed"); typed.SubsetsID != 0 {
-		t.Errorf("the typed accept states expression %d as the event it subsets, want none", typed.SubsetsID)
+	if interrupt.SubsetsHolderID != 0 {
+		t.Errorf("the event named alone is held by expression %d, want none", interrupt.SubsetsHolderID)
+	}
+	if typed := acceptOf("typed"); typed.SubsetsID != 0 || typed.SubsetsHolderID != 0 {
+		t.Errorf("the typed accept states expressions %d and %d for the event it subsets, want none",
+			typed.SubsetsID, typed.SubsetsHolderID)
+	}
+	held := acceptOf("held")
+	if held.SubsetsHolderID == 0 {
+		t.Fatal("the accept subsetting an event by a chain states nothing holding it")
+	}
+	if holder := graph.Exprs.Entry(held.SubsetsHolderID); FeaturePath(holder.Tree) != "engine" {
+		t.Errorf("the chained event is held by %q, want engine", FeaturePath(holder.Tree))
 	}
 }

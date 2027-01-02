@@ -916,7 +916,10 @@ type Accept struct {
 	// SubsetsID is the event feature the payload subsets (`accept :> shutDown`), as written,
 	// in the table of the flow; 0 for none. The accept waits for that one event.
 	SubsetsID program.ExprID
-	trigger   ast.Node
+	// SubsetsHolderID is what holds that event where it is named by a chain (`a.b` of
+	// `accept :> a.b.done`), in the same table; 0 where it is named any other way.
+	SubsetsHolderID program.ExprID
+	trigger         ast.Node
 	// Awaits is the kind of event the trigger is and how it is named.
 	Awaits Awaited
 	// TriggerExprID is the condition of a change trigger or the time of a timed one in

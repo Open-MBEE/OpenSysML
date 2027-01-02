@@ -164,6 +164,9 @@ type Transition struct {
 	// the machine; nil and 0 for none.
 	subsets   ast.Node
 	SubsetsID program.ExprID
+	// SubsetsHolderID is what holds that event where it is named by a chain (`a.b` of
+	// `accept :> a.b.done`), in the same table; 0 where it is named any other way.
+	SubsetsHolderID program.ExprID
 	// Operation is the operation a call trigger names, "" for any, and Parameters
 	// the arguments it declares.
 	Operation  string

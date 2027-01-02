@@ -27,6 +27,22 @@ func (d *flowDraft) internExprs() {
 			edges[i].Probability.intern(d.Exprs, scope)
 		}
 	}
+	// The holders are interned after everything else the flow states, so no other id moves.
+	for _, node := range d.Nodes {
+		if accept, ok := d.Accepts[node]; ok {
+			accept.SubsetsHolderID = d.Exprs.Intern(subsetsHolder(accept.subsets), scopeOr(accept.Scope, d.Scope))
+			d.Accepts[node] = accept
+		}
+	}
+}
+
+// subsetsHolder is what holds the event a payload subsets by a chain (`a.b` of
+// `accept :> a.b.done`), nil for an event named any other way.
+func subsetsHolder(subsets ast.Node) ast.Node {
+	if chain, ok := subsets.(*ast.FeatureChainExpr); ok {
+		return chain.Operand
+	}
+	return nil
 }
 
 func (g *ActionGraph) internAttributes(attrs []Attribute) {
@@ -92,6 +108,10 @@ func (g *StateGraph) internExprs() {
 	}
 	for _, region := range g.regionsInOrder() {
 		entries(region)
+	}
+	// The holders are interned after everything else the machine states, so no other id moves.
+	for _, trans := range g.transitionsInOrder() {
+		trans.SubsetsHolderID = g.Exprs.Intern(subsetsHolder(trans.subsets), trans.Scope)
 	}
 }
 

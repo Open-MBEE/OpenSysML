@@ -228,6 +228,14 @@ func TestTriggerWrittenNamesWhatAnAcceptSubsets(t *testing.T) {
 			if trans.SignalType.Written() || trans.subsets == nil || graph.Exprs.Entry(trans.SubsetsID).Tree != trans.subsets {
 				t.Errorf("out of %s the subsetted event %d is not what the trigger states in the machine's table", name, trans.SubsetsID)
 			}
+			// Only an event named by a chain has a holder: what the chain is written on.
+			holder := ""
+			if trans.SubsetsHolderID != 0 {
+				holder = FeaturePath(graph.Exprs.Entry(trans.SubsetsHolderID).Tree)
+			}
+			if wantHolder := map[string]string{"falling": "fall", "landed": "P.fall", "rooted": "fall"}[name]; holder != wantHolder {
+				t.Errorf("out of %s the subsetted event is held by %q, want %q", name, holder, wantHolder)
+			}
 			delete(want, name)
 		}
 	}

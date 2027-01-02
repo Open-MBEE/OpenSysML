@@ -853,6 +853,13 @@ between build machines, so a row compares only with the rows beside it:
 | Memoized footprint of an expression by id | 16,247,139 | 214 |
 | Parameter directions as IR values in the tools and a framed quantity read from the record | 16,248,861 | 1,722 |
 
+Most slices leave every closed form of the conformance cases byte-identical. The ones that do not
+are listed here with the forms they move:
+
+| Slice | Forms moved | What a moved form gains |
+|---|---|---|
+| What holds a subsetted event named by a chain, interned beside the chain (`Accept.SubsetsHolderID`, `Transition.SubsetsHolderID`) | 12 of 11,630: the behavior stating the trigger and the whole model, in `send_sibling_event_not_taken`, `send_sibling_event_taken`, `send_sibling_event_unselected_accept`, `send_sibling_invoked_event_not_taken`, `send_sibling_invoked_event_taken` and `state_space_zero_crossing_performer` | One expression at the end of the behavior's table, the chain's operand (`right` of `accept :> right.alert`), 104 to 106 bytes; no member is added to the form and no other id moves |
+
 A footprint names what a move touches without the tree: the node whose pin a place is and the
 joins and merges a move converges on are `FlowNode`s (a flow and a node id in it), and the state
 whose activity a place stands for is a `MachineState` (a machine and a state id in it), which the

@@ -238,6 +238,7 @@ var closedFields = map[string]fieldDisposition{
 	"Accept.ViaSelf":                    fieldClosed,
 	"Accept.subsets":                    fieldTree,
 	"Accept.SubsetsID":                  fieldClosed,
+	"Accept.SubsetsHolderID":            fieldDerived, // the operand of the closed subsets chain
 	"Accept.trigger":                    fieldTree,
 	"Accept.Awaits":                     fieldDerived,
 	"Accept.TriggerExprID":              fieldClosed,
@@ -281,6 +282,7 @@ var closedFields = map[string]fieldDisposition{
 	"Transition.SignalType":             fieldClosed,
 	"Transition.subsets":                fieldTree,
 	"Transition.SubsetsID":              fieldClosed,
+	"Transition.SubsetsHolderID":        fieldDerived, // the operand of the closed subsets chain
 	"Transition.Operation":              fieldClosed,
 	"Transition.Parameters":             fieldClosed,
 	"Transition.Awaits":                 fieldDerived,
