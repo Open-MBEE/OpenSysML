@@ -22,6 +22,7 @@ type Undetermined struct {
 	positions []Value           // the leading positions the model fixes, see fixedPositions
 	feature   *symbols.Symbol   // the feature read, whose members a chain resolves against
 	causes    []*symbols.Symbol // the valueless features the result is open for, carried through operations
+	within    *semantics.Range  // the integers a size is among, nil for any other result
 }
 
 // counting is u read as holding count values: the same open read, of the count the model fixes.

@@ -722,7 +722,7 @@ func builtinSequenceSize(ec *EvalContext, args []Value) (Value, error) {
 	if n, exact := countOf(args[0]).Exactly(); exact {
 		return integerValue(n), nil
 	}
-	return undeterminedOne(args[0]), nil
+	return sizeWithin(args[0]), nil
 }
 
 // builtinSequenceIsEmpty is SequenceFunctions::isEmpty.

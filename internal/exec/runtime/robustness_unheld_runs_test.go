@@ -329,7 +329,7 @@ func TestRuntimeRobustnessUnsetOutputsOfRuns(t *testing.T) {
 }
 
 // TestRuntimeRobustnessOpenOutputsOfRuns checks that an unwritten attribute of an open multiplicity counts the fewest
-// values it declares, and that such an output's count, any its bounds allow (KerML 1.0 §7.4.12), is not evaluated.
+// values it declares, and that such an output's count is any its bounds allow (KerML 1.0 §7.4.12), so violated outside them.
 func TestRuntimeRobustnessOpenOutputsOfRuns(t *testing.T) {
 	for _, features := range []struct {
 		name, declared string
@@ -340,10 +340,13 @@ func TestRuntimeRobustnessOpenOutputsOfRuns(t *testing.T) {
 		{"room", "action run : Run [0..*]; action s : Run :> run;", 1, 2},
 	} {
 		for _, open := range []struct {
-			output string
-			fewest int
-		}{{"[1..3]", 1}, {"[0..1]", 0}, {"[*]", 0}, {"[2..*]", 2}} {
+			output       string
+			fewest, most int // most is -1 where the output has no upper bound
+		}{{"[1..3]", 1, 3}, {"[0..1]", 0, 1}, {"[*]", 0, -1}, {"[2..*]", 2, -1}} {
 			output, fewest := open.output, open.fewest
+			outside := func(size, runs int) bool {
+				return size < fewest*runs || open.most >= 0 && size > open.most*runs
+			}
 			for _, direction := range []string{"", "out "} {
 				for _, size := range []int{0, 1, 2, 4} {
 					t.Run(fmt.Sprintf("%s/%s%s/%d", features.name, direction, output, size), func(t *testing.T) {
@@ -355,6 +358,8 @@ func TestRuntimeRobustnessOpenOutputsOfRuns(t *testing.T) {
 	part def C { satisfy requirement sat : Limit; action go { first start; then action p { perform run; } then done; } %s }
 }`, direction, output, size, features.declared))
 						switch {
+						case direction != "" && (outside(size, features.before) || outside(size, features.after)):
+							searchUnheldRun(t, m, "C", "C::go", false, CheckViolation)
 						case direction != "":
 							searchUnheldRun(t, m, "C", "C::go", false, CheckUnevaluated, "run.y has no value in the model")
 						case size == fewest*features.before && size == fewest*features.after:
@@ -366,6 +371,69 @@ func TestRuntimeRobustnessOpenOutputsOfRuns(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestRuntimeRobustnessBoundedOutputCounts checks that a condition on the count of an output no run writes is decided
+// where every count its bounds allow answers alike, and not evaluated otherwise (KerML 1.0 §7.4.12).
+func TestRuntimeRobustnessBoundedOutputCounts(t *testing.T) {
+	for _, tc := range []struct {
+		output, condition string
+		want              CheckVerdict
+	}{
+		{"[1..3]", "size(c.run.y) == 4", CheckViolation},
+		{"[1..3]", "size(c.run.y) == 0", CheckViolation},
+		{"[1..3]", "size(c.run.y) > 3", CheckViolation},
+		{"[1..3]", "size(c.run.y) < 1", CheckViolation},
+		{"[1..3]", "size(c.run.y) != 2", CheckUnevaluated},
+		{"[1..3]", "4 == size(c.run.y)", CheckViolation},
+		{"[1..3]", "3 < size(c.run.y)", CheckViolation},
+		{"[2..*]", "size(c.run.y) < 2", CheckViolation},
+		{"[2..*]", "size(c.run.y) == 1", CheckViolation},
+		{"[2..*]", "size(c.run.y) <= 1", CheckViolation},
+		{"[1..3]", "size(c.run.y) >= 1", CheckExhaustive},
+		{"[1..3]", "size(c.run.y) <= 3", CheckExhaustive},
+		{"[1..3]", "size(c.run.y) != 4", CheckExhaustive},
+		{"[1..3]", "size(c.run.y) > 0", CheckExhaustive},
+		{"[1..3]", "size(c.run.y) < 4", CheckExhaustive},
+		{"[1..3]", "1 <= size(c.run.y)", CheckExhaustive},
+		{"[1..3]", "size(c.run.y) >= 1 and size(c.run.y) <= 3", CheckExhaustive},
+		{"[2..*]", "size(c.run.y) >= 2", CheckExhaustive},
+		{"[2..*]", "size(c.run.y) > 1", CheckExhaustive},
+		{"[1..3]", "size(c.run.y) == 1", CheckUnevaluated},
+		{"[1..3]", "size(c.run.y) == 2", CheckUnevaluated},
+		{"[1..3]", "size(c.run.y) == 3", CheckUnevaluated},
+		{"[1..3]", "size(c.run.y) >= 2", CheckUnevaluated},
+		{"[1..3]", "size(c.run.y) < 3", CheckUnevaluated},
+		{"[2..*]", "size(c.run.y) == 2", CheckUnevaluated},
+		{"[2..*]", "size(c.run.y) > 2", CheckUnevaluated},
+		{"[2..*]", "size(c.run.y) <= 5", CheckUnevaluated},
+		{"[0..1]", "isEmpty(c.run.y)", CheckUnevaluated},
+		{"[0..1]", "notEmpty(c.run.y)", CheckUnevaluated},
+		{"[0..1]", "size(c.run.y) <= 1", CheckExhaustive},
+		{"[0..1]", "size(c.run.y) == 2", CheckViolation},
+		{"[0..*]", "isEmpty(c.run.y)", CheckUnevaluated},
+		{"[0..*]", "notEmpty(c.run.y)", CheckUnevaluated},
+		{"[0..*]", "size(c.run.y) >= 0", CheckExhaustive},
+		{"[1..*]", "isEmpty(c.run.y)", CheckViolation},
+		{"[1..*]", "notEmpty(c.run.y)", CheckExhaustive},
+		{"[1..3]", "isEmpty(c.run.y)", CheckViolation},
+		{"[1..3]", "notEmpty(c.run.y)", CheckExhaustive},
+	} {
+		t.Run(tc.output+"/"+tc.condition, func(t *testing.T) {
+			m := parseLibraryModel(t, fmt.Sprintf(`package test {
+	private import ScalarValues::*;
+	private import SequenceFunctions::*;
+	action def Run { out attribute y : Integer %s; first start; then done; }
+	requirement def Limit { subject c : C; require constraint { %s } }
+	part def C { satisfy requirement sat : Limit; action go { first start; then action p { perform run; } then done; } action run : Run; }
+}`, tc.output, tc.condition))
+			if tc.want == CheckUnevaluated {
+				searchUnheldRun(t, m, "C", "C::go", false, tc.want, "run.y has no value in the model")
+				return
+			}
+			searchUnheldRun(t, m, "C", "C::go", false, tc.want)
+		})
 	}
 }
 

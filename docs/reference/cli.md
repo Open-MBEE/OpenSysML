@@ -2817,7 +2817,7 @@ they already fill the declared upper bound: on `[2]` two of them are all the val
 performance of one, and the size stays 2. A count is never cut to the bound, so three
 on `[2]` are counted as 3. An attribute of the run it has not written yet counts as many values as its
 multiplicity fixes (2 for `[2]`) or, where that is open, the fewest it allows (1 for `[1..3]`), as an attribute of
-any object does, and holds what the attributes subsetting it hold; the size of an unwritten `out` parameter of an open multiplicity (`[0..1]`, `[0..*]`, `[1..3]`, `[2..*]`) cannot be evaluated, though it adds nothing
+any object does, and holds what the attributes subsetting it hold; the size of an unwritten `out` parameter of an open multiplicity (`[0..1]`, `[0..*]`, `[1..3]`, `[2..*]`) is any its bounds allow, so a comparison with an integer is decided where every such size answers alike (`== 4` on `[1..3]` is violated, `>= 1` holds) and cannot be evaluated otherwise (`== 2`), though it adds nothing
 to an attribute it subsets. While such a feature
 holds several values at once (several runs under way, or another action subsetting it) a
 condition comparing it as one value cannot be evaluated, whatever else it reads first. Nor can

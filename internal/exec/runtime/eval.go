@@ -1930,6 +1930,9 @@ func (ec *EvalContext) evalEquality(x lowered) (Value, error) {
 // notation and the library's `'=='` forms both use it.
 func (ctx *Context) equalityValues(op program.Operator, left, right Value) (Value, error) {
 	if _, open := undeterminedIn(left, right); open {
+		if answer, ok := decidedWithin(op, left, right); ok {
+			return boolValue(answer), nil
+		}
 		return undeterminedResult(left, right), nil
 	}
 	// Comparing a value with a variant compares it with the value that variant
@@ -1994,6 +1997,9 @@ func (ctx *Context) comparisonValues(op program.Operator, left, right Value, spa
 	if _, open := undeterminedIn(left, right); open {
 		if err := ctx.openBinaryOperands(lower.OperatorKindOf(op), left, right, span, comparisonDomain); err != nil {
 			return Value{}, err
+		}
+		if answer, ok := decidedWithin(op, left, right); ok {
+			return boolValue(answer), nil
 		}
 		return undeterminedResult(left, right), nil
 	}
