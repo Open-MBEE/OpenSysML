@@ -1711,10 +1711,10 @@ func (ec *EvalContext) evalArithmetic(x lowered) (Value, error) {
 	}
 	// Operator notation over a vector is the VectorFunctions operator of the same
 	// symbol, which specializes DataFunctions'; over a tensor, TensorCalculations'.
-	if val, ok, err := ec.ctx.vectorArithmetic(lower.OperatorKindOf(op), left, right); ok {
+	if val, ok, err := ec.ctx.vectorArithmetic(op, left, right); ok {
 		return val, err
 	}
-	if val, ok, err := ec.ctx.tensorArithmetic(lower.OperatorKindOf(op), left, right); ok {
+	if val, ok, err := ec.ctx.tensorArithmetic(op, left, right); ok {
 		return val, err
 	}
 	return ec.ctx.arithmeticValues(op, left, right, expr.Origin.Span)
@@ -1744,11 +1744,11 @@ func (ctx *Context) arithmeticValues(op program.Operator, left, right Value, spa
 	}
 
 	// A product, quotient or power of measurement references is the unit it composes.
-	if ref, ok, err := ctx.composeMeasurementRefs(lower.OperatorKindOf(op), left, right); ok {
+	if ref, ok, err := ctx.composeMeasurementRefs(op, left, right); ok {
 		return ref, err
 	}
 	// A coordinate frame times or over a unit is the frame of composed axes.
-	if frame, ok, err := ctx.composeFrame(lower.OperatorKindOf(op), left, right); ok {
+	if frame, ok, err := ctx.composeFrame(op, left, right); ok {
 		return frame, err
 	}
 
@@ -1757,9 +1757,9 @@ func (ctx *Context) arithmeticValues(op program.Operator, left, right Value, spa
 	if lq, rq, ok := quantityOperands(left, right); ok {
 		switch op {
 		case program.OpAdd, program.OpSub:
-			return ctx.addQuantities(lower.OperatorKindOf(op), lq, rq)
+			return ctx.addQuantities(op, lq, rq)
 		case program.OpMul, program.OpDiv:
-			return ctx.scaleQuantities(lower.OperatorKindOf(op), lq, rq)
+			return ctx.scaleQuantities(op, lq, rq)
 		case program.OpPow:
 			if right.Kind != ValConst {
 				return Value{}, fmt.Errorf("%w: exponent of a quantity is a quantity", ErrTypeMismatch)
@@ -1773,7 +1773,7 @@ func (ctx *Context) arithmeticValues(op program.Operator, left, right Value, spa
 	// A complex operand makes the operation ComplexFunctions', the numeric
 	// operand beside it being a Complex too.
 	if lz, rz, ok := complexOperands(left, right); ok {
-		return complexArithmetic(lower.OperatorKindOf(op), lz, rz, left, right, span)
+		return complexArithmetic(op, lz, rz, left, right, span)
 	}
 
 	// Arithmetic is defined on constants; anything else names the operator and
@@ -1932,7 +1932,7 @@ func (ctx *Context) equalityValues(op program.Operator, left, right Value) (Valu
 	// Quantities compare in a common unit; incommensurable ones are an error,
 	// not an inequality.
 	if lq, rq, ok := quantityOperands(left, right); ok {
-		return ctx.equalQuantities(lower.OperatorKindOf(op), lq, rq)
+		return ctx.equalQuantities(op, lq, rq)
 	}
 
 	// Two Collection objects compare by their elements (CollectionFunctions::'==').
@@ -1985,7 +1985,7 @@ func (ctx *Context) comparisonValues(op program.Operator, left, right Value, spa
 	// Quantities are ordered on a common reference, so a magnitude is never
 	// compared across units or scales without conversion.
 	if lq, rq, ok := quantityOperands(left, right); ok {
-		return ctx.compareQuantities(lower.OperatorKindOf(op), lq, rq)
+		return ctx.compareQuantities(op, lq, rq)
 	}
 
 	// StringFunctions declares the comparisons over two String operands, so a
@@ -1999,7 +1999,7 @@ func (ctx *Context) comparisonValues(op program.Operator, left, right Value, spa
 				Span:  span,
 			}
 		}
-		ordered, err := compareStrings(lower.OperatorKindOf(op), left.Str(), right.Str())
+		ordered, err := compareStrings(op, left.Str(), right.Str())
 		if err != nil {
 			return Value{}, err
 		}

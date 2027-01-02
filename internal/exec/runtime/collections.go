@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -1639,7 +1640,7 @@ func (ctx *Context) aggregate(op string, args []Value, operator ast.OperatorKind
 	}
 	// A Complex is a Number, so a collection holding one folds as ComplexFunctions'.
 	if holdsComplex(elements) {
-		return ctx.aggregateComplex(op, args[0], operator)
+		return ctx.aggregateComplex(op, args[0], lower.OperatorOf(operator))
 	}
 	identity := int64(0)
 	if operator == ast.OpMul {
@@ -1700,9 +1701,9 @@ func (ctx *Context) aggregateQuantities(op string, elements []Value, operator as
 			err  error
 		)
 		if operator == ast.OpAdd {
-			next, err = ctx.addQuantities(operator, accQ, q)
+			next, err = ctx.addQuantities(lower.OperatorOf(operator), accQ, q)
 		} else {
-			next, err = ctx.scaleQuantities(operator, accQ, q)
+			next, err = ctx.scaleQuantities(lower.OperatorOf(operator), accQ, q)
 		}
 		if err != nil {
 			return Value{}, fmt.Errorf("%s: %w", op, err)

@@ -658,7 +658,7 @@ func (e *ActionExecutor) vectorOp(op ast.OperatorKind, left, right Value) (Value
 		}
 		return val, nil
 	}
-	val, handled, err := e.ctx.vectorArithmetic(op, left, right)
+	val, handled, err := e.ctx.vectorArithmetic(lower.OperatorOf(op), left, right)
 	if err != nil {
 		return Value{}, fmt.Errorf("%w: step of action %s: %w", errStateSpaceValue, SymbolText(e.action), err)
 	}

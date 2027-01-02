@@ -3,6 +3,7 @@ package runtime
 import (
 	"fmt"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -127,18 +128,18 @@ func (r *DeclaredReader) QuantityBinary(op ast.OperatorKind, left, right semanti
 	}
 	switch op {
 	case ast.OpAdd, ast.OpSub:
-		return scalarQuantity(r.ctx.addQuantities(op, &left, &right))
+		return scalarQuantity(r.ctx.addQuantities(lower.OperatorOf(op), &left, &right))
 	case ast.OpMul, ast.OpDiv:
-		return scalarQuantity(r.ctx.scaleQuantities(op, &left, &right))
+		return scalarQuantity(r.ctx.scaleQuantities(lower.OperatorOf(op), &left, &right))
 	case ast.OpPow:
 		if !right.Unit.None() {
 			return semantics.Quantity{}, semantics.ErrQuantityOperand
 		}
 		return scalarQuantity(r.ctx.powQuantity(&left, right.Num))
 	case ast.OpEq, ast.OpNeq:
-		return scalarQuantity(r.ctx.equalQuantities(op, &left, &right))
+		return scalarQuantity(r.ctx.equalQuantities(lower.OperatorOf(op), &left, &right))
 	case ast.OpLt, ast.OpGt, ast.OpLe, ast.OpGe:
-		return scalarQuantity(r.ctx.compareQuantities(op, &left, &right))
+		return scalarQuantity(r.ctx.compareQuantities(lower.OperatorOf(op), &left, &right))
 	}
 	return semantics.Quantity{}, semantics.ErrQuantityOperand
 }
