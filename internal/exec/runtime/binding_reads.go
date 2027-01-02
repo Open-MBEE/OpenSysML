@@ -293,6 +293,18 @@ func (ctx *Context) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName
 	return sym, ok
 }
 
+// resolveSegments is resolveQualified of the qualified name segments spell: a name a run
+// carries as text, so no segment is chained and the name is not global.
+func (ctx *Context) resolveSegments(scope *symbols.Scope, segments ...string) (*symbols.Symbol, bool) {
+	sym, ok := ctx.model.resolver.ResolveSegments(scope, segments...)
+	if ctx.recordingReads() {
+		denoted, renders := ctx.denotation(sym, ok)
+		name := spelledName{parts: strings.Join(segments, segmentSeparator)}
+		ctx.noteNameRead(scope, nameRead{query: queryQualified, name: name}, denoted, renders)
+	}
+	return sym, ok
+}
+
 // readQualified is the resolver's ReadQualified, recorded for the binding being made.
 func (ctx *Context) readQualified(scope *symbols.Scope, qn *ast.QualifiedName) resolve.Reading {
 	rd := ctx.model.resolver.ReadQualified(scope, qn)
