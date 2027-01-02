@@ -710,9 +710,7 @@ func noValueReason(feature string) string {
 }
 
 // unboundParameter reports whether fv is a behavior parameter nothing has given a
-// value to: not written or bound by a run, with no default, holding nothing of its own. The
-// unset values a lower bound alone has it hold are no values given: the multiplicity bounds
-// how many it may hold (KerML 1.0 §7.4.12), and fixes that many only where the bounds meet.
+// value to: not written or bound by a run, with no default, holding nothing of its own.
 func (ctx *Context) unboundParameter(fv *FeatureValue) bool {
 	sym := fv.Feature.Symbol
 	if !semantics.IsBehaviorParameter(sym) || fv.Written || fv.BindingDerived || ctx.extractDefaultValue(sym) != nil {
@@ -722,6 +720,7 @@ func (ctx *Context) unboundParameter(fv *FeatureValue) bool {
 	if held.Kind == ValInvalid || (held.Kind == ValSequence && held.Sequence().Size() == 0 && requiredTail(held) == nil) {
 		return true
 	}
+	// Unset values a lower bound alone has it hold are none given: bounds that differ fix no count (KerML 1.0 §7.4.12).
 	_, fixed := fv.Feature.Multiplicity.Exactly()
 	return !fixed && fv.Assumed && held.Kind == ValSequence && ctx.holdsOnlyUnset(fv)
 }

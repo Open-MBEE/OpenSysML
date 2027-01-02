@@ -328,9 +328,8 @@ func TestRuntimeRobustnessUnsetOutputsOfRuns(t *testing.T) {
 	}
 }
 
-// TestRuntimeRobustnessOpenOutputsOfRuns checks that an attribute of an open multiplicity no run writes counts
-// the fewest values it declares, as on an object, and that the count of such an output parameter, which any
-// number its multiplicity allows may meet (KerML 1.0 §7.4.12), is not evaluated.
+// TestRuntimeRobustnessOpenOutputsOfRuns checks that an unwritten attribute of an open multiplicity counts the fewest
+// values it declares, and that such an output's count, any its bounds allow (KerML 1.0 §7.4.12), is not evaluated.
 func TestRuntimeRobustnessOpenOutputsOfRuns(t *testing.T) {
 	for _, features := range []struct {
 		name, declared string
