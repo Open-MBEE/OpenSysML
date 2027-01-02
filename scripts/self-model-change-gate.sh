@@ -17,8 +17,15 @@ tool=tools/cmd/self-model-facts
 cd "$(git rev-parse --show-toplevel)"
 # A merge group names its base branch as refs/heads/<branch>, which the checkout holds as origin/<branch>.
 from=${1/#refs\/heads\//origin/}
+for rev in "$from" "$head"; do
+	if ! git rev-parse --verify --quiet "$rev^{commit}" >/dev/null; then
+		echo "✗ $rev is no commit of this checkout: fetch it, then run the gate again" >&2
+		exit 2
+	fi
+done
 if ! base=$(git merge-base "$from" "$head"); then
-	echo "no merge base of $from and $head" >&2
+	echo "✗ this checkout holds no merge base of $from and $head: it is shallow or the two share no history." >&2
+	echo "Fetch the whole history (git fetch --unshallow, or fetch-depth: 0 in a workflow), then run the gate again." >&2
 	exit 2
 fi
 head=$(git rev-parse --verify "$head^{commit}")
@@ -31,23 +38,27 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Prints the facts of revision $1, checked out at $work/$2.
+# Writes the facts of revision $1, checked out at $work/$2, to $work/$2.facts.
 facts() {
 	git worktree add --quiet --detach "$work/$2" "$1"
-	if [[ -n "${SELF_MODEL_FACTS_COMMAND:-}" ]]; then
-		(cd "$work/$2" && bash -c "$SELF_MODEL_FACTS_COMMAND")
-	else
-		go run -C "$work/$2/tools" ./cmd/self-model-facts -facts
+	if ! (cd "$work/$2" && bash -c "${SELF_MODEL_FACTS_COMMAND:-go run -C tools ./cmd/self-model-facts -facts}") >"$work/$2.facts"; then
+		echo "✗ the facts of ${1:0:10} could not be listed: the facts command failed in a checkout of that commit" >&2
+		exit 2
 	fi
 }
 
-if [[ -z "${SELF_MODEL_FACTS_COMMAND:-}" ]] && ! git cat-file -e "$base:$tool/facts.go" 2>/dev/null; then
-	echo "✓ the merge base ${base:0:10} predates $tool -facts: nothing to compare the head's facts with"
+# A base branch that has not yet received the command (main before the release that carries it) has no facts.
+if ! git cat-file -e "$base:$tool/facts.go" 2>/dev/null; then
+	echo "✓ skipped: the merge base ${base:0:10} predates $tool, so there are no base facts to compare with"
 	exit 0
 fi
+if ! git cat-file -e "$head:$tool/facts.go" 2>/dev/null; then
+	echo "✗ ${head:0:10} removes $tool, which lists the facts this gate compares" >&2
+	exit 1
+fi
 
-facts "$base" base >"$work/base.facts"
-facts "$head" head >"$work/head.facts"
+facts "$base" base
+facts "$head" head
 
 moved=$(diff "$work/base.facts" "$work/head.facts" | sed -n 's/^< /  removed: /p; s/^> /  added:   /p' || true)
 if [[ -z "$moved" ]]; then
