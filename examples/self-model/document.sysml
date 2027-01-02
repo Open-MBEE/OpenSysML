@@ -370,13 +370,10 @@ package OpenSysMLDocument {
              * passes multiplicity, type and uniqueness first, and a derived
              * value lists itself on every value it read, so a later write to one
              * of them sends it back to be derived again.
+             *
+             * The diagram of the instance layer is not shown yet: drawn
+             * in one piece it is too large to read.
              */
-
-            part instanceLayer : Diagram {
-                attribute redefines caption = "The instance layer: schema once per type, objects on demand, values on first read";
-                attribute redefines direction = "TB";
-                ref redefines source = OpenSysMLViews::instanceLayer;
-            }
 
             part featureRead : Diagram {
                 attribute redefines caption = "One feature read: the case the feature is in decides how its value is made";
@@ -579,13 +576,10 @@ package OpenSysMLDocument {
              * [](sysml:value:documentPipeline.asciidocProse.markupLanguage) leaves the
              * process for the converter named by
              * [](sysml:value:documentPipeline.asciidocProse.toolEnv).
+             *
+             * The diagram of the path from a query to a rendered artifact is not shown yet: drawn
+             * in one piece it is too large to read.
              */
-
-            part path : Diagram {
-                attribute redefines caption = "From a query in the model to a rendered artifact";
-                attribute redefines direction = "LR";
-                ref redefines source = OpenSysMLViews::documentPipeline;
-            }
 
             part branches : Diagram {
                 attribute redefines caption = "The three forms a rendered document branches to";
@@ -640,13 +634,10 @@ package OpenSysMLDocument {
              * whole generated id space for collisions, and the RDF writer and
              * reader carry the distinction between a declared and a derived id
              * across a round trip.
+             *
+             * The diagram of the identity path is not shown yet: drawn
+             * in one piece it is too large to read.
              */
-
-            part path : Diagram {
-                attribute redefines caption = "The identity path, from the library to RDF and back";
-                attribute redefines direction = "LR";
-                ref redefines source = OpenSysMLViews::identityPath;
-            }
 
             part roundTrip : Diagram {
                 attribute redefines caption = "Carrying an identity through a graph and back";
@@ -717,13 +708,10 @@ package OpenSysMLDocument {
              * recorded examples under [](sysml:value:queryPath.oracle.examples)
              * pin that behaviour against the guide; their reference is
              * [](sysml:value:queryPath.oracle.reference).
+             *
+             * The diagram of the query path is not shown yet: drawn
+             * in one piece it is too large to read.
              */
-
-            part path : Diagram {
-                attribute redefines caption = "The query path, from the library to the surfaces that show an outcome";
-                attribute redefines direction = "LR";
-                ref redefines source = OpenSysMLViews::queryPath;
-            }
 
             part outcome : Diagram {
                 attribute redefines caption = "One step evaluated: a value, a path error or a model error";
