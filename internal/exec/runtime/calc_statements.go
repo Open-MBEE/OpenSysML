@@ -443,11 +443,31 @@ func (h *calcStmtHost) runBlockFlow(engine *stmtEngine, block lower.Block) (stmt
 	}
 	if block.Stated {
 		if steps, ok := block.Graph.StatementList(); ok {
+			if err := engine.declareAttributes(block); err != nil {
+				return flowNext, err
+			}
 			return engine.runWithOrder(steps, block.Order)
 		}
 	}
 	return flowNext, fmt.Errorf("%w: %s: the flow a body states in a calculation is not executable",
 		errStatementNotExecutable, h.describe())
+}
+
+// declareAttributes declares a stated block's attributes in its frame, in which one
+// stated without a value is missing until a step writes it, as in an action's performance.
+func (e *stmtEngine) declareAttributes(block lower.Block) error {
+	defer e.under(block.Graph.Exprs)()
+	for _, stmt := range block.Declarations() {
+		if decl, ok := stmt.(lower.Declare); ok && !decl.Valued() {
+			e.env.declareUnvalued(decl.Name)
+			e.env.hold(e.ctx, decl.Symbol, decl.Name)
+			continue
+		}
+		if _, err := e.execute(stmt); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // setFeature writes a feature the body's performance holds, which is one of the body's

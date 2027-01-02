@@ -168,7 +168,7 @@ func (fc *funcCompiler) captureValues(callee *Func) ([]Expr, error) {
 	captured := callee.Params[len(callee.Params)-callee.Captured:]
 	out := make([]Expr, len(captured))
 	for i, p := range captured {
-		b, ok := fc.env.lookup(p.Name)
+		b, ok := fc.env.captured(p.Name)
 		if !ok {
 			return nil, fc.unsupported(fmt.Sprintf("%s, which %s reads, is not bound where %[2]s is read", p.Name, callee.Name))
 		}

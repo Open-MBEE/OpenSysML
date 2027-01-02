@@ -48,6 +48,19 @@ func (graph *ActionGraph) StatementList() ([]Statement, bool) {
 	return steps, true
 }
 
+// Declarations returns the attributes a nested block's flow holds as the statements declaring
+// them, to run before its Steps; the body around an Own flow declares that flow's itself.
+func (block Block) Declarations() []Statement {
+	if block.Graph == nil || block.Own {
+		return nil
+	}
+	decls := make([]Statement, 0, len(block.Graph.Attributes))
+	for _, attr := range block.Graph.Attributes {
+		decls = append(decls, attr.declareIn(block.Scope))
+	}
+	return decls
+}
+
 // blockNeedsFlow reports whether a block's members make it a declaration-order
 // token flow of its own.
 func blockNeedsFlow(members []ast.Node) bool {

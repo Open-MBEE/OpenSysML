@@ -200,6 +200,10 @@ func (fc *funcCompiler) compileFuncArg(node ast.Node, where string) (funcValue, 
 	}
 	if qn != nil && len(qn.Parts) == 1 && !qn.Global {
 		if b, ok := fc.env.lookup(qn.Parts[0].Text); ok {
+			if b.unread != "" {
+				_, err := fc.readBinding(qn.Parts[0].Text, b)
+				return funcValue{}, err
+			}
 			if b.sampled != nil {
 				return funcValue{}, fc.unsupported(fmt.Sprintf("%s: %s, a SampledFunction, where a function value is expected", where, qn.Parts[0].Text))
 			}

@@ -1,0 +1,21 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"loopCalc": {"type": "Integer", "value": 12},
+		"loopAction": {"type": "Integer", "value": 12},
+		"whileCalc": {"type": "Integer", "value": 12},
+		"whileAction": {"type": "Integer", "value": 12},
+		"untilCalc": {"type": "Integer", "value": 12},
+		"untilAction": {"type": "Integer", "value": 12},
+		"forCalc": {"type": "Integer", "value": 12},
+		"forAction": {"type": "Integer", "value": 12},
+		"thenCalc": {"type": "Integer", "value": 4},
+		"thenAction": {"type": "Integer", "value": 4},
+		"elseCalc": {"type": "Integer", "value": 4},
+		"elseAction": {"type": "Integer", "value": 4},
+		"derivedCalc": {"type": "Integer", "value": 123},
+		"derivedAction": {"type": "Integer", "value": 123},
+		"nestedCalc": {"type": "Integer", "value": 48}
+	}
+}

@@ -2290,12 +2290,14 @@ func (b *footprintBuilder) block(block Block) {
 	case footprintCalcBody:
 		if block.Stated {
 			if steps, ok := block.Graph.StatementList(); ok {
+				b.orderedStatements(block.Declarations(), nil)
 				b.orderedStatements(steps, block.Order)
 				return
 			}
 		}
 		b.footprint.Dynamic = true
 	case footprintCalcOrder:
+		b.orderedStatements(block.Declarations(), nil)
 		if steps, ok := block.Graph.StatementList(); ok {
 			b.orderedStatements(steps, block.Order)
 			return

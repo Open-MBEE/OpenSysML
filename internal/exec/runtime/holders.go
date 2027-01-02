@@ -371,14 +371,6 @@ func (w *returnedWalk) written(in *symbols.Scope, name string, source valueSourc
 	}
 }
 
-// blockExprs is the table the ids of block's steps index: its flow's, else the enclosing body's.
-func blockExprs(block lower.Block, outer *lower.ExprTable) *lower.ExprTable {
-	if block.Graph != nil {
-		return block.Graph.Exprs
-	}
-	return outer
-}
-
 // walk collects the returns and the writes of stmts and of the statements nested in them.
 func (w *returnedWalk) walk(stmts []lower.Statement, exprs *lower.ExprTable) {
 	for _, stmt := range stmts {
@@ -392,19 +384,28 @@ func (w *returnedWalk) walk(stmts []lower.Statement, exprs *lower.ExprTable) {
 				w.written(s.Scope, s.Target, valueSource{scope: s.Scope, expr: treeOf(exprs, s.ValueID)})
 			}
 		case lower.If:
-			w.walk(s.Then.Steps(), blockExprs(s.Then, exprs))
+			w.walkBlock(s.Then, exprs)
 			if s.Else != nil {
-				w.walk(s.Else.Steps(), blockExprs(*s.Else, exprs))
+				w.walkBlock(*s.Else, exprs)
 			}
 		case lower.Loop:
 			if s.Bound {
 				w.written(s.Body.Scope, s.Variable, valueSource{scope: s.Scope, expr: treeOf(exprs, s.CollectionID)})
 			}
-			w.walk(s.Body.Steps(), blockExprs(s.Body, exprs))
+			w.walkBlock(s.Body, exprs)
 		case lower.Block:
-			w.walk(s.Steps(), blockExprs(s, exprs))
+			w.walkBlock(s, exprs)
 		}
 	}
+}
+
+// walkBlock walks block's declarations and steps, whose ids index its flow's table, else exprs.
+func (w *returnedWalk) walkBlock(block lower.Block, exprs *lower.ExprTable) {
+	if block.Graph != nil {
+		exprs = block.Graph.Exprs
+	}
+	w.walk(block.Declarations(), exprs)
+	w.walk(block.Steps(), exprs)
 }
 
 // follow marks the parameters source passes on. A chain from a parameter passes on objects the
