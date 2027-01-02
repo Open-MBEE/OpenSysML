@@ -21,6 +21,7 @@ internal static class ModelArea
         RpcAdapter.Of<Wire.ParseSourcesRequest>("ParseSources", ["documents", "strict_conformance", "base_model_hash", "keep"], ParseSourcesAsync),
         RpcAdapter.Of<Wire.GetSymbolRequest>("GetSymbol", ["model_hash", "symbol_id", "include_library_members", "resolve_name", "lookup", "member_of", "properties", "include_implied", "all_supertypes"], GetSymbolAsync),
         RpcAdapter.Of<Wire.GetElementPropertiesRequest>("GetElementProperties", ["model_hash", "element_id", "properties", "lookup", "include_implied"], GetElementPropertiesAsync),
+        RpcAdapter.Of<Wire.InvokeElementOperationRequest>("InvokeElementOperation", ["model_hash", "element_id", "lookup", "operation", "arguments"], InvokeElementOperationAsync),
         RpcAdapter.Of<Wire.DiagnosticsRequest>("GetDiagnostics", ["model_hash", "disable_lint", "enable_lint", "user_library", "strict_conformance"], GetDiagnosticsAsync),
         RpcAdapter.Of<Wire.EvaluateRequest>("Evaluate", ["model_hash", "expression", "context_symbol_id", "subject_symbol_id", "unit_system"], EvaluateAsync),
         RpcAdapter.Of<Wire.InstantiateRequest>("Instantiate", ["model_hash", "symbol_id"], InstantiateAsync),
@@ -184,6 +185,52 @@ internal static class ModelArea
             // An element the form does not know, or a model with no form, is reported in band, in the service's words.
             return new ScenarioAnswer.Answered(new Wire.GetElementPropertiesResponse { Error = failure.Message });
         }
+    }
+
+    private static async Task<ScenarioAnswer> InvokeElementOperationAsync(Connection connection, Wire.InvokeElementOperationRequest request, CancellationToken cancellationToken)
+    {
+        var model = ApiAdapters.ModelOf(connection, request.ModelHash);
+        if (string.IsNullOrWhiteSpace(request.ElementId) || string.IsNullOrWhiteSpace(request.Operation))
+        {
+            throw new UnexpressibleRequestException("the public API names an element and an operation by names that are not blank");
+        }
+
+        var arguments = request.Arguments.Select(OperationArgument).ToList();
+        try
+        {
+            return new ScenarioAnswer.Answered(Rendering.OperationResult(
+                await model.InvokeOperationAsync(request.ElementId, request.Operation, arguments, Lookup(request.Lookup), cancellationToken).ConfigureAwait(false)));
+        }
+        catch (ModelException failure)
+        {
+            // An element the form does not know, or a model with no form, is reported in band, in the service's words.
+            return new ScenarioAnswer.Answered(new Wire.InvokeElementOperationResponse { Error = failure.Message });
+        }
+    }
+
+    // The public API gives an argument as elements or as one literal, which is every argument an operation declares.
+    private static OperationArgument OperationArgument(Wire.ElementOperationArgument argument)
+    {
+        if (string.IsNullOrWhiteSpace(argument.Name))
+        {
+            throw new UnexpressibleRequestException("the public API names each argument by a parameter name that is not blank");
+        }
+
+        if (argument.Values.All(value => value.ValueCase == Wire.ElementPropertyValue.ValueOneofCase.Element && !string.IsNullOrWhiteSpace(value.Element.Id)))
+        {
+            return OpenSysML.OperationArgument.Elements(argument.Name, [.. argument.Values.Select(value => value.Element.Id)]);
+        }
+
+        return argument.Values is [var one]
+            ? one.ValueCase switch
+            {
+                Wire.ElementPropertyValue.ValueOneofCase.BoolValue => OpenSysML.OperationArgument.Boolean(argument.Name, one.BoolValue),
+                Wire.ElementPropertyValue.ValueOneofCase.StringValue => OpenSysML.OperationArgument.Text(argument.Name, one.StringValue),
+                Wire.ElementPropertyValue.ValueOneofCase.IntValue => OpenSysML.OperationArgument.Whole(argument.Name, one.IntValue),
+                Wire.ElementPropertyValue.ValueOneofCase.RealValue => OpenSysML.OperationArgument.Real(argument.Name, one.RealValue),
+                _ => throw new UnexpressibleRequestException("the public API gives an argument as elements, a Boolean, a string, an integer or a real"),
+            }
+            : throw new UnexpressibleRequestException("the public API gives a literal argument as one value");
     }
 
     private static async Task<ScenarioAnswer> GetDiagnosticsAsync(Connection connection, Wire.DiagnosticsRequest request, CancellationToken cancellationToken)

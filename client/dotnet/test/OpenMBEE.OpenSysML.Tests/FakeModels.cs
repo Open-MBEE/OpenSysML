@@ -67,6 +67,7 @@ internal static class FakeModels
         Capabilities.SymbolMembers,
         Capabilities.SymbolAnnotatingMetadata,
         Capabilities.ElementProperties,
+        Capabilities.ElementOperations,
         Capabilities.InstancePaths,
         .. Internal.Mapping.EditWire.GateOrder,
         .. Internal.Mapping.ValueWire.SendGateOrder,
