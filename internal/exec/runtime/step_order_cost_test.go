@@ -63,22 +63,22 @@ func TestListingAStepsOrderFirstCostsTheSameOnEveryPass(t *testing.T) {
 	}
 }
 
-// A snapshot taken before a step holds the choices taken until then. Restored after
-// the step listed its order first, it holds the same, and the run from it goes the same.
+// A snapshot taken before a step shares its choices' array with the run after it.
+// Restored after that run listed a step's order first, it holds what it held.
 func TestSnapshotBeforeAStepHoldsItsChoicesAfterTheStepListedItsOrder(t *testing.T) {
 	t.Parallel()
 	m := parseLibraryModel(t, nestedForkModel)
 	sym := m.action(t, "Use")
-	w, err := ParseChoices("step 3: 2@s1 first of 2@s1, 3@s2; step 3: 3@t2 first of 2@t1, 3@t2")
-	if err != nil {
-		t.Fatal(err)
-	}
 	ctx, err := m.fresh()
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := func() (outcome, choices string) {
+	run := func(witness string) (outcome, choices string) {
 		t.Helper()
+		w, err := ParseChoices(witness)
+		if err != nil {
+			t.Fatal(err)
+		}
 		mustSchedule(t, ctx, ReplayPolicy(w))
 		outputs, err := ctx.ExecuteAction(sym)
 		if err != nil {
@@ -86,20 +86,28 @@ func TestSnapshotBeforeAStepHoldsItsChoicesAfterTheStepListedItsOrder(t *testing
 		}
 		return ctx.ActionOutcome(outputs).String(), FormatChoices(ctx.choicesTaken())
 	}
-	_, held := run()
+	const (
+		before = "step 3: 2@s1 first of 2@s1, 3@s2; step 3: 3@t2 first of 2@t1, 3@t2"
+		after  = "step 3: 2@s1 first of 2@s1, 3@s2; step 3: 2@t1 first of 2@t1, 3@t2"
+	)
+	var held string
+	for range 3 {
+		_, held = run(before)
+	}
+	if len(ctx.choices) == cap(ctx.choices) {
+		t.Fatalf("the %d choices fill their array, so the next run shares none of it", len(ctx.choices))
+	}
 	snapshot, err := ctx.Snapshot()
 	if err != nil {
 		t.Fatal(err)
 	}
-	outcome, choices := run()
-	if choices == held {
-		t.Fatal("the run after the snapshot took no choice")
-	}
+	outcome, choices := run(after)
 	snapshot.Restore()
 	if got := FormatChoices(ctx.choicesTaken()); got != held {
 		t.Errorf("the restored context holds %s, want %s", got, held)
 	}
-	if again, taken := run(); again != outcome || taken != choices {
-		t.Errorf("the run from the snapshot reached %s by %s, want %s by %s", again, taken, outcome, choices)
+	if again, taken := run(after); again != outcome || taken != choices {
+		t.Errorf("the run from the snapshot reached %s by %s, want %s by %s",
+			again, taken, outcome, choices)
 	}
 }

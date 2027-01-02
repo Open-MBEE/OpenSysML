@@ -340,9 +340,8 @@ func (ctx *Context) noteFrom(n RunNote, self *Instance, behavior *symbols.Symbol
 	}
 }
 
-// leadChoice moves the choice taken last, a step's token order, ahead of those taken
-// since from, the choices its move made: a witness lists them as the run resolves them.
-// It moves them in place: a snapshot is taken between steps, so none holds them.
+// leadChoice moves the choice taken last, a step's token order, ahead of those its move
+// made since from, in place: a snapshot is taken between steps, so none holds them.
 func (ctx *Context) leadChoice(from int) {
 	last := len(ctx.choices) - 1
 	if from < 0 || from >= last {
