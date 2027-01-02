@@ -358,19 +358,16 @@ func (ctx *Context) readBodyCell(cells *bodyCells, name string) (Value, bool, er
 }
 
 // trackedBindings is a live store of body bindings as a copy of them refers to it:
-// the store, made on demand, and whether its performance declares a feature of a name.
+// the store, and whether its performance declares a feature of a name.
 type trackedBindings struct {
-	cells    func() *bodyCells
+	cells    *bodyCells
 	declared func(name string) bool
 }
 
 // noteCopiedRead records a read of name from a copy of tracked's bindings as a read of
 // the binding itself, valued or only declared, so the value being derived follows a write to it.
 func (ctx *Context) noteCopiedRead(tracked *trackedBindings, name string) {
-	cells := tracked.cells()
-	if cells == nil {
-		return
-	}
+	cells := tracked.cells
 	cell := cells.cells[name]
 	if cell == nil {
 		_, valued := cells.vars[name]

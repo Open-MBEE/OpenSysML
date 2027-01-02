@@ -395,16 +395,13 @@ func (f frame) snapshot() frame {
 	return out
 }
 
-// trackedBindings is the store a snapshot of the frame copies its bindings from: the
-// frame's own, made on demand, or the one a snapshot it is itself was taken from.
+// trackedBindings is the store a snapshot of the frame copies its bindings from:
+// the frame's own, or the one a snapshot it is itself was taken from.
 func (f frame) trackedBindings() *trackedBindings {
-	if f.cells == nil && f.ensureCells == nil {
+	if f.cells == nil {
 		return f.tracked
 	}
-	tracked := &trackedBindings{cells: f.ensureCells}
-	if cells := f.cells; cells != nil {
-		tracked.cells = func() *bodyCells { return cells }
-	}
+	tracked := &trackedBindings{cells: f.cells}
 	if perf := f.perf; perf != nil {
 		tracked.declared = func(name string) bool { _, ok := perf.features[name]; return ok }
 	}
