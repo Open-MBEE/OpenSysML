@@ -24,8 +24,8 @@ type frame struct {
 	// stated marks names a calc body stated without a value and nothing has written
 	// since: the null the frame holds for one is the run's, not a value of the model.
 	stated map[string]bool
-	// stale are the stores still deriving the bound values a snapshot found out of date,
-	// by name: a read of one derives it where it was written.
+	// stale are the stores deriving the bound values a snapshot found out of date, by name,
+	// where nothing changes before the snapshot is read (EvalContext.calledHere).
 	stale map[string]*bodyCells
 	// aliases map the name of a redefined feature to the name of the feature
 	// redefining it, which the frame binds it under (`in g :>> x` holds x as g).
@@ -393,22 +393,6 @@ func (f frame) staleBindings() map[string]*bodyCells {
 	return stale
 }
 
-// settle holds each out-of-date bound value of a snapshot as it stands now, for a
-// function that is called after its source may have changed again.
-func (f *frame) settle(ctx *Context) {
-	names := make([]string, 0, len(f.stale))
-	for name := range f.stale {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	for _, name := range names {
-		if value, ok, err := ctx.readBodyCell(f.stale[name], name); err == nil && ok {
-			f.vars[name] = value
-		}
-	}
-	f.stale = nil
-}
-
 // snapshot copies the frame's bindings, and the aliases they are read through,
 // into storage of its own, unchanged by whatever later reuses the frame's. The
 // copy still answers for the run it was taken from, though not for its flow's nodes.
@@ -425,7 +409,6 @@ func (f frame) snapshot() frame {
 	}
 	out.unvalued = maps.Clone(f.unvalued)
 	out.stated = maps.Clone(f.stated)
-	out.stale = f.staleBindings()
 	if len(f.aliases) > 0 {
 		out.aliases = make(map[string]string, len(f.aliases))
 		for name, alias := range f.aliases {

@@ -24,6 +24,8 @@ package test {
 		out attribute chainOfSource : Integer;
 		out attribute chainOfFeature : Integer;
 		out attribute noLoop : Integer;
+		out attribute selectNotation : Integer;
+		out attribute collectNotation : Integer;
 		out attribute declaredInPredicate : Integer;
 
 		first start;
@@ -63,6 +65,10 @@ package test {
 		then assign chainOfFeature := runChainOfFeature.k;
 		then action runNoLoop : NoLoop;
 		then assign noLoop := runNoLoop.k;
+		then action runSelectNotation : SelectNotation;
+		then assign selectNotation := runSelectNotation.k;
+		then action runCollectNotation : CollectNotation;
+		then assign collectNotation := runCollectNotation.k;
 		then action runDeclaredInPredicate : DeclaredInPredicate;
 		then assign declaredInPredicate := runDeclaredInPredicate.k;
 		then done;
@@ -247,6 +253,24 @@ package test {
 		first start;
 		then assign n := 3;
 		then assign k := size((1..5)->select { in n; n <= v });
+	}
+
+	action def SelectNotation {
+		attribute n : Integer := 0;
+		attribute k : Integer := 0;
+		attribute v : Integer = n;
+		first start;
+		then assign n := 3;
+		then assign k := size((1..5).?{ in n; n <= v });
+	}
+
+	action def CollectNotation {
+		attribute n : Integer := 0;
+		attribute k : Integer := 0;
+		attribute v : Integer = n;
+		first start;
+		then assign n := 3;
+		then assign k := ((1..5).{ in n; v })#(1);
 	}
 
 	action def DeclaredInPredicate {

@@ -240,6 +240,20 @@ func (ec *EvalContext) closure() *EvalContext {
 	return out
 }
 
+// calledHere is val, an expression closed over this environment for a function called before
+// anything changes: a bound value found out of date is derived where it is kept, once read.
+func (ec *EvalContext) calledHere(val Value) Value {
+	if closure, ok := val.ref.(*exprValue); ok {
+		for i := range closure.env.frames {
+			closure.env.frames[i].stale = ec.frames[i].staleBindings()
+		}
+		for i := range closure.env.ranBody {
+			closure.env.ranBody[i].stale = ec.ranBody[i].staleBindings()
+		}
+	}
+	return val
+}
+
 // snapshotFrames copies the bindings of frames, which their runs may reuse or drop.
 func snapshotFrames(frames []frame) []frame {
 	if len(frames) == 0 {
@@ -2425,6 +2439,9 @@ func (ec *EvalContext) evalCollectionNotation(notation string, x lowered, fn bui
 	if err != nil {
 		return Value{}, err
 	}
+	if x.arg(1).expr().Kind == program.ExprBody {
+		body = ec.calledHere(body)
+	}
 	return fn(ec, []Value{operand, body})
 }
 
@@ -2851,10 +2868,15 @@ func (ec *EvalContext) evalUndeterminedInvocation(x lowered, target *invocationT
 		return ec.invokeBuiltinWith(settled.builtinName, settled.builtin, exprs, settled.names, settled.unbound,
 			func(params []declaredParam, param, at int) (Value, error) {
 				w := written[at]
-				if w.expr.expr().Kind != program.ExprBody && param < len(params) && params[param].deferred {
-					return newExprValue(w.expr.tree(), ec.closure()), nil
+				deferred := param < len(params) && params[param].deferred
+				if deferred && w.expr.expr().Kind != program.ExprBody {
+					return ec.calledHere(newExprValue(w.expr.tree(), ec.closure())), nil
 				}
-				return w.eval(ec)
+				val, err := w.eval(ec)
+				if deferred && err == nil {
+					val = ec.calledHere(val)
+				}
+				return val, err
 			})
 	}
 	values := make([]Value, len(written))

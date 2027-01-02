@@ -20,6 +20,8 @@
 		"chainOfSource": {"type": "Integer", "value": 234},
 		"chainOfFeature": {"type": "Integer", "value": 234},
 		"noLoop": {"type": "Integer", "value": 3},
+		"selectNotation": {"type": "Integer", "value": 3},
+		"collectNotation": {"type": "Integer", "value": 3},
 		"declaredInPredicate": {"type": "Integer", "value": 4}
 	}
 }

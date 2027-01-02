@@ -3,6 +3,8 @@
 	"libraries": true,
 	"outputs": {
 		"captured": {"type": "Integer", "value": 33},
-		"shadowed": {"type": "Integer", "value": 41}
+		"selected": {"type": "Integer", "value": 3},
+		"partsBefore": {"type": "Integer", "value": 1},
+		"partsAfter": {"type": "Integer", "value": 1}
 	}
 }
