@@ -697,6 +697,17 @@ const GRPC_BINARY = get(ENV, "OPENSYSML_GRPC_BINARY",
             @test property_value(walked["owner"]) isa ElementIdentity
             @test !is_answered(element_properties(pmodel, "Demo::Pair", "connectorEnd")["connectorEnd"])
 
+            @test has_capability(conn, CAPABILITY_ELEMENT_OPERATIONS)
+            @test property_value(invoke_operation(pmodel, "Demo::Pair", "specializes", "supertype" => "Demo::Unit")) === true
+            supertypes = invoke_operation(pmodel, "Demo::Pair", "allSupertypes")
+            @test supertypes.defining_class == "Type" && supertypes.many
+            unit = only(e for e in property_elements(supertypes) if e.qualified_name == "Demo::Unit")
+            @test property_value(invoke_operation(pmodel, "Demo::Pair", "specializes", "supertype" => unit)) === true
+            @test property_value(invoke_operation(pmodel, "Demo::CmdPort", "directionOf", "feature" => "Demo::CmdPort::cmd")) == "out"
+            @test !isempty(property_elements(invoke_operation(pmodel, "Demo::Pair", "inheritedMemberships",
+                                                              "excludedTypes" => [], "excludeImplied" => false)))
+            @test !is_answered(invoke_operation(pmodel, "Demo::Pair", "isSubactionUsage"))
+
             @test has_capability(conn, CAPABILITY_ELEMENT_PROPERTIES_IMPLIED)
             smodel = parse_source(conn, "package P { action def Shorthand { action a1; action a2; first a1; then a2; } }")
             members = property_elements(element_properties(smodel, "P::Shorthand", "ownedMember")["ownedMember"])

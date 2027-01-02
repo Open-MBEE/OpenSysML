@@ -202,6 +202,26 @@ function test_surface_live()
     assert_equal(isstruct(walked.byName('owner').values{1}), true, 'an answered id reads back');
     assert_equal(~isempty(pairModel.elementProperties('Demo::Pair', 'connectorEnd').byName('connectorEnd').unsupported), ...
         true, 'undeclared property says why');
+    assert_equal(conn.hasCapability('element_operations'), true, 'element_operations advertised');
+    specializes = pairModel.invokeOperation('Demo::Pair', 'specializes', 'supertype', 'Demo::Unit');
+    assert_equal(specializes.definingClass, 'Type', 'operation defining class');
+    assert_equal(specializes.values{1}, true, 'specializes by qualified name');
+    supertypes = opensysml.invokeOperation(pairModel, 'Demo::Pair', 'allSupertypes', ...
+        struct('lookup', 'qualified_name'));
+    supertypeNames = cellfun(@(v) v.qualifiedName, supertypes.values, 'UniformOutput', false);
+    assert_equal(supertypes.many && any(strcmp(supertypeNames, 'Demo::Unit')), true, 'allSupertypes by spec name');
+    unit = supertypes.values{find(strcmp(supertypeNames, 'Demo::Unit'), 1)};
+    assert_equal(pairModel.invokeOperation('Demo::Pair', 'specializes', 'supertype', unit).values{1}, true, ...
+        'an answered element is an argument');
+    assert_equal(pairModel.invokeOperation('Demo::CmdPort', 'directionOf', 'feature', 'Demo::CmdPort::cmd').values{1}, ...
+        'out', 'directionOf literal');
+    inheritedMemberships = pairModel.invokeOperation('Demo::Pair', 'inheritedMemberships', ...
+        'excludedTypes', {}, 'excludeImplied', false);
+    assert_equal(~isempty(inheritedMemberships.values), true, 'inheritedMemberships with arguments');
+    assert_equal(~isempty(pairModel.invokeOperation('Demo::Pair', 'isSubactionUsage').unsupported), true, ...
+        'undeclared operation says why');
+    expect_identifier(@() pairModel.invokeOperation('Demo::Nope', 'allSupertypes'), ...
+        'opensysml:diagnostics', 'an operation on an unknown element');
     assert_equal(conn.hasCapability('element_properties_implied'), true, 'element_properties_implied advertised');
     assert_equal(conn.hasCapability('unit_system'), true, 'unit_system advertised');
     units = opensysml.parseSource(conn, ['package U { private import SI::*; private import ISQ::*; ' ...

@@ -83,6 +83,7 @@ there are any, and `raiseForErrors()` raises with the diagnostics and model in t
 | Analysis | `calc`, `runAnalysis`, `exploreAnalysis`, `runSweep` |
 | Query and documents | `query`, `runDocumentQuery`, `renderDocument` |
 | Element properties | `elementProperties` |
+| Metamodel operations | `invokeOperation` |
 | Notation | `convert`, `toSysml`, `toTurtle`, `toApiJson`, `save` |
 | Migration | `opensysml.migrate`, `Migration.write`, `Migration.byVerdict` |
 
@@ -315,6 +316,34 @@ read.byName('isAbstract').values{1}   % false
 
 It requires the `element_properties` capability (`opensysml.capabilities().elementProperties`);
 a service without it is refused before the call with `opensysml:missingCapability`.
+
+## Metamodel operations by specification name
+
+`model.invokeOperation(element, operation, name, value, ...)` (also
+`opensysml.invokeOperation(model, ...)`) evaluates an operation the KerML or SysML metamodel
+declares on an element, by its specification name (`specializes`, `allSupertypes`,
+`inheritedMemberships`, `resolve`, `directionOf`, …) and by the body the specification gives
+it, over the model with its implied relationships included. The element is named as
+`elementProperties` names one. The arguments are name-value pairs, each name a parameter's
+specification name and each value an element record an earlier answer carried, a char (for an
+element parameter a qualified name or an id), a logical, an integer (`int64(1)`), a double, a
+cell of those for a collection parameter, or `[]` for none; a trailing struct states the
+`lookup` option:
+
+```matlab
+result = model.invokeOperation('Demo::Pair', 'specializes', 'supertype', 'Demo::Unit');
+result.values{1}                       % true
+supertypes = model.invokeOperation('Demo::Pair', 'allSupertypes');
+supertypes.values{1}.qualifiedName
+```
+
+The result carries `element`, `name`, `definingClass`, `many`, `values` (a cell, as a property
+record carries them), `unsupported` and `excludedDocuments`. An operation that cannot be
+answered — the element's metaclass declares none of that name, the arguments do not fit its
+parameters, or OpenSysML cannot evaluate it for the element — says why in `unsupported` and
+raises no error. It requires the `element_operations` capability
+(`opensysml.capabilities().elementOperations`); a service without it is refused before the
+call with `opensysml:missingCapability`.
 
 ## Edit builder
 

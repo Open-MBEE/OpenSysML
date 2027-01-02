@@ -261,6 +261,41 @@ function test_surface_offline()
         'unsupported reason');
     assert_equal(decodedProperties.byName('isAbstract').unsupported, '', 'answered property has no reason');
 
+    operationWire = struct('element', struct('id', 'Demo__Pair', 'qualifiedName', 'Demo::Pair', ...
+        'metaclass', 'PartDefinition'), 'result', struct('name', 'allSupertypes', 'definingClass', 'Type', ...
+        'many', true, 'values', {{struct('element', struct('id', 'Demo__Unit', 'qualifiedName', 'Demo::Unit', ...
+                                                          'metaclass', 'PartDefinition')), ...
+                                  struct('boolValue', true), struct('intValue', '-1')}}), ...
+        'excludedDocuments', {{struct('document', 'c.sysml', 'error', 'c.sysml: 1 syntax error(s)')}});
+    decodedOperation = opensysml.internal.decodeOperationResult(operationWire);
+    assert_equal(decodedOperation.element.qualifiedName, 'Demo::Pair', 'operation result element');
+    assert_equal(decodedOperation.name, 'allSupertypes', 'operation result name');
+    assert_equal(decodedOperation.definingClass, 'Type', 'operation result defining class');
+    assert_equal(decodedOperation.many, true, 'operation result is a collection');
+    assert_equal(decodedOperation.values{1}.id, 'Demo__Unit', 'operation element value');
+    assert_equal(decodedOperation.values{2}, true, 'operation bool value');
+    assert_equal(decodedOperation.values{3}, int64(-1), 'operation int value');
+    assert_equal(decodedOperation.unsupported, '', 'answered operation has no reason');
+    assert_equal(decodedOperation.excludedDocuments{1}.document, 'c.sysml', 'operation excluded document');
+    unanswered = opensysml.internal.decodeOperationResult(struct('element', struct('id', 'x'), ...
+        'result', struct('name', 'isSubactionUsage', 'unsupported', 'PartDefinition declares no operation isSubactionUsage')));
+    assert_equal(isempty(unanswered.values) && ~unanswered.many, true, 'unanswered operation has no values');
+    assert_equal(~isempty(strfind(unanswered.unsupported, 'declares no operation')), true, 'unanswered operation reason');
+    encodedArguments = opensysml.internal.encodeOperationArguments({ ...
+        'excludedTypes', {'Demo::Unit', struct('id', 'e-7', 'qualifiedName', '', 'metaclass', 'Type')}, ...
+        'excludeImplied', true, 'upper', int64(-1), 'ratio', 2.5, 'supertype', 'Demo::Unit', 'none', []});
+    assert_equal(numel(encodedArguments), 6, 'operation argument count');
+    assert_equal(encodedArguments{1}.name, 'excludedTypes', 'operation argument name');
+    assert_equal(encodedArguments{1}.values{1}.stringValue, 'Demo::Unit', 'named element argument');
+    assert_equal(encodedArguments{1}.values{2}.element.id, 'e-7', 'element record argument');
+    assert_equal(isfield(encodedArguments{1}.values{2}.element, 'metaclass'), false, 'an element argument carries its id alone');
+    assert_equal(encodedArguments{2}.values{1}.boolValue, true, 'bool argument');
+    assert_equal(encodedArguments{3}.values{1}.intValue, '-1', 'int argument');
+    assert_equal(encodedArguments{4}.values{1}.realValue, 2.5, 'real argument');
+    assert_equal(encodedArguments{5}.values{1}.stringValue, 'Demo::Unit', 'char argument is one value');
+    assert_equal(isempty(encodedArguments{6}.values), true, 'an argument given [] has no values');
+    assert_equal(isempty(opensysml.internal.encodeOperationArguments({})), true, 'no arguments');
+
     documentResult = opensysml.internal.decodeDocumentResult( ...
         struct('rows', {{objectRow, verdictRow, stateRow, eventRow}}));
     documentRows = documentResult.rows;

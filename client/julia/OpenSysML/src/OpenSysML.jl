@@ -30,6 +30,7 @@ export Connection, Model, Diagnostic, DiagnosticEdit, DiagnosticFix, DiagnosticS
        get_instance, instance_paths, reached_by, population_generation, feature_order_dependence,
        ElementIdentity, ElementProperty, ElementProperties, ExcludedDocument, element_properties,
        property_elements, property_value, is_answered,
+       OperationResult, invoke_operation,
        TypeFacts, Multiplicity, Specialization, AttributeFacts, SymbolFacts, SymbolInfo,
        SymbolMember, SymbolFeatureValue, SymbolAnnotation, RenderedDocument, RenderFrame, RenderHeaderField,
        Bound, Standing, EngineInfo, VerificationVerdict, WitnessAssignment, VerdictNote, Verdict,
@@ -83,6 +84,7 @@ include("model.jl")
 include("typed.jl")
 include("query.jl")
 include("element_properties.jl")
+include("element_operations.jl")
 include("typefacts.jl")
 include("symbol.jl")
 include("generate.jl")
@@ -128,7 +130,7 @@ for capability in (
     :CAPABILITY_SYMBOL_MEMBER_DIRECTION, :CAPABILITY_SYMBOL_WRITTEN_FACTS, :CAPABILITY_SYMBOL_DERIVED_READS,
     :CAPABILITY_INSTANCE_PATHS, :CAPABILITY_INSTANCE_FETCH, :CAPABILITY_GRAPH_CUTOFF_WARNINGS,
     :CAPABILITY_ORDER_DEPENDENCE, :CAPABILITY_ENGINES_EXTERNAL, :CAPABILITY_USER_LIBRARY,
-    :CAPABILITY_ELEMENT_PROPERTIES_IMPLIED, :CAPABILITY_UNIT_SYSTEM,
+    :CAPABILITY_ELEMENT_PROPERTIES_IMPLIED, :CAPABILITY_ELEMENT_OPERATIONS, :CAPABILITY_UNIT_SYSTEM,
     :CAPABILITY_RENDER_DOCUMENT, :CAPABILITY_RENDER_DOCUMENT_HTML,
     :CAPABILITY_RENDER_DOCUMENT_ASCIIDOC, :CAPABILITY_RENDER_VIEW, :CAPABILITY_RENDER_VIEW_FORM, :CAPABILITY_RENDER_NODE_SHAPE, :CAPABILITY_RENDER_VIEW_ROLES,
     :CAPABILITY_EXPORT_GRAPHS, :CAPABILITY_RUNS, :CAPABILITY_SELF_CHECK, :CAPABILITY_RECORD_RUN,
