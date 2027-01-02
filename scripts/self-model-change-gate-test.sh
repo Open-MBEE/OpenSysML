@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Exercises scripts/self-model-change-gate.sh against a throwaway repository whose
-# facts are the lines of a file: a change that moves no fact passes, one that moves a
-# fact fails and names it unless the model changes with it, and the facts are taken
-# at the merge base, so what the base branch gained since is not the change's.
+# Exercises scripts/self-model-change-gate.sh on a throwaway repository whose facts are the lines of a
+# file: unmoved facts pass, a moved fact fails unless the model changes, and the base is the merge base.
 set -euo pipefail
 
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/self-model-change-gate.sh"

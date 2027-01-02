@@ -150,9 +150,8 @@ jobs:
       - name: Check the extension libraries requirement
         run: make extension-libraries-check
 
-  # A change to a package, a pass, an RPC or a public surface updates the architecture self-model in the same
-  # pull request: the facts the model enumerates are taken at the merge base and at the head, and a difference
-  # with nothing changed under examples/self-model fails. A change that moves none of them needs no model edit.
+  # Fails a change that moves a fact the architecture self-model enumerates (a package, a pass, an RPC or a
+  # public surface) and edits nothing under examples/self-model; a change that moves none needs no model edit.
   self-model-change:
     name: Self-model follows the change
     if: github.event_name != 'workflow_dispatch'
@@ -1250,6 +1249,7 @@ jobs:
       - hideo-suite
       - apijson-differential
       - pilot-differential
+      - self-model-change
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -1285,6 +1285,7 @@ jobs:
           PILOT_DIFFERENTIAL_RESULT: ${{ needs.pilot-differential.result }}
           DERIVED_CENSUS_RESULT: ${{ needs.derived-census.result }}
           HIDEO_SUITE_RESULT: ${{ needs.hideo-suite.result }}
+          SELF_MODEL_CHANGE_RESULT: ${{ needs.self-model-change.result }}
         run: |
           ok() { local result="$1"; [ "$result" = success ] || [ "$result" = skipped ]; }
           # Go shards that failed only by losing their runner count as passed once every one of them passed its retry.
@@ -1314,7 +1315,8 @@ jobs:
              ! ok "$APIJSON_DIFFERENTIAL_RESULT" ||
              ! ok "$PILOT_DIFFERENTIAL_RESULT" ||
              ! ok "$DERIVED_CENSUS_RESULT" ||
-             ! ok "$HIDEO_SUITE_RESULT"; then
+             ! ok "$HIDEO_SUITE_RESULT" ||
+             ! ok "$SELF_MODEL_CHANGE_RESULT"; then
             echo "changes=$CHANGES_RESULT"
             echo "build=$BUILD_RESULT"
             echo "mdk-plugin=$MDK_PLUGIN_RESULT"
@@ -1343,6 +1345,7 @@ jobs:
             echo "pilot-differential=$PILOT_DIFFERENTIAL_RESULT"
             echo "derived-census=$DERIVED_CENSUS_RESULT"
             echo "hideo-suite=$HIDEO_SUITE_RESULT"
+            echo "self-model-change=$SELF_MODEL_CHANGE_RESULT"
             exit 1
           fi
 

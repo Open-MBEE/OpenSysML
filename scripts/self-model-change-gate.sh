@@ -1,15 +1,9 @@
 #!/usr/bin/env bash
-# Fails when a change moves a fact the architecture self-model enumerates (a Go
-# package, a validation pass or its tier, an RPC, an MCP tool, a flag or environment
-# variable of a command's manual page) and edits nothing under examples/self-model.
-# The facts are what `go run -C tools ./cmd/self-model-facts -facts` prints, taken
-# once at the merge base of the two revisions and once at the head, so a change that
-# moves none of them needs no model edit and the diff decides that, not the author.
-#
+# Fails when a change moves a fact `self-model-facts -facts` lists (a package, a pass, an RPC, an MCP
+# tool, a flag or a variable) between the merge base and the head and edits nothing under examples/self-model.
+
 # Usage: scripts/self-model-change-gate.sh <base> [head]   (head defaults to HEAD)
-#
-# SELF_MODEL_FACTS_COMMAND replaces the command that prints a tree's facts; it is run
-# in the tree, for the script's own test.
+# SELF_MODEL_FACTS_COMMAND replaces the command that prints a tree's facts; the script's own test sets it.
 set -euo pipefail
 
 if [[ $# -lt 1 || $# -gt 2 ]]; then
