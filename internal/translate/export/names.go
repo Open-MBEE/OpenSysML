@@ -73,6 +73,25 @@ type wanted struct {
 	variants map[string]string
 	// dones holds the `done` features the `then done;` successions of an owner (member) are to reach.
 	dones map[nameKey]bool
+	// successions holds, per body, the features the graph states each succession it owns relates, in order.
+	successions map[string][]wantedSuccession
+	// named holds the usages that take the name of the feature they reference, by qualified name.
+	named map[string]bool
+}
+
+// wantedSuccession is what a graph states of a succession's ends: the name of its source and of its target
+// where it states them, and how many features it relates where it states those (-1 where it does not).
+type wantedSuccession struct {
+	source, target string
+	related        int
+	// unresolved holds the ends the graph derives a feature for and relates no element by: the writer
+	// states one so where the name written for it reaches more than one element.
+	unresolved [2]bool
+	// undecided holds such an end whose document does not show whether it relates an element.
+	undecided [2]bool
+	// twice holds a document that lists one feature as both related features: the writer states a
+	// succession so where its ends name their feature as a `first` of the body names its member.
+	twice bool
 }
 
 type wantedReference struct {
@@ -86,15 +105,22 @@ type wantedReference struct {
 
 func newWanted() *wanted {
 	return &wanted{
-		references: map[nameKey]wantedReference{},
-		segments:   map[segmentKey]bool{},
-		starts:     map[string]string{},
-		variants:   map[string]string{},
-		dones:      map[nameKey]bool{},
+		references:  map[nameKey]wantedReference{},
+		segments:    map[segmentKey]bool{},
+		starts:      map[string]string{},
+		variants:    map[string]string{},
+		dones:       map[nameKey]bool{},
+		successions: map[string][]wantedSuccession{},
+		named:       map[string]bool{},
 	}
 }
 
 func (w *wanted) empty() bool {
+	return len(w.references) == 0 && len(w.segments) == 0 && len(w.starts) == 0 && len(w.variants) == 0 && len(w.dones) == 0 && len(w.successions) == 0 && len(w.named) == 0
+}
+
+// onlySuccessions reports that nothing but the ends of successions is to be checked.
+func (w *wanted) onlySuccessions() bool {
 	return len(w.references) == 0 && len(w.segments) == 0 && len(w.starts) == 0 && len(w.variants) == 0 && len(w.dones) == 0
 }
 
@@ -114,6 +140,11 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 	// A rendering that cannot be read back leaves every spelling unchecked, so
 	// none is chosen by guess.
 	file, root, ok := readNotation(name, text)
+	if !ok && want.onlySuccessions() {
+		// A succession's ends are checked against the notation read back; one that does not parse
+		// leaves them as unchecked as they are without the check.
+		return names, false, nil
+	}
 	if !ok {
 		return nil, false, &UnsupportedError{
 			What:     "the references the graph links",
@@ -300,18 +331,35 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 	// A chain reads from its root, so its segments are spelled once the root is:
 	// what a segment reaches depends on the operand before it.
 	segments := map[segmentKey][]resolve.Reference{}
+	kept, keptRefs := keptSegments(want.segments, previous), map[segmentKey][]resolve.Reference{}
 	for _, ref := range chains {
 		read := ref
 		read.Chain = respelled(ref.Chain, chosen)
 		read.QN = read.Chain.Member
 		as := segmentKey{member: e.memberOf(ref), name: qualifiedText(ref.QN)}
-		for _, operand := range e.operandKeys(read) {
+		operands := e.operandKeys(read)
+		for _, operand := range operands {
+			as.operand = operand
+			if _, ok := kept[as]; ok {
+				keptRefs[as] = append(keptRefs[as], read)
+			}
+		}
+		for _, operand := range operands {
 			as.operand = operand
 			if _, ok := writtenAs[as]; ok {
 				segments[as] = append(segments[as], ref)
 				break
 			}
 		}
+	}
+	for as, keys := range kept {
+		// A segment written as it was last spelled is checked as that spelling.
+		kept[as] = slices.DeleteFunc(keys, func(key segmentKey) bool {
+			return len(segments[key.written(previous.segments[key])]) > 0
+		})
+	}
+	if err := e.keptSegmentsRead(kept, keptRefs); err != nil {
+		return nil, false, err
 	}
 	unsettled := map[*ast.QualifiedName]bool{}
 	// A segment reads from the segments before it, so the nearer the root the sooner it is spelled.
@@ -347,6 +395,24 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 			if spelling, ok := names.segments[key]; ok && len(writtenAs[as]) == 1 {
 				for _, ref := range segments[as] {
 					chosen[ref.QN] = spelling
+				}
+			}
+		}
+	}
+	if !changed && len(want.successions)+len(want.named) > 0 {
+		// The spellings are settled, so what the writer states of the notation read back is what it
+		// states; a notation the writer refuses states nothing to compare, and reading it back reports that.
+		encoded := e.encodeDocument(root) == nil
+		if encoded {
+			if err := e.checkSuccessions(want.successions, declared); err != nil {
+				return nil, false, err
+			}
+		}
+		for _, fqn := range slices.Sorted(maps.Keys(want.named)) {
+			if _, ok := declared[fqn]; !ok || encoded && !e.namedByReference(fqn) {
+				return nil, false, &UnsupportedError{
+					What: fmt.Sprintf("the usage %s", fqn),
+					Note: "it takes its name from the feature it references, and the notation written for it reads back under another name",
 				}
 			}
 		}
@@ -463,6 +529,47 @@ func writtenKeys(references map[nameKey]wantedReference) map[nameKey]nameKey {
 	return written
 }
 
+// keptSegments indexes, by the name each is written under, the wanted segments previous spelled
+// otherwise: one the rendering still writes by its own name was not respelled.
+func keptSegments(segments map[segmentKey]bool, previous *nameChoices) map[segmentKey][]segmentKey {
+	kept := map[segmentKey][]segmentKey{}
+	if previous == nil {
+		return kept
+	}
+	for key := range segments {
+		if spelling, ok := previous.segments[key]; ok && spelling != key.name {
+			as := key.written(key.name)
+			kept[as] = append(kept[as], key)
+		}
+	}
+	return kept
+}
+
+// keptSegmentsRead refuses a segment a chain kept as text writes by its own name, where another
+// spelling was chosen for it, unless that name as it stands reads as its element.
+func (e *encoder) keptSegmentsRead(kept map[segmentKey][]segmentKey, refs map[segmentKey][]resolve.Reference) error {
+	for _, as := range slices.SortedFunc(maps.Keys(kept), compareSegmentKeys) {
+		keys := slices.SortedFunc(slices.Values(kept[as]), compareSegmentKeys)
+		for _, key := range keys {
+			if len(refs[as]) > 0 && !slices.ContainsFunc(refs[as], func(ref resolve.Reference) bool {
+				node, reached, ok := e.reads(ref)
+				return ok && e.namedBy(node, reached, key.target)
+			}) {
+				return &UnsupportedError{
+					What: fmt.Sprintf("the feature chain in %s reaching %s", key.member, key.target),
+					Note: fmt.Sprintf("the graph states the chain as text naming its segment %s, which reads as another element there", key.name),
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func compareSegmentKeys(a, b segmentKey) int {
+	return cmp.Or(cmp.Compare(a.member, b.member), cmp.Compare(a.operand, b.operand),
+		cmp.Compare(a.name, b.name), cmp.Compare(a.target, b.target))
+}
+
 // writtenSegments indexes the wanted segments by the spelling the rendering
 // wrote for each: what previous chose, else the segment's own name.
 func writtenSegments(segments map[segmentKey]bool, previous *nameChoices) map[segmentKey][]segmentKey {
@@ -515,7 +622,7 @@ func (e *encoder) chooseRoot(key segmentKey, written string, refs []resolve.Refe
 		for _, ref := range refs {
 			trial := ref
 			trial.QN = spelledName(spelling)
-			if _, reached, ok := e.reads(trial); !ok || reached != key.target {
+			if node, reached, ok := e.reads(trial); !ok || !e.namedBy(node, reached, key.target) {
 				reads = false
 				break
 			}
@@ -555,11 +662,21 @@ func (e *encoder) segmentReads(refs []resolve.Reference, spelling, target string
 		}
 		trial.QN = spelledName(spelling)
 		trial.Chain = &ast.FeatureChainExpr{Operand: ref.Chain.Operand, Member: trial.QN}
-		if _, reached, ok := e.reads(trial); !ok || reached != target {
+		if node, reached, ok := e.reads(trial); !ok || !e.namedBy(node, reached, target) {
 			return false
 		}
 	}
 	return true
+}
+
+// namedBy reports whether target names the element read as node under fqn: by that name, or by the
+// place a graph stating no effective names gives a member that declares none (memberNameCandidates).
+func (e *encoder) namedBy(node ast.Node, fqn, target string) bool {
+	if fqn == target {
+		return true
+	}
+	positional, ok := e.names.Positional[node]
+	return ok && positional == target
 }
 
 // referenceSpellings are the spellings tried for a reference written fully
@@ -641,9 +758,8 @@ func fromWritten(spellings []string, written string) []string {
 	return spellings
 }
 
-// operandKeys are the operands a chain segment may be noted after: the element
-// the operand reads as, then the operand as written, which is all the graph
-// keeps where it links the operand to no element.
+// operandKeys are the operands a chain segment may be noted after: the element the operand reads
+// as, by name and by place (memberNameCandidates), then the operand as written.
 func (e *encoder) operandKeys(ref resolve.Reference) []string {
 	operand := ref
 	if inner, ok := ref.Chain.Operand.(*ast.FeatureChainExpr); ok {
@@ -654,8 +770,12 @@ func (e *encoder) operandKeys(ref resolve.Reference) []string {
 	if operand.QN == nil {
 		return []string{""}
 	}
-	_, fqn, _ := e.reads(operand)
-	return []string{fqn, qualifiedText(operand.QN)}
+	node, fqn, _ := e.reads(operand)
+	keys := []string{fqn}
+	if positional, ok := e.names.Positional[node]; ok {
+		keys = append(keys, positional)
+	}
+	return append(keys, qualifiedText(operand.QN))
 }
 
 // reads is the element a reference reads as where it is written.
@@ -787,6 +907,111 @@ func (e *encoder) checkStarts(starts map[string]string, declared map[string]ast.
 		}
 	}
 	return nil
+}
+
+// checkSuccessions refuses a body with a succession whose notation, as the writer states it read back,
+// relates other features than the graph states; a body's successions are paired in the order it owns them.
+func (e *encoder) checkSuccessions(successions map[string][]wantedSuccession, declared map[string]ast.Node) error {
+	written := map[string][]ast.Node{}
+	for fqn, node := range declared {
+		at := strings.LastIndex(fqn, "::")
+		if at < 0 {
+			continue
+		}
+		if e.graph.Type(e.ids.subjectForNode(node, fqn)) != e.sysml(mSuccession).Value {
+			continue
+		}
+		// A body owned through a member that declares no name is keyed by that member's place.
+		owners := []string{fqn[:at]}
+		if place, placed := e.names.Positional[node]; placed {
+			if at := strings.LastIndex(place, "::"); at >= 0 && place[:at] != owners[0] {
+				owners = append(owners, place[:at])
+			}
+		}
+		for _, owner := range owners {
+			if _, wanted := successions[owner]; wanted {
+				written[owner] = append(written[owner], node)
+			}
+		}
+	}
+	for _, owner := range slices.Sorted(maps.Keys(successions)) {
+		nodes := written[owner]
+		slices.SortFunc(nodes, func(a, b ast.Node) int { return cmp.Compare(a.Span().Offset, b.Span().Offset) })
+		// Another number of successions pairs none of them.
+		if len(nodes) != len(successions[owner]) {
+			continue
+		}
+		for at, want := range successions[owner] {
+			fqn := e.names.FQN[nodes[at]]
+			subject := e.ids.subjectForNode(nodes[at], fqn)
+			for i, end := range []struct{ property, wanted string }{{pSourceFeature, want.source}, {pTargetFeature, want.target}} {
+				stated := firstIRI(e.graph, subject, end.property)
+				if want.unresolved[i] && len(e.graph.ObjectsView(subject, e.sysml([]string{pSource, pTarget}[i]).Value)) > 0 {
+					note := "the graph relates no element by one of its ends, and the notation written for it reads back as relating one"
+					if want.undecided[i] {
+						note = "the document does not show whether one of its ends relates an element: it leaves out the end's element beside an end naming nothing declared, as the complete document of a succession written with a name a `first` of the body states does, which relates none, and the notation written for it reads back as relating one"
+					}
+					return &UnsupportedError{What: fmt.Sprintf("the succession %s", fqn), Note: note}
+				}
+				if stated.Value == "" || end.wanted == "" {
+					continue
+				}
+				reached, ok := addressOf(e.graph, stated)
+				if !ok || placeNamed(reached) || reached == end.wanted {
+					continue
+				}
+				if placeNamed(end.wanted) {
+					// A member named by its place is the one read back there, whatever name it takes.
+					if place, placed := e.names.Positional[declared[reached]]; !placed || place == end.wanted {
+						continue
+					}
+				}
+				return &UnsupportedError{
+					What: fmt.Sprintf("the succession %s", fqn),
+					Note: fmt.Sprintf("the notation written for it reads back as sequencing %s where the graph states %s", reached, end.wanted),
+				}
+			}
+			if source, ok := e.graph.Object(subject, e.sysml(pSourceFeature).Value); want.twice && ok && source.IsIRI() {
+				return &UnsupportedError{
+					What: fmt.Sprintf("the succession %s", fqn),
+					Note: "the document lists one feature as both of its related features, and the notation written for it reads back listing it once",
+				}
+			}
+			if related := len(e.graph.ObjectsView(subject, e.sysml(pRelatedFeature).Value)); want.related >= 0 && want.related != related {
+				return &UnsupportedError{
+					What: fmt.Sprintf("the succession %s", fqn),
+					Note: fmt.Sprintf("the notation written for it reads back relating %d features where the graph states %d", related, want.related),
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// namedByReference reports whether a usage read back under fqn references a feature by a stated subsetting.
+func (e *encoder) namedByReference(fqn string) bool {
+	for node, name := range e.names.FQN {
+		if name != fqn {
+			continue
+		}
+		for _, relationship := range e.graph.ObjectsView(e.ids.subjectForNode(node, fqn), e.sysml(pOwnedRelationship).Value) {
+			if e.graph.Type(relationship) == e.sysml(mReferenceSubsetting).Value && !e.graph.BoolValue(relationship, e.sysml(pIsImplied).Value) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// placeNamed reports a qualified name whose last segment names a member by its place.
+func placeNamed(qname string) bool {
+	segments := naming.Segments(qname)
+	return len(segments) > 0 && naming.PositionalSegment(segments[len(segments)-1])
+}
+
+// positionalName reports a qualified name with a segment naming a member by its place.
+func positionalName(qname string) bool {
+	return strings.Contains(qname, "::@")
 }
 
 // donesReach reports whether every `then done;` among owner's members, read back, reaches the feature

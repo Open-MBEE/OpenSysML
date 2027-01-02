@@ -1,6 +1,7 @@
 package export
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
@@ -40,6 +41,9 @@ type element struct {
 	// place the encoder named the member by.
 	indexStated bool
 	positional  bool
+	// afterDone marks a `then done;`: its final node takes the place before it and is no element,
+	// unless a member written ahead answers to that name.
+	afterDone bool
 	// trailing marks a result expression the graph gives no index: it follows
 	// every indexed member, as the grammar has it.
 	trailing bool
@@ -195,6 +199,8 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 	// A graph in the normative element form — the toolkit's interchange JSON —
 	// mints what this mapping collapses; complete it with the collapsed
 	// properties and qualified names the decoder reads before anything else.
+	documentEnds := documentEndsOf(graph, metaclasses)
+	namesOmitted := omitsDerivedNames(graph)
 	graph, statedNames, err := deriveNormativeGraph(graph, metaclasses)
 	if err != nil {
 		return nil, "", err
@@ -230,7 +236,7 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 			warn(message)
 		}
 	}
-	text, language, unrecorded, err := spellNotation(graph, metaclasses, statedNames, report, "", library)
+	text, language, unrecorded, err := spellNotation(graph, metaclasses, statedNames, documentEnds, namesOmitted, report, "", library)
 	if unrecorded && err == nil {
 		// A rendering with no reference to check was never read back, so it is read here: SysML
 		// is only what the graph is written as when the notation parses as SysML.
@@ -246,7 +252,7 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 	if errors.As(err, &unparsed) && (unrecorded && unparsed.unparsed || unparsed.kermlOnly) {
 		// Notation no grammar is recorded for, which does not read as SysML or holds what only
 		// KerML writes, is KerML if it reads as that; a graph recording SysML is refused again.
-		kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, report, "kerml", library)
+		kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, documentEnds, namesOmitted, report, "kerml", library)
 		if kermlErr == nil {
 			return kerml, "kerml", nil
 		}
@@ -262,10 +268,11 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Libr
 // spellNotation renders graph in the grammar it records, else in the one named, and reports
 // that grammar ("" for a buffer read with no extension) and whether the graph records none. Each fully qualified reference is then shortened while it still resolves.
 func spellNotation(
-	graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames map[string]bool, report func(string), language string, library *Library,
+	graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames map[string]bool, documentEnds map[string]documentEnds, namesOmitted bool, report func(string), language string, library *Library,
 ) (notation []byte, written string, unrecorded bool, err error) {
 	first := newDecoder(graph, metaclasses, statedNames, nil, report, library)
 	first.unrecordedLanguage = language
+	first.documentEnds, first.namesOmitted = documentEnds, namesOmitted
 	text, roots, err := first.notation()
 	if err != nil {
 		return nil, "", false, err
@@ -283,6 +290,7 @@ func spellNotation(
 	for {
 		d := newDecoder(graph, metaclasses, statedNames, names, report, library)
 		d.unrecordedLanguage = language
+		d.documentEnds, d.namesOmitted = documentEnds, namesOmitted
 		if text, _, err = d.notation(); err != nil {
 			return nil, "", unrecorded, err
 		}
@@ -344,7 +352,243 @@ func (d *decoder) notation() ([]byte, []*element, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	d.wantSuccessions()
+	d.wantReferenceNames()
 	return []byte(text), roots, nil
+}
+
+// wantReferenceNames records the usages that declare no name and take the name of the feature they reference
+// (`perform b;`), for chooseNames to check that their notation reads back under that name.
+func (d *decoder) wantReferenceNames() {
+	for _, el := range d.byIRI {
+		subject := rdf.IRI(el.iri)
+		if el.owner == nil || d.graph.BoolValue(subject, rdf.SysML+pIsEnd) ||
+			d.graph.HasProperty(subject, rdf.SysML+pDeclaredName) || d.graph.HasProperty(subject, rdf.SysML+pDeclaredShortName) {
+			continue
+		}
+		name, ok := d.nameOf(el, rdf.SysML+pName)
+		owner := d.writtenQName(el.owner)
+		// A feature written in its owner's head (a flow's payload) is no member its body declares.
+		if !ok || name == "" || positionalName(owner) || !slices.Contains(d.bodyChildren(el.owner), el) {
+			continue
+		}
+		for _, relationship := range d.graph.ObjectsView(subject, rdf.SysML+pOwnedRelationship) {
+			if d.metaclass(relationship) != mReferenceSubsetting || d.graph.BoolValue(relationship, rdf.SysML+pIsImplied) {
+				continue
+			}
+			// The reference is spelled by the feature's declared name, which names the usage unless the
+			// usage took the feature's short name.
+			referenced, _ := d.graph.Object(relationship, rdf.SysML+pReferencedFeature)
+			spelled, ok := d.graph.Lexical(referenced, rdf.SysML+pDeclaredName)
+			if target, err := d.referencedElement(referenced.Value); !ok && err == nil {
+				// A feature that declares no name is spelled by the name the reader gives it.
+				segments := naming.Segments(d.spelledName(target))
+				last := segments[len(segments)-1]
+				spelled, ok = name, !naming.PositionalSegment(last)
+				if ok && last != naming.Segment(name) {
+					spelled = last
+				}
+			}
+			if ok && spelled != name {
+				d.wanted.named[owner+"::"+naming.Segment(name)] = true
+			}
+			break
+		}
+	}
+}
+
+// documentEnds is what an element-form document states of a connector's ends that the graph normalized
+// from it no longer tells apart.
+type documentEnds struct {
+	// twice holds a relatedFeature collection that lists one feature as both of its two members.
+	twice bool
+	// unrelated holds, for the source and the target, a derived feature stated with no element related
+	// by that end: the writer states one so where the name written for the end reaches more than one element.
+	unrelated [2]bool
+	// besideUndeclared holds the feature such an end references where the other end names nothing declared: the
+	// one element the document then lists is this end's unless a `first` of the body states its name.
+	besideUndeclared [2]rdf.Term
+	// noRelatedFeature, noRelatedElement and noElement hold the derived collections the document leaves out:
+	// relatedFeature, relatedElement, and the source and the target.
+	noRelatedFeature, noRelatedElement bool
+	noElement                          [2]bool
+	// relatedElement holds the elements the document's relatedElement lists.
+	relatedElement []rdf.Term
+	// sourceMember holds a succession the document itself states the member it sequences from for.
+	sourceMember bool
+	// otherUndeclared reports that the other end of each names nothing declared.
+	otherUndeclared [2]bool
+	// mapping reports a graph of this mapping's own form, which names an end that relates no element by a literal.
+	mapping bool
+}
+
+// documentEndsOf returns what a graph states of the ends of its successions and flows, before it is normalized.
+func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[string]documentEnds {
+	stated := map[string]documentEnds{}
+	var owners map[rdf.Term]rdf.Term
+	elementForm := externalElementForm(graph)
+	lists := func(subject rdf.Term, ends *documentEnds) {
+		ends.noRelatedFeature = !graph.HasProperty(subject, rdf.SysML+pRelatedFeature) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedFeature)
+		ends.noRelatedElement = !graph.HasProperty(subject, rdf.SysML+pRelatedElement) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedElement)
+		ends.relatedElement = slices.Clone(graph.ObjectsView(subject, rdf.SysML+pRelatedElement))
+	}
+	for subject, class := range metaclasses {
+		switch rdf.LocalName(class) {
+		case mSuccession:
+		case mFlow, mFlowUsage, mSuccessionFlow, mSuccessionFlowUsage:
+			// A flow's ends are read from the related collections alone.
+			var ends documentEnds
+			lists(subject, &ends)
+			stated[subject.Value] = ends
+			continue
+		default:
+			continue
+		}
+		var ends documentEnds
+		if listed, ok := graph.Object(subject, rdf.AnnotationJSON+pRelatedFeature); ok && listed.IsLiteral() {
+			members, err := rdf.ParseCollectionJSON(listed.Value)
+			ends.twice = err == nil && len(members) == 2 && members[0].ID != "" && members[0].ID == members[1].ID
+		}
+		// A document that leaves the derived `source` and `target` out states a feature for both ends; the
+		// writer relates no element by an end only where the other end names nothing at all.
+		var feature, element [2]bool
+		for i, pair := range [][2]string{{pSourceFeature, pSource}, {pTargetFeature, pTarget}} {
+			feature[i] = firstIRI(graph, subject, pair[0]).Value != ""
+			element[i] = graph.HasProperty(subject, rdf.SysML+pair[1])
+		}
+		// The document shows such an end by listing fewer than two related elements (or features) where the
+		// ends name two of its elements, one of them another body's member; one that lists neither does not show it.
+		related, listed := listedCount(graph, subject, pRelatedElement)
+		if !listed {
+			related, listed = listedCount(graph, subject, pRelatedFeature)
+		}
+		_, references := endReferences(graph, metaclasses, subject)
+		for i, referenced := range references {
+			// This mapping's own graph names an end that relates no element by a literal, never by an element.
+			if !elementForm || element[i] || element[1-i] || feature[1-i] || listed && related >= 2 || referenced == references[1-i] {
+				continue
+			}
+			if metaclasses[references[1-i]] == "" {
+				ends.besideUndeclared[i] = referenced
+			}
+			if owners == nil {
+				owners = memberOwners(graph, metaclasses)
+			}
+			owner, owned := owners[referenced]
+			ends.unrelated[i] = owned && owner != owners[subject] && listed
+		}
+		lists(subject, &ends)
+		ends.sourceMember = graph.HasProperty(subject, rdf.OpenSysML+xSourceMember)
+		ends.noElement = [2]bool{!element[0], !element[1]}
+		ends.mapping = !elementForm
+		ends.otherUndeclared = [2]bool{references[1].Value != "" && metaclasses[references[1]] == "", references[0].Value != "" && metaclasses[references[0]] == ""}
+		stated[subject.Value] = ends
+	}
+	return stated
+}
+
+// memberOwners holds the owner of every owned member.
+func memberOwners(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[rdf.Term]rdf.Term {
+	owners := map[rdf.Term]rdf.Term{}
+	for membership := range metaclasses {
+		member := firstIRI(graph, membership, pOwnedMemberElement, pOwnedRelatedElement)
+		owner := firstIRI(graph, membership, pMembershipOwningNamespace, pOwningRelatedElement)
+		if member.Value != "" && owner.Value != "" {
+			owners[member] = owner
+		}
+	}
+	return owners
+}
+
+// endReferences holds the source end and the target end of a succession and the features they reference.
+func endReferences(graph *rdf.Graph, metaclasses map[rdf.Term]string, succession rdf.Term) (ends, referenced [2]rdf.Term) {
+	at := 0
+	for _, membership := range graph.ObjectsView(succession, rdf.SysML+pOwnedRelationship) {
+		if rdf.LocalName(metaclasses[membership]) != mEndFeatureMembership || at == len(referenced) {
+			continue
+		}
+		ends[at] = firstIRI(graph, membership, pOwnedMemberElement, pOwnedRelatedElement)
+		for _, relationship := range graph.ObjectsView(ends[at], rdf.SysML+pOwnedRelationship) {
+			if rdf.LocalName(metaclasses[relationship]) == mReferenceSubsetting {
+				referenced[at] = firstIRI(graph, relationship, pReferencedFeature, pSubsettedFeature, pGeneral)
+			}
+		}
+		at++
+	}
+	return ends, referenced
+}
+
+// listedCount is how many members a succession's document lists for a collection, and whether it lists any.
+func listedCount(graph *rdf.Graph, subject rdf.Term, property string) (int, bool) {
+	if listed, ok := graph.Object(subject, rdf.AnnotationJSON+property); ok && listed.IsLiteral() {
+		if members, err := rdf.ParseCollectionJSON(listed.Value); err == nil {
+			return len(members), true
+		}
+	}
+	count := len(graph.ObjectsView(subject, rdf.SysML+property))
+	return count, count > 0
+}
+
+// omitsDerivedNames reports an element-form graph none of whose elements states a name it does not declare.
+func omitsDerivedNames(graph *rdf.Graph) bool {
+	if !externalElementForm(graph) {
+		return false
+	}
+	return !slices.ContainsFunc(graph.SubjectsView(), func(subject rdf.Term) bool {
+		return graph.HasProperty(subject, rdf.SysML+pName) && !graph.HasProperty(subject, rdf.SysML+pDeclaredName)
+	})
+}
+
+// wantSuccessions records what the graph states of the ends of the successions each body owns, in the
+// order it owns them, for chooseNames to check against the successions its notation reads back as.
+func (d *decoder) wantSuccessions() {
+	at := make(map[*element]int, len(d.written))
+	for _, w := range d.written {
+		at[w.el] = w.where.start
+	}
+	for _, owner := range d.byIRI {
+		var owned []wantedSuccession
+		successions := slices.DeleteFunc(slices.Clone(owner.children), func(el *element) bool { return el.metaclass != mSuccession })
+		// The notation read back owns them in the order they are written, where each is written as a member.
+		placed := !slices.ContainsFunc(successions, func(el *element) bool { _, ok := at[el]; return !ok })
+		if placed {
+			slices.SortStableFunc(successions, func(a, b *element) int { return cmp.Compare(at[a], at[b]) })
+		} else if positionalName(d.writtenQName(owner)) {
+			continue
+		}
+		for _, el := range successions {
+			subject := rdf.IRI(el.iri)
+			want := wantedSuccession{related: -1}
+			for i, property := range []string{pSourceFeature, pTargetFeature} {
+				end := firstIRI(d.graph, subject, property)
+				if end.Value == "" {
+					continue
+				}
+				if target, err := d.referencedElement(end.Value); err == nil {
+					*[]*string{&want.source, &want.target}[i] = target.qname
+				}
+			}
+			// A body owned through a member named by its place has only its successions' ends compared.
+			if d.graph.HasProperty(subject, rdf.SysML+pRelatedFeature) && !positionalName(d.writtenQName(owner)) {
+				want.related = len(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature))
+			}
+			stated := d.documentEnds[el.iri]
+			want.twice, want.unresolved = stated.twice, stated.unrelated
+			for i, referenced := range stated.besideUndeclared {
+				if referenced.Value == "" {
+					continue
+				}
+				if _, beside := d.namedByAnyStart(el, referenced); !beside {
+					want.unresolved[i] = false
+				}
+				want.undecided[i] = want.unresolved[i]
+			}
+			owned = append(owned, want)
+		}
+		if name := d.writtenQName(owner); len(owned) > 0 {
+			d.wanted.successions[name] = owned
+		}
+	}
 }
 
 // checkExtensionNamespace refuses a graph written with the pre-rename extension
@@ -801,6 +1045,11 @@ type decoder struct {
 	spelledOutTyping string
 	// unrecordedLanguage is the grammar a graph recording none is written in; "" is SysML.
 	unrecordedLanguage string
+	// documentEnds is what the document stated of the ends of its successions before it was normalized.
+	documentEnds map[string]documentEnds
+	// namesOmitted holds an element-form document that states no derived name, so that an element without
+	// one is not thereby unnamed.
+	namesOmitted bool
 	// statedNames are the subjects whose sysml:qualifiedName the graph itself
 	// stated, as against one derived for it; only a stated positional name
 	// (`Owner::@3`) places its member.
@@ -985,16 +1234,18 @@ func (d *decoder) build() ([]*element, error) {
 			el.memberIndex, el.indexStated, el.positional = el.children[0].memberIndex, el.children[0].indexStated, el.children[0].positional
 		}
 	}
-	sortByIndex(roots)
+	d.sortByIndex(roots)
 	d.groupByDocument(roots)
 	seatDocumentRoots(roots)
-	for _, el := range order {
-		sortByIndex(el.children)
-	}
-	d.nameMembers(roots, "")
+	// Placing a member walks up to its root, so a cycle of owners is reported first.
 	if err := d.checkReachable(roots, order); err != nil {
 		return nil, err
 	}
+	for _, el := range order {
+		d.sortByIndex(el.children)
+		d.statedFirstDone(el.children)
+	}
+	d.nameMembers(roots, "")
 	var kept []*element
 	for _, el := range roots {
 		if !d.transparentRoot(el) {
@@ -1025,6 +1276,9 @@ func (d *decoder) readElement(subject rdf.Term) (*element, error) {
 	if !el.indexStated && !el.trailing && d.statedNames[subject.Value] {
 		if n, ok := positionalIndex(d.graph, subject); ok {
 			el.memberIndex, el.positional = n, true
+		}
+		if el.positional {
+			el.afterDone = d.thenDone(subject)
 		}
 	}
 	// The identity key. An old graph without sysml:elementId is keyed on
@@ -2084,6 +2338,11 @@ func (d *decoder) referencedElement(iri string) (*element, error) {
 			// What a transition's head implies names nothing: the transition writes it.
 			return target, nil
 		}
+		if _, alias := d.aliasName(target); alias {
+			// An alias is named by the name it gives its member (nameMembers), which
+			// `import P::Alias` reads.
+			return target, nil
+		}
 		return nil, &UnsupportedError{
 			What: fmt.Sprintf("the element <%s>", target.iri),
 			Note: "it is referenced but carries no sysml:qualifiedName, which is where a reference's name is read from",
@@ -2457,12 +2716,25 @@ func reseat(el *element, prefix int, seat string) {
 // member, unless an earlier sibling took it, and any other by its position.
 func (d *decoder) nameMembers(members []*element, owner string) {
 	taken := map[string]bool{}
+	// absorbed counts the final nodes the `then done;`s written so far name, which take a place each
+	// and are no element of the graph; the id a later member derives from its place tells of them.
+	absorbed := 0
 	for i, el := range members {
 		el.scope = owner
 		if el.qname == "" {
-			el.qname = naming.Positional(owner, i)
+			// A stated index is the place, whatever relationships that are no members sort ahead.
+			place := i
+			if el.indexStated {
+				place = el.memberIndex
+			}
+			place += absorbed
+			if at, stated := d.statedPlace(el, place); stated {
+				absorbed += at - place
+				place = at
+			}
+			el.qname = naming.Positional(owner, place)
 			if name, named := d.aliasName(el); named {
-				if q := naming.Qualify(owner, naming.Name{Text: name, Named: true}, i); !taken[q] {
+				if q := naming.Qualify(owner, naming.Name{Text: name, Named: true}, place); !taken[q] {
 					el.qname = q
 				}
 			}
@@ -2488,13 +2760,13 @@ func (d *decoder) aliasName(el *element) (string, bool) {
 // Where no member states an index, the ones named by their position take it,
 // and the others fill the remaining places in the graph's order: a store that
 // keeps no order on ownedRelationship would otherwise drift the positional names.
-func sortByIndex(elements []*element) {
+func (d *decoder) sortByIndex(elements []*element) {
 	stated := false
 	for _, el := range elements {
 		stated = stated || el.indexStated
 	}
 	if !stated {
-		seatPositional(elements)
+		d.seatPositional(elements)
 		return
 	}
 	sort.SliceStable(elements, func(i, j int) bool {
@@ -2506,9 +2778,65 @@ func sortByIndex(elements []*element) {
 	})
 }
 
-// seatPositional places each positionally named member at its stated index
-// among the non-trailing members, the rest keeping their order, in place.
-func seatPositional(elements []*element) {
+// statedFirstDone writes `first done;` for the final node's Membership that a later `then done;` names;
+// the place the succession's identity states tells it from a `done;`.
+func (d *decoder) statedFirstDone(members []*element) {
+	var stated *element
+	place := 0
+	for _, el := range members {
+		if el.trailing {
+			break
+		}
+		if el.implied {
+			// A relationship the head states is no member of the body and takes no place in it.
+			continue
+		}
+		at, positional := d.statedPlace(el, place)
+		switch {
+		case el.metaclass == mMembership && el.membershipKeyword == "done" && stated == nil:
+			stated = el
+		case stated != nil && d.thenDone(rdf.IRI(el.iri)):
+			// Only a `then done;` reaching the feature the member names tells how the member was written.
+			if firstIRI(d.graph, rdf.IRI(el.iri), pTargetFeature) != firstIRI(d.graph, rdf.IRI(stated.iri), pMemberElement) {
+				return
+			}
+			if positional && at == place {
+				stated.membershipKeyword = "first"
+			}
+			return
+		}
+		if positional {
+			place = at
+		}
+		place++
+	}
+}
+
+// statedPlace is the place among its owner's members that el's identity states: the `@n` of its
+// qualified name, or the place its derived element id encodes.
+func (d *decoder) statedPlace(el *element, place int) (int, bool) {
+	if d.statedNames[el.iri] {
+		return positionalIndex(d.graph, rdf.IRI(el.iri))
+	}
+	if el.owner == nil || el.owner.address == "" {
+		return 0, false
+	}
+	root := d.rootOf(el).address
+	if root == "" {
+		return 0, false
+	}
+	pkg := identity.NamespaceOf(rdf.Element + rdf.EncodeElementID(root))
+	for _, at := range []int{place, place + 1} {
+		if el.iri == rdf.ElementIRIForID(identity.DerivedID(pkg, rdf.EncodeElementID(el.owner.address+"::@"+strconv.Itoa(at)))).Value {
+			return at, true
+		}
+	}
+	return 0, false
+}
+
+// seatPositional places each positionally named member at its stated index among the non-trailing
+// members and the final nodes a `then done;` absorbs, the rest keeping their order, in place.
+func (d *decoder) seatPositional(elements []*element) {
 	var leading, trailing []*element
 	for _, el := range elements {
 		if el.trailing {
@@ -2517,10 +2845,17 @@ func seatPositional(elements []*element) {
 			leading = append(leading, el)
 		}
 	}
+	absorbed := map[int]bool{}
+	for i, el := range leading {
+		if el.afterDone && el.memberIndex > 0 && !slices.ContainsFunc(leading[:i], d.answersToDone) {
+			absorbed[el.memberIndex-1] = true
+		}
+	}
+	places := len(leading) + len(absorbed)
 	seats := map[int]*element{}
 	unseated := make([]*element, 0, len(leading))
 	for _, el := range leading {
-		if el.positional && el.memberIndex < len(leading) {
+		if el.positional && el.memberIndex < places && !absorbed[el.memberIndex] {
 			if _, taken := seats[el.memberIndex]; !taken {
 				seats[el.memberIndex] = el
 				continue
@@ -2528,14 +2863,20 @@ func seatPositional(elements []*element) {
 		}
 		unseated = append(unseated, el)
 	}
-	next := 0
-	for i := range leading {
-		if el, ok := seats[i]; ok {
-			elements[i] = el
+	at := 0
+	for place := 0; place < places; place++ {
+		el, seated := seats[place]
+		switch {
+		case absorbed[place]:
+			continue
+		case seated:
+		case len(unseated) > 0:
+			el, unseated = unseated[0], unseated[1:]
+		default:
 			continue
 		}
-		elements[i] = unseated[next]
-		next++
+		elements[at] = el
+		at++
 	}
 	copy(elements[len(leading):], trailing)
 }
@@ -6201,15 +6542,36 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 	}
 	key := nameKey{member: d.writtenQName(el), target: target.qname}
 	scope := referenceScope(spelled, target.qname, el.qname, el.scope)
-	written := spelled
+	written, selected := spelled, false
 	if d.names != nil {
-		if selected, ok := d.names.references[key]; ok {
-			written = selected
+		var choice string
+		if choice, selected = d.names.references[key]; selected {
+			written = choice
 		} else {
 			written = relativeName(spelled, scope)
 		}
 	} else if scope != el.scope {
 		written = relativeName(spelled, scope)
+	}
+	// A member of the body a succession is written in is reached by its own name there.
+	if segments := naming.Segments(written); el.metaclass == mSuccession && target.owner == el.owner && target != el &&
+		!selected && len(segments) > 1 {
+		written = segments[len(segments)-1]
+	}
+	// A member declaring no name is written by the name it takes from what it redefines or performs.
+	if segments := naming.Segments(written); !el.implied && target != el && strings.HasPrefix(segments[len(segments)-1], "@") {
+		name, named := d.nameOf(target, rdf.SysML+pName)
+		if !named {
+			return "", &UnsupportedError{
+				What: fmt.Sprintf("the reference to <%s> from %s", term.Value, el.qname),
+				Note: "the element it names states no name, so the notation has no name to write for it",
+			}
+		}
+		segments[len(segments)-1] = naming.Segment(name)
+		if target.owner == el.owner {
+			segments = segments[len(segments)-1:]
+		}
+		written = strings.Join(segments, "::")
 	}
 	// An implied element is never written, so a reference inside it is no
 	// spelling a rendering could check.
@@ -6616,4 +6978,26 @@ func intOf(g *rdf.Graph, subject rdf.Term, property string) int {
 		return 0
 	}
 	return n
+}
+
+// thenDone reports a `then` reaching a `done`, read off the normalized graph as normalizer.thenDone reads it.
+func (d *decoder) thenDone(subject rdf.Term) bool {
+	form, _ := d.graph.Lexical(subject, rdf.OpenSysML+xEndForm)
+	name, _ := d.graph.Lexical(firstIRI(d.graph, subject, pTargetFeature), rdf.SysML+pDeclaredName)
+	return form == formThen && name == ast.DoneFeature && ontology.IsAncestorOrSelf(d.metaclass(subject), "Succession")
+}
+
+// answersToDone is normalizer.answersToDone over the elements read: a member a later `then done;` names.
+func (d *decoder) answersToDone(el *element) bool {
+	term, _ := d.answersTo(el)
+	subject := rdf.IRI(el.iri)
+	named := d.graph.HasProperty(subject, rdf.SysML+pDeclaredName) || d.graph.HasProperty(subject, rdf.SysML+pDeclaredShortName)
+	if verb, _ := d.stringOf(el, rdf.OpenSysML+xEndVerb); el.metaclass == mSuccession && verb == "first" && !named {
+		term, _ = d.successionEnd(el, 0)
+	}
+	name, named := d.graph.Lexical(term, rdf.SysML+pDeclaredName)
+	if !named {
+		name, _ = d.graph.Lexical(term, rdf.SysML+pDeclaredShortName)
+	}
+	return name == ast.DoneFeature || !term.IsIRI() && term.Value == ast.DoneFeature
 }

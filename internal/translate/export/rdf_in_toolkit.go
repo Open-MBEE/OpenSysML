@@ -442,7 +442,7 @@ func (n *normalizer) indexMemberships() {
 			memberMembership[member.Value] = subject
 			ownerMembers[subject.Value] = append(ownerMembers[subject.Value], member)
 		case m != mResultExpressionMembership && (m == mFeatureValue ||
-			expressionMetaclasses[meta(member)] && !n.multiplicityMember(member) ||
+			expressionMetaclasses[meta(member)] && !n.multiplicityMember(member) && !n.declaredExpression(m, owner, member) ||
 			(m == mParameterMembership || m == mReturnParameterMembership) && expressionMetaclasses[meta(owner)]):
 			// A node of an expression tree; a result expression is instead a
 			// member of the body it closes.
@@ -472,6 +472,13 @@ func (n *normalizer) endCrossFeature(end, member rdf.Term) bool {
 // which takes a place among its owner's members as a feature's `[n]` does not.
 func (n *normalizer) multiplicityMember(member rdf.Term) bool {
 	return n.meta(member) == mMultiplicityRange && n.graph.HasProperty(member, rdf.SysML+pDeclaredName)
+}
+
+// declaredExpression reports an `expr e { … }` a namespace declares: a member that takes a place,
+// as against a node of an expression tree, which an expression owns.
+func (n *normalizer) declaredExpression(membership string, owner, member rdf.Term) bool {
+	return (membership == mOwningMembership || membership == mFeatureMembership) && n.meta(member) == mExpression &&
+		!expressionMetaclasses[n.meta(owner)]
 }
 
 // orderMembers orders each owner's members the way the owner lists them: the
@@ -504,7 +511,7 @@ func (n *normalizer) membershipOwners() map[string]bool {
 	}
 	for _, subject := range graph.Subjects() {
 		m := meta(subject)
-		if m == "" || !strings.HasSuffix(m, "Membership") && !strings.HasSuffix(m, "Import") {
+		if m == "" || !strings.HasSuffix(m, "Membership") && !importMetaclassName(m) {
 			continue
 		}
 		owner := firstIRI(graph, subject, pMembershipOwningNamespace, pOwningRelatedElement, pOwner)
@@ -514,6 +521,31 @@ func (n *normalizer) membershipOwners() map[string]bool {
 		owners[owner.Value] = true
 	}
 	return owners
+}
+
+// importMetaclassName reports the class of an import or of an expose, which is an import a view
+// owns.
+func importMetaclassName(m string) bool {
+	return strings.HasSuffix(m, "Import") || strings.HasSuffix(m, "Expose")
+}
+
+// aliasMembership reports an `alias B for A;`: a Membership giving its member a name, which
+// takes the place it is written at and not the place of the element it names.
+func (n *normalizer) aliasMembership(ms rdf.Term) bool {
+	return n.meta(ms) == mMembership &&
+		(n.graph.HasProperty(ms, rdf.SysML+pMemberName) || n.graph.HasProperty(ms, rdf.SysML+pMemberShortName))
+}
+
+// filterMember reports the membership a `filter` member of owner is, as against a bracket of the
+// filter package an `import P::*[…]` owns, which is placed among the brackets alone (filterPackageOf).
+func (n *normalizer) filterMember(owner rdf.Term, membership string) bool {
+	if membership != mElementFilterMembership {
+		return false
+	}
+	if n.meta(owner) != mPackage {
+		return true
+	}
+	return !importMetaclassName(n.meta(firstIRI(n.graph, owner, pOwningRelationship)))
 }
 
 // orderedMembersOf is the owner's members in the order its memberships list them; restatements
@@ -541,24 +573,40 @@ func (n *normalizer) orderedMembersOf(owner string, restatements bool) []rdf.Ter
 		// Only memberships and imports take a position; a specialization
 		// or typing beside them is part of the owner's head.
 		m := meta(ms)
-		if m == "" || !strings.HasSuffix(m, "Membership") && !strings.HasSuffix(m, "Import") {
+		if m == "" || !strings.HasSuffix(m, "Membership") && !importMetaclassName(m) {
 			return
 		} else if m == mSubaction && !n.bareSubaction(ms) {
 			appendMember(ms)
+			return
+		}
+		// An import takes its own place, whatever namespace it imports; so does a `filter` member,
+		// whose condition is an expression and no member.
+		if importMetaclassName(m) || n.filterMember(term, m) || n.aliasMembership(ms) {
+			if !seen[ms.Value] {
+				seen[ms.Value] = true
+				ordered = append(ordered, ms)
+			}
 			return
 		}
 		// `first start;` written again names the library's member again, at a place of its own; a
 		// transition's Membership names its source in the head instead.
 		if restated := firstIRI(graph, ms, pMemberElement); m == mMembership && restated.IsIRI() && meta(term) != mTransition &&
 			(restatements || seen[restated.Value] && foreign(restated)) {
-			seen[restated.Value] = true
+			// `first a;` ahead of `action a;` leaves the declaration its own place after it.
+			seen[restated.Value] = seen[restated.Value] || memberOwner[restated.Value].Value != owner
 			ordered = append(ordered, restated)
 			return
+		} else if m == mMembership && meta(term) != mTransition && memberOwner[restated.Value].Value == owner {
+			// `first a;` ahead of `action a;` places nothing: the member keeps the place it is declared at.
+			return
 		}
-		if member := firstObject(graph, ms, pMemberElement, "memberFeature", "memberNamespace",
-			pOwnedMemberElement, pOwnedMemberFeature, pOwnedVariantUsage, pOwnedResultExpression,
-			pOwnedMemberParameter, pOwnedSubjectParameter, pOwnedRelatedElement, pImportedMembership,
-			"importedNamespace"); member.Value != "" {
+		member := n.membershipMember(ms)
+		if m == mMembership && meta(term) != mTransition && member.Value != "" && !member.IsIRI() {
+			// A name that resolved to nothing is no element: each `first a;` naming it takes its own place.
+			ordered = append(ordered, member)
+			return
+		}
+		if member.Value != "" {
 			appendMember(member)
 		}
 	}
@@ -842,11 +890,16 @@ func (n *normalizer) deriveSuccessionEnds() {
 			continue
 		}
 		source, sourceImplied, target, targetWritten := n.successionEnds(subject)
-		previous, next := n.sequencedNeighbours(owner, subject)
-		if target.Value != "" && target == previous {
-			// `then action b;` is listed after the member it introduces, so it sequences from the
-			// member before that one (SysML v2 1.0 § 7.17.4).
-			previous, _ = n.sequencedNeighbours(owner, previous)
+		members := n.writtenOrMembers(owner)
+		at := slices.Index(members, subject)
+		previous, next := n.sequencedNeighbours(owner, members, at)
+		// `action b; then b;` writes no source end and states b as its source: a succession from b,
+		// which `then action b;` states too where a succession is written right before it.
+		leavesTarget := source.Value == "" && firstIRI(graph, subject, pSourceFeature) == target && !n.followsSuccession(owner, members, at-1)
+		if target.Value != "" && target == previous && !leavesTarget {
+			// `then action b;` is listed after the member it introduces, so it sequences from the member before
+			// that one (SysML v2 1.0 § 7.17.4): the entry right before it, wherever a `first` names it too.
+			previous, _ = n.sequencedNeighbours(owner, members, lastIndex(members[:at], previous))
 		}
 		if sourceImplied && n.sequencesFrom(source, previous) {
 			source = rdf.Term{}
@@ -879,11 +932,66 @@ func (n *normalizer) deriveSuccessionEnds() {
 	}
 }
 
+// followsSuccession reports a member written right after a succession to a node outside the body
+// (`then done;`), an alias or an import aside: a `then` introducing it has no member to sequence from.
+func (n *normalizer) followsSuccession(owner rdf.Term, members []rdf.Term, at int) bool {
+	for i := at - 1; i >= 0; i-- {
+		m := n.meta(members[i])
+		if importMetaclassName(m) || n.aliasMembership(members[i]) {
+			continue
+		}
+		if !ontology.IsAncestorOrSelf(m, "Succession") {
+			return false
+		}
+		// A succession between members of the body is none to sequence from either.
+		// One written with both ends (`first a then done;`) takes no member: what is written before it decides.
+		if target := firstIRI(n.graph, members[i], pTargetFeature); n.memberOwner[target.Value] != owner {
+			// A `then done;` naming a member written ahead is an edge between members, as above.
+			name, _ := n.graph.Lexical(target, rdf.SysML+pDeclaredName)
+			if source, implied, _, _ := n.successionEnds(members[i]); target.Value != "" && (source.Value == "" || implied) &&
+				(name != ast.DoneFeature || n.thenDone(members[i]) || !n.statesFirstDone(owner, members[:i])) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// statesFirstDone reports a member ahead that a `then done;` names and that is no restated final node:
+// a `done;` declares no member, so the `then done;` after it takes a place of its own.
+func (n *normalizer) statesFirstDone(owner rdf.Term, ahead []rdf.Term) bool {
+	return slices.ContainsFunc(ahead, func(member rdf.Term) bool {
+		return n.answersToDone(member) && n.memberOwner[member.Value] == owner
+	})
+}
+
 // positionalSource reports a resolved source end that only its position
 // names: a nameless member — or the one a nameless `entry;` membership owns —
 // written right before the succession (SysML v2 1.0 § 7.17.4).
 func (n *normalizer) positionalSource(source, previous rdf.Term) bool {
-	return !n.graph.HasProperty(source, rdf.SysML+pDeclaredName) && n.sequencesFrom(source, previous)
+	graph := n.graph
+	named := graph.HasProperty(source, rdf.SysML+pDeclaredName) || graph.HasProperty(source, rdf.SysML+pDeclaredShortName)
+	return !named && !n.namedByReference(source) && n.sequencesFrom(source, previous)
+}
+
+// namedByReference reports a nameless usage that answers to the name of the feature it references or
+// redefines, directly or through other nameless ones (`perform done;`): an end written to that name states it.
+func (n *normalizer) namedByReference(member rdf.Term) bool {
+	seen := map[rdf.Term]bool{member: true}
+	for pending := []rdf.Term{member}; len(pending) > 0; pending = pending[1:] {
+		for _, relationship := range []string{relationshipProperty[ast.RelReferences], relationshipProperty[ast.RelRedefines]} {
+			for _, named := range n.graph.Objects(pending[0], rdf.SysML+relationship) {
+				if n.graph.HasProperty(named, rdf.SysML+pDeclaredName) || n.graph.HasProperty(named, rdf.SysML+pDeclaredShortName) {
+					return true
+				}
+				if !seen[named] {
+					seen[named] = true
+					pending = append(pending, named)
+				}
+			}
+		}
+	}
+	return false
 }
 
 // sequencesFrom reports a source end that is the member before the succession
@@ -915,7 +1023,10 @@ func (n *normalizer) successionEnds(subject rdf.Term) (source rdf.Term, sourceIm
 // sequencedNeighbours is the members a `then` is written between: the
 // feature (or `first` member) before it, which an empty source end sequences
 // from (SysML v2 1.0 § 7.17.4), and the next, which `then` ahead of it targets.
-func (n *normalizer) sequencedNeighbours(owner, subject rdf.Term) (previous, next rdf.Term) {
+func (n *normalizer) sequencedNeighbours(owner rdf.Term, members []rdf.Term, at int) (previous, next rdf.Term) {
+	if at < 0 {
+		return previous, next
+	}
 	membershipMembers := map[string]bool{}
 	for _, property := range []string{pOwnedRelationship, pOwnedMembership} {
 		for _, membership := range n.graph.Objects(owner, rdf.SysML+property) {
@@ -935,32 +1046,44 @@ func (n *normalizer) sequencedNeighbours(owner, subject rdf.Term) (previous, nex
 		if n.isMessage(t, m) {
 			return true
 		}
+		// An alias names a member and is none: a `then` after it sequences from the member before.
+		if n.aliasMembership(t) {
+			return false
+		}
 		return m != "" && !ontology.IsAncestorOrSelf(m, "Succession") &&
 			(m == mMembership || m == mSubaction || !relationshipLike(m))
 	}
-	members, ok := n.writtenMembers[owner.Value]
-	if !ok {
-		members = n.ownerMembers[owner.Value]
+	for j := at - 1; j >= 0; j-- {
+		if sequenced(members[j]) && !n.writtenDirectioned(members[j]) {
+			previous = members[j]
+			break
+		}
 	}
-	for i, member := range members {
-		if member != subject {
-			continue
+	for _, candidate := range members[at+1:] {
+		if sequenced(candidate) {
+			next = candidate
+			break
 		}
-		for j := i - 1; j >= 0; j-- {
-			if sequenced(members[j]) && !n.writtenDirectioned(members[j]) {
-				previous = members[j]
-				break
-			}
-		}
-		for _, candidate := range members[i+1:] {
-			if sequenced(candidate) {
-				next = candidate
-				break
-			}
-		}
-		break
 	}
 	return previous, next
+}
+
+// writtenOrMembers is the owner's members as written, each `first a;` in its place.
+func (n *normalizer) writtenOrMembers(owner rdf.Term) []rdf.Term {
+	if members, ok := n.writtenMembers[owner.Value]; ok {
+		return members
+	}
+	return n.ownerMembers[owner.Value]
+}
+
+// lastIndex is the place of the last entry of members that is member, or -1.
+func lastIndex(members []rdf.Term, member rdf.Term) int {
+	for i := len(members) - 1; i >= 0; i-- {
+		if members[i] == member {
+			return i
+		}
+	}
+	return -1
 }
 
 // writtenDirectioned is decoder.writtenDirectioned read off an element graph: a parameter,
@@ -1006,9 +1129,14 @@ func (n *normalizer) stateMemberIndices() {
 		if indexed || sameTerms(all, merged) {
 			continue
 		}
+		merged, again := n.withRestatements(owner, merged, children)
 		restated := map[string]int{}
 		for i, m := range merged {
 			if !children[m.Value] {
+				if meta := n.meta(m); importMetaclassName(meta) || n.filterMember(rdf.IRI(owner), meta) || n.aliasMembership(m) || again[m.Value] {
+					n.graph.Add(m, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
+					continue
+				}
 				// A member owned elsewhere (`first start;` names the library's) is here as the plain
 				// Membership naming it, which takes the place: the nth entry is the nth Membership.
 				n.indexNamingMembership(owner, m, restated[m.Value], i)
@@ -1018,9 +1146,71 @@ func (n *normalizer) stateMemberIndices() {
 			if n.meta(n.memberMembership[m.Value]) == mResultExpressionMembership || n.transitionLink(m) {
 				continue
 			}
-			n.indexMember(owner, m, i)
+			n.indexMember(owner, m, i, again)
 		}
 	}
+}
+
+// membershipMember is the element a membership or import of an owner places among its members.
+func (n *normalizer) membershipMember(ms rdf.Term) rdf.Term {
+	return firstObject(n.graph, ms, pMemberElement, "memberFeature", "memberNamespace",
+		pOwnedMemberElement, pOwnedMemberFeature, pOwnedVariantUsage, pOwnedResultExpression,
+		pOwnedMemberParameter, pOwnedSubjectParameter, pOwnedRelatedElement, pImportedMembership,
+		"importedNamespace")
+}
+
+// withRestatements is the order with each plain Membership naming a member of the owner again
+// (`first a;`) at the place it is written: after what the relationship listed before it places.
+func (n *normalizer) withRestatements(owner string, order []rdf.Term, children map[string]bool) ([]rdf.Term, map[string]bool) {
+	graph := n.graph
+	relationships := graph.Objects(rdf.IRI(owner), rdf.SysML+pOwnedRelationship)
+	again := map[string]bool{}
+	for _, ms := range relationships {
+		if member := firstIRI(graph, ms, pMemberElement); n.meta(ms) == mMembership && !n.aliasMembership(ms) && children[member.Value] {
+			again[ms.Value] = true
+		}
+	}
+	if len(again) == 0 {
+		return order, again
+	}
+	placed := slices.Clone(order)
+	for i, ms := range relationships {
+		if !again[ms.Value] {
+			continue
+		}
+		at := 0
+		for j := i - 1; j >= 0 && at == 0; j-- {
+			before := relationships[j]
+			if at = slices.Index(placed, before) + 1; at == 0 {
+				at = n.placeAfter(placed, relationships[:j+1])
+			}
+		}
+		placed = slices.Insert(placed, at, ms)
+	}
+	return placed, again
+}
+
+// placeAfter is the place after the member the last of relationships places: where a member is
+// listed again (`first start;` twice), the entry this relationship is, counted among the ones naming it.
+func (n *normalizer) placeAfter(placed, relationships []rdf.Term) int {
+	member := n.membershipMember(relationships[len(relationships)-1])
+	nth := 0
+	for _, earlier := range relationships[:len(relationships)-1] {
+		if n.meta(earlier) == mMembership && !n.aliasMembership(earlier) && n.membershipMember(earlier) == member {
+			nth++
+		}
+	}
+	at := 0
+	for i, entry := range placed {
+		if entry != member {
+			continue
+		}
+		if at = i + 1; nth == 0 {
+			break
+		}
+		nth--
+	}
+	return at
 }
 
 // mergedMemberOrder is the owner's members in subject order, the same slots
@@ -1052,20 +1242,20 @@ func (n *normalizer) mergedMemberOrder(owner string, members, subjects []rdf.Ter
 
 // indexMember states the member's place on it, its owning membership, and any
 // plain Membership of the owner naming it.
-func (n *normalizer) indexMember(owner string, m rdf.Term, i int) {
+func (n *normalizer) indexMember(owner string, m rdf.Term, i int, placed map[string]bool) {
 	graph := n.graph
 	graph.Add(m, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
 	if ms, ok := n.memberMembership[m.Value]; ok {
 		graph.Add(ms, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
 	}
-	n.indexNamingMemberships(owner, m, i)
+	n.indexNamingMemberships(owner, m, i, placed)
 }
 
 // indexNamingMemberships states the place of every plain Membership of the owner naming m.
-func (n *normalizer) indexNamingMemberships(owner string, m rdf.Term, i int) {
+func (n *normalizer) indexNamingMemberships(owner string, m rdf.Term, i int, placed map[string]bool) {
 	graph := n.graph
 	for _, ms := range graph.Objects(rdf.IRI(owner), rdf.SysML+pOwnedRelationship) {
-		if n.meta(ms) == mMembership && firstIRI(graph, ms, pMemberElement) == m {
+		if n.meta(ms) == mMembership && firstIRI(graph, ms, pMemberElement) == m && !n.aliasMembership(ms) && !placed[ms.Value] {
 			graph.Add(ms, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
 		}
 	}
@@ -1075,7 +1265,8 @@ func (n *normalizer) indexNamingMemberships(owner string, m rdf.Term, i int) {
 func (n *normalizer) indexNamingMembership(owner string, m rdf.Term, nth, i int) {
 	graph := n.graph
 	for _, ms := range graph.Objects(rdf.IRI(owner), rdf.SysML+pOwnedRelationship) {
-		if n.meta(ms) != mMembership || firstIRI(graph, ms, pMemberElement) != m {
+		// A name that resolved to nothing is the literal the membership keeps for it.
+		if n.meta(ms) != mMembership || n.aliasMembership(ms) || firstObject(graph, ms, pMemberElement) != m {
 			continue
 		}
 		if nth == 0 {
@@ -1459,7 +1650,63 @@ func (n *normalizer) bodyPosition(siblings []rdf.Term, i int) int {
 	for seats[position] {
 		position++
 	}
-	return position + n.restatementsBefore(siblings[i])
+	// A restatement listed ahead takes a place too, and so does a sibling seated past them.
+	position += n.restatementsBefore(siblings[i])
+	for _, sibling := range siblings[:i+1] {
+		if !seated[sibling] && n.thenDone(sibling) {
+			position++
+		}
+	}
+	for !seated[siblings[i]] && seats[position] {
+		position++
+	}
+	return position
+}
+
+// thenDone reports a `then done;`: naming.Table gives the final node it names the place before it,
+// which no element of the graph takes.
+func (n *normalizer) thenDone(member rdf.Term) bool {
+	if m := n.meta(member); m == "" || !ontology.IsAncestorOrSelf(m, "Succession") || flowMetaclasses[m] {
+		return false
+	}
+	source, implied, target, _ := n.successionEnds(member)
+	name, _ := n.graph.Lexical(target, rdf.SysML+pDeclaredName)
+	if source.Value != "" && !implied || name != ast.DoneFeature {
+		return false
+	}
+	// A member written ahead that answers to `done` is the one `then done;` names, and no node takes a place.
+	members := n.ownerMembers[n.memberOwner[member.Value].Value]
+	return !slices.ContainsFunc(members[:max(slices.Index(members, member), 0)], n.answersToDone)
+}
+
+// answersToDone reports a member the parser lets a later `then done;` name (memberDeclaredName): one named
+// `done`, an unnamed usage of a feature of that name, a `first done;` and a `first done then b;`.
+func (n *normalizer) answersToDone(member rdf.Term) bool {
+	graph := n.graph
+	done := func(term rdf.Term) bool {
+		name, named := graph.Lexical(term, rdf.SysML+pDeclaredName)
+		if !named {
+			name, _ = graph.Lexical(term, rdf.SysML+pDeclaredShortName)
+		}
+		return name == ast.DoneFeature || !term.IsIRI() && term.Value == ast.DoneFeature
+	}
+	if done(member) {
+		return true
+	}
+	// A named member answers to its own name only, a `succession link first done then b;` included.
+	if graph.HasProperty(member, rdf.SysML+pDeclaredName) || graph.HasProperty(member, rdf.SysML+pDeclaredShortName) {
+		return false
+	}
+	if m := n.meta(member); m != "" && ontology.IsAncestorOrSelf(m, "Succession") && !flowMetaclasses[m] {
+		source, implied, _, _ := n.successionEnds(member)
+		return source.Value != "" && !implied && done(source)
+	}
+	for _, relationship := range []string{relationshipProperty[ast.RelReferences], relationshipProperty[ast.RelRedefines]} {
+		if named := graph.Objects(member, rdf.SysML+relationship); len(named) > 0 {
+			return done(named[0])
+		}
+	}
+	return false
 }
 
 // transitionPlaced reports a member a transition's `do` or body declares, as against the source,
@@ -1477,7 +1724,7 @@ func (n *normalizer) transitionPlaced(transition, member rdf.Term) bool {
 }
 
 // restatementsBefore counts the Memberships listed ahead of member that restate a member its owner
-// declares — `first a;`, an alias — each taking a place though it adds no member of its own.
+// declares (`first a;`), each taking a place and adding no member; an alias is a sibling itself.
 func (n *normalizer) restatementsBefore(member rdf.Term) int {
 	owner, owned := n.memberOwner[member.Value]
 	if !owned {
@@ -1492,7 +1739,7 @@ func (n *normalizer) restatementsBefore(member rdf.Term) int {
 		if membership == own {
 			return count
 		}
-		if n.meta(membership) != mMembership {
+		if n.meta(membership) != mMembership || n.aliasMembership(membership) {
 			continue
 		}
 		if restated := firstIRI(n.graph, membership, pMemberElement); n.memberOwner[restated.Value] == owner {
@@ -2271,6 +2518,10 @@ func (d *defaultDropper) dropsRestatedEnd(subject rdf.Term, local string, object
 		// A membership's generic ends restate its member ends; a member an
 		// expression owns by node is not among them.
 		return true
+	case (local == pSource || local == pTarget) && ontology.IsAncestorOrSelf(d.meta(subject), "Succession") && !flowMetaclasses[d.meta(subject)]:
+		// A succession's source and target tell an end written with a name that reaches its element
+		// from one whose name the body states another way, so they stay.
+		return false
 	case membershipEnds[local] && relationshipLike(d.meta(subject)) && d.meta(subject) != "ReferenceSubsetting":
 		// A relationship's generic ends restate its member ends, the client
 		// and supplier it owns by name aside.

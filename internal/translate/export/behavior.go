@@ -911,6 +911,10 @@ func (d *decoder) targetTransitionText(el *element, triggerWords []string, guard
 		return "", "", refuse("it owns an effect, which a `then` transition has no notation for")
 	}
 	isElse := d.boolOf(el, rdf.OpenSysML+xIsElse)
+	if _, stated := d.stringOf(el, rdf.OpenSysML+xTransitionSyntax); !stated && guard == "" && d.inActionBody(el) {
+		// A graph that states no spelling: an action body's branch without a guard is its `else`.
+		isElse = true
+	}
 	if guard == "" && !isElse {
 		// A state body's `then b;` after a state (SysML.xtext TargetTransitionUsage), whose body is its ActionBody.
 		if d.inActionBody(el) {
@@ -932,6 +936,68 @@ func (d *decoder) targetTransitionText(el *element, triggerWords []string, guard
 		return "else " + target, "", nil
 	}
 	return "if " + guard + thenKeyword + target, "", nil
+}
+
+// leavesUnnamedMemberBefore reports a transition whose one stated source is the member answering to no name
+// before it (`decide; if g then b;`): no `first` can name it, so the branch form writes it.
+func (d *decoder) leavesUnnamedMemberBefore(el *element) bool {
+	before := d.precedingSource(el)
+	if before == nil {
+		return false
+	}
+	subject := rdf.IRI(before.iri)
+	if _, named := d.referableName(before); named {
+		return false
+	}
+	stated := false
+	for _, property := range []string{pSource, pSourceFeature} {
+		for _, source := range d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+property) {
+			if source != subject {
+				return false
+			}
+			stated = true
+		}
+	}
+	return stated
+}
+
+// branchLinkParameter reports a transition written as a decision's branch: its link parameter takes no name,
+// and where the document leaves that derived name out, it leaves the decision before it as a branch can.
+func (d *decoder) branchLinkParameter(el *element) bool {
+	parameters := d.parameterChildren(el)
+	if len(parameters) == 0 {
+		return false
+	}
+	if name, named := d.nameOf(parameters[0], rdf.SysML+pName); named && name != "" {
+		return false
+	}
+	// A branch derives no name for any feature of its own, so a sibling that states one shows the name was left out.
+	derived := slices.ContainsFunc(el.children, func(child *element) bool {
+		name, named := d.nameOf(child, rdf.SysML+pName)
+		_, declared := d.nameOf(child, rdf.SysML+pDeclaredName)
+		return named && name != "" && !declared
+	})
+	// A branch has no notation for a trigger, so one shows a transition whose document left the name out.
+	trigger, err := d.transitionTrigger(el)
+	if err != nil || len(trigger) > 0 {
+		return false
+	}
+	if !d.namesOmitted && !derived {
+		return true
+	}
+	before := d.precedingSource(el)
+	if before == nil || before.metaclass != mDecision {
+		return false
+	}
+	for _, property := range []string{pSource, pSourceFeature} {
+		for _, stated := range d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+property) {
+			if stated != rdf.IRI(before.iri) {
+				return false
+			}
+		}
+	}
+	effect, body, hasEffect, hasBody, err := d.transitionMembers(el)
+	return err == nil && !hasEffect && len(effect) == 0 && !hasBody && len(body) == 0
 }
 
 // precedingSource is the member before el that a positional end is read from:
@@ -1792,7 +1858,206 @@ func (d *decoder) successionEndText(el *element, index int) (string, error) {
 	if !ok {
 		return "", nil
 	}
+	if err := d.endBesideStart(el, term); err != nil {
+		return "", err
+	}
+	if err := d.endPastNamesake(el, term, index); err != nil {
+		return "", err
+	}
 	return d.referenceName(term, el)
+}
+
+// endPastNamesake refuses a succession end naming a member that shares its name with another of its body: one written
+// ahead of it in the succession's own body, which the name reaches instead, or any in another body the document relates no element by.
+func (d *decoder) endPastNamesake(el *element, end rdf.Term, index int) error {
+	target, known := d.byIRI[end.Value]
+	if !known || target.owner == nil || target.positional {
+		return nil
+	}
+	if target.owner != el.owner {
+		// The document shows the name reaching more than one element by leaving the end out of the related elements (or
+		// features) it lists; one that lists neither does not show it.
+		// Beside an undeclared end the lists hold a target either way, and a source unless its end owns a multiplicity.
+		document := d.documentEnds[el.iri]
+		unlisted := false
+		if !document.unrelated[index] || document.besideUndeclared[index].Value != "" && index == 0 && !d.endsOwnMultiplicity(el) {
+			listed, stated := d.endListed(el, end)
+			// One that lists neither does not show it, unless it is a graph of this mapping. A name reaching more than
+			// one element is written qualified, which gives the ends a multiplicity except after a source naming nothing
+			// declared; without one the end relates its element where it is the source, where the document states that
+			// element, or where the other end names something declared.
+			if listed || !stated && (document.mapping || !d.endsOwnMultiplicity(el) &&
+				(index == 0 || !document.noElement[index] || !document.otherUndeclared[index])) {
+				return nil
+			}
+			unlisted = !stated
+		}
+		for _, member := range target.owner.children {
+			if member != target && d.sharesDeclaredName(member, target) {
+				note := fmt.Sprintf("its end names <%s>, a member of another body, by a name <%s> of that body declares too, so the name reaches more than one element", end.Value, member.iri)
+				if unlisted {
+					note += "; the document lists neither its related features nor its related elements, so it does not show whether one of its ends relates an element"
+				}
+				return &UnsupportedError{
+					What: fmt.Sprintf("the succession <%s>", el.iri),
+					Note: note,
+				}
+			}
+		}
+		return nil
+	}
+	// A place is no name: a relationship of the body can hold the same one.
+	placed := isPositionalName(strings.TrimPrefix(target.qname, target.owner.qname))
+	for _, member := range target.owner.children {
+		if member == target {
+			return nil
+		}
+		if member.qname == target.qname && !member.positional && !placed {
+			return &UnsupportedError{
+				What: fmt.Sprintf("the succession <%s>", el.iri),
+				Note: fmt.Sprintf("its end names <%s> by a name <%s>, written ahead of it in the same body, has too, so the name reaches that member instead", end.Value, member.iri),
+			}
+		}
+	}
+	return nil
+}
+
+// sharesDeclaredName reports that the name written for b, its declared name or else its short name, is one a declares too.
+func (d *decoder) sharesDeclaredName(a, b *element) bool {
+	written, ok := d.nameOf(b, rdf.SysML+pDeclaredName)
+	if !ok || written == "" {
+		written, ok = d.nameOf(b, rdf.SysML+pDeclaredShortName)
+	}
+	if !ok || written == "" {
+		return false
+	}
+	for _, property := range []string{pDeclaredName, pDeclaredShortName} {
+		if name, ok := d.nameOf(a, rdf.SysML+property); ok && name == written {
+			return true
+		}
+	}
+	return false
+}
+
+// endBesideStart refuses a succession end naming an element of another body by the name a `first` of its
+// own body states, unless the document shows the end was written with a name that reaches past the `first`.
+func (d *decoder) endBesideStart(el *element, end rdf.Term) error {
+	name, beside := d.namedByStart(el, end)
+	if !beside {
+		return nil
+	}
+	subject := rdf.IRI(el.iri)
+	stated := slices.Contains(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature), end) &&
+		(slices.Contains(d.graph.ObjectsView(subject, rdf.SysML+pSource), end) || slices.Contains(d.graph.ObjectsView(subject, rdf.SysML+pTarget), end))
+	if omitted, external := d.documentEnds[el.iri]; external && !stated {
+		// A document that leaves a derived collection out shows the same by the ones it keeps, and
+		// nothing where it keeps none, which reads back with a name that reaches the element.
+		source, _ := d.successionEnd(el, 0)
+		left := omitted.noElement[1]
+		if source == end {
+			left = omitted.noElement[0]
+		}
+		switch {
+		case !omitted.noRelatedFeature:
+			stated = left && slices.Contains(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature), end)
+		case !omitted.noRelatedElement:
+			stated = slices.Contains(omitted.relatedElement, end)
+		default:
+			stated = true
+		}
+	}
+	if stated {
+		source, _ := d.successionEnd(el, 0)
+		target, _ := d.successionEnd(el, 1)
+		_, first := d.namedByStart(el, source)
+		_, second := d.namedByStart(el, target)
+		if !first || !second {
+			return nil
+		}
+		// Two ends past `first`s of two names own a multiplicity only when written with names that reach
+		// the elements; two ends naming one element state the same whether one or both are so written.
+		if d.endsOwnMultiplicity(el) {
+			return nil
+		}
+	}
+	return &UnsupportedError{
+		What: fmt.Sprintf("the succession <%s>", el.iri),
+		Note: fmt.Sprintf("its end names <%s>, a member of another body, by the name a `first %s;` of its own body states, which the reader cannot tell from that start in a graph that records no spelling", end.Value, name),
+	}
+}
+
+// namedByStart reports the name of an element of another body that a `first` of el's own body states.
+func (d *decoder) namedByStart(el *element, end rdf.Term) (string, bool) {
+	if el.owner == nil || !end.IsIRI() {
+		return "", false
+	}
+	name, named := d.graph.Lexical(end, rdf.SysML+pDeclaredName)
+	if !named {
+		name, named = d.graph.Lexical(end, rdf.SysML+pDeclaredShortName)
+	}
+	if _, owner := d.ownership(end); !named || owner.Value == el.owner.iri {
+		return "", false
+	}
+	if d.startStates(el.owner, name) {
+		return name, true
+	}
+	return "", false
+}
+
+// startStates reports a `first` of a body that states a name.
+func (d *decoder) startStates(body *element, name string) bool {
+	return slices.ContainsFunc(body.children, func(member *element) bool {
+		if member.metaclass != mMembership || !d.initialNode(member) {
+			return false
+		}
+		start, ok := d.startOf(member)
+		return ok && start.IsLiteral() && start.Value == name
+	})
+}
+
+// namedByAnyStart reports an element of another body whose name or short name a `first` of el's own body states.
+func (d *decoder) namedByAnyStart(el *element, end rdf.Term) (string, bool) {
+	target := d.byIRI[end.Value]
+	if target == nil || target.owner == nil || el.owner == nil || target.owner == el.owner {
+		return "", false
+	}
+	for _, property := range []string{pDeclaredName, pDeclaredShortName} {
+		name, named := d.graph.Lexical(end, rdf.SysML+property)
+		if !named || !d.startStates(el.owner, name) {
+			continue
+		}
+		// A name another member of that body declares too may be the other member's.
+		if !slices.ContainsFunc(target.owner.children, func(member *element) bool {
+			return member != target && slices.ContainsFunc([]string{pDeclaredName, pDeclaredShortName}, func(other string) bool {
+				declared, ok := d.nameOf(member, rdf.SysML+other)
+				return ok && declared == name
+			})
+		}) {
+			return name, true
+		}
+	}
+	return "", false
+}
+
+// endListed reports whether the related elements, or else the related features, a connector's document lists
+// hold the element an end names, and whether it lists either.
+func (d *decoder) endListed(el *element, end rdf.Term) (listed, stated bool) {
+	subject := rdf.IRI(el.iri)
+	if document, ok := d.documentEnds[el.iri]; ok {
+		switch {
+		case !document.noRelatedElement:
+			return slices.Contains(document.relatedElement, end), true
+		case !document.noRelatedFeature:
+			return slices.Contains(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature), end), true
+		}
+		return false, false
+	}
+	for _, property := range []string{pRelatedElement, pRelatedFeature} {
+		if related := d.graph.ObjectsView(subject, rdf.SysML+property); len(related) > 0 {
+			return slices.Contains(related, end), true
+		}
+	}
+	return false, false
 }
 
 // initialEndsAgree refuses a `first a then b` whose stated source and target are not the features its two ends
@@ -1871,6 +2136,11 @@ func (d *decoder) initialNodeHead(el *element) (string, error) {
 	}
 	words := []string{"first"}
 	if start, ok := d.startOf(el); ok {
+		if el.metaclass != mMembership {
+			if err := d.endBesideStart(el, start); err != nil {
+				return "", err
+			}
+		}
 		name, target, err := d.memberName(start)
 		if err != nil {
 			return "", err
@@ -1961,11 +2231,18 @@ func (d *decoder) successionHead(el *element) (string, error) {
 	return strings.Join(words, " "), nil
 }
 
-// endsOwnMultiplicity reports whether a connector end of el owns a multiplicity.
+// endsOwnMultiplicity reports whether a connector end of el owns a multiplicity, stated as its derived
+// `multiplicity` or, where the document leaves that out, as a member the end owns.
 func (d *decoder) endsOwnMultiplicity(el *element) bool {
 	ends, _ := d.standardEndFeatures(el)
 	return slices.ContainsFunc(ends, func(end rdf.Term) bool {
-		return d.graph.HasProperty(end, rdf.SysML+pMultiplicity)
+		if d.graph.HasProperty(end, rdf.SysML+pMultiplicity) {
+			return true
+		}
+		return slices.ContainsFunc(d.graph.ObjectsView(end, rdf.SysML+pOwnedRelationship), func(relationship rdf.Term) bool {
+			member := firstIRI(d.graph, relationship, pMemberElement, pOwnedMemberElement, pOwnedRelatedElement)
+			return d.metaclass(member) == mMultiplicityClass || d.metaclass(member) == mMultiplicityRange
+		})
 	})
 }
 
@@ -2075,6 +2352,16 @@ func (k *keptSources) sourceBefore(skip int) *element {
 	return nil
 }
 
+// thenDoneAfterSource is the last `then done;` written after the member sourceBefore(0) returns, if any.
+func (k *keptSources) thenDoneAfterSource() *element {
+	for i := len(k.kept) - 1; i >= 0 && !k.d.isSuccessionSource(k.kept[i]); i-- {
+		if k.kept[i].metaclass == mSuccession && k.d.thenDone(rdf.IRI(k.kept[i].iri)) {
+			return k.kept[i]
+		}
+	}
+	return nil
+}
+
 // sourceBeforeMember is the source a `then` targeting member sequences from.
 func (k *keptSources) sourceBeforeMember(member *element) *element {
 	for i, keptMember := range k.kept {
@@ -2131,8 +2418,24 @@ func (d *decoder) successionChild(src *keptSources, child *element) (bool, error
 				from = src.sourceBefore(0)
 			}
 		}
+		// A succession leaving the member it reaches sequences from no member written before that one
+		// but a `first` naming it (`perform b; action b; then b;` is none).
+		if source, states := d.sourceEnd(child); states && target != nil && source.Value == target.iri && (from == nil || !d.initialNode(from)) {
+			return false, d.positionalError(child, "from", "before the member it introduces")
+		}
 		if err := d.attachable(child, from); err != nil {
 			return false, err
+		}
+		// After a `then done;` naming a `first done;` written ahead, a `then` sequences from the member
+		// before it, so a succession leaving the member it reaches is not one this form writes.
+		if target != nil && d.leaves(child, target) && d.afterStatedFirstDone(child) {
+			return false, d.positionalError(child, "from", "before the member it introduces")
+		}
+		// One `then` introduces a member: a second reaching it has no member written before it.
+		for other, introduced := range d.folded {
+			if introduced == target && other != child {
+				return false, d.positionalError(child, "from", "before the member it introduces")
+			}
 		}
 		target.prefix = prefix
 		d.folded[child] = target
@@ -2143,7 +2446,7 @@ func (d *decoder) successionChild(src *keptSources, child *element) (bool, error
 	if positionalTarget {
 		return false, d.positionalError(child, "to", "before it")
 	}
-	if err := d.impliedSource(child, src.sourceBefore(0)); err != nil {
+	if err := d.impliedSource(child, src.sourceBefore(0), src.thenDoneAfterSource()); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -2338,14 +2641,83 @@ func (d *decoder) sequencesFrom(el, from *element) bool {
 
 // impliedSource checks a `then <target>`, whose source end is the member before
 // it: the graph has to agree, or the order it states would not be written back.
-func (d *decoder) impliedSource(el, from *element) error {
+func (d *decoder) impliedSource(el, from, thenDone *element) error {
 	if _, states := d.sourceEnd(el); !states {
 		return d.missing(el, sysmlPrefix+pSourceFeature, "a succession written as `then` sequences from the member before it")
 	}
 	if !d.sequencesFrom(el, from) {
 		return d.positionalError(el, "from", "before it")
 	}
+	// The member before it by place is the source only where the graph states no other feature for it.
+	stated, states := d.graph.Object(rdf.IRI(el.iri), rdf.SysML+pSourceFeature)
+	// A graph leaving the derived source out states it as the first of the two features the succession relates.
+	if related := d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+pRelatedFeature); !states && len(related) == 2 {
+		stated, states = related[0], true
+	}
+	target, _ := d.successionEnd(el, 1)
+	// A `then` written after a `then done;` sequences from `done`.
+	afterDone := thenDone != nil && stated.Equal(firstIRI(d.graph, rdf.IRI(thenDone.iri), pTargetFeature))
+	// A graph stating the features the succession relates and no source feature has none to sequence from,
+	// unless it states the member itself.
+	derives := d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+pRelatedFeature) &&
+		!d.documentEnds[el.iri].sourceMember
+	other, known := d.byIRI[stated.Value]
+	sibling := known && other.owner == el.owner
+	if states && sibling && !stated.Equal(target) && !afterDone && !d.namesMember(stated, from) && !d.reachedByNameOf(other, from) ||
+		!states && derives && !d.sequencesFromNothing(el, from) {
+		return d.positionalError(el, "from", "before it")
+	}
 	return nil
+}
+
+// leaves reports a succession whose graph states the member it reaches as its source too.
+func (d *decoder) leaves(el, target *element) bool {
+	return slices.Contains(d.graph.ObjectsView(rdf.IRI(el.iri), rdf.SysML+pSourceFeature), rdf.IRI(target.iri))
+}
+
+// afterStatedFirstDone reports a member written after a `then done;` that names a `first done;` ahead of it.
+func (d *decoder) afterStatedFirstDone(el *element) bool {
+	var named rdf.Term
+	for _, member := range el.owner.children {
+		switch {
+		case member == el:
+			return false
+		case member.metaclass == mMembership && member.membershipKeyword == "first" && named.Value == "":
+			if name, _ := d.graph.Lexical(firstIRI(d.graph, rdf.IRI(member.iri), pMemberElement), rdf.SysML+pDeclaredName); name == ast.DoneFeature {
+				named = firstIRI(d.graph, rdf.IRI(member.iri), pMemberElement)
+			}
+		case named.Value != "" && firstIRI(d.graph, rdf.IRI(member.iri), pTargetFeature) == named:
+			return true
+		}
+	}
+	return false
+}
+
+// reachedByNameOf reports the member the name of from reaches where an earlier member of the body
+// states that name too: the parser sequences a `then` written after from from that earlier one.
+func (d *decoder) reachedByNameOf(other, from *element) bool {
+	if from == nil || from.owner == nil || other.owner != from.owner {
+		return false
+	}
+	names := func(el *element) []string {
+		var stated []string
+		for _, property := range []string{pDeclaredName, pDeclaredShortName} {
+			if name, ok := d.nameOf(el, rdf.SysML+property); ok && name != "" {
+				stated = append(stated, name)
+			}
+		}
+		return stated
+	}
+	sought := names(from)
+	for _, member := range from.owner.children {
+		if member == from {
+			return false
+		}
+		if slices.ContainsFunc(names(member), func(name string) bool { return slices.Contains(sought, name) }) {
+			return member == other
+		}
+	}
+	return false
 }
 
 // attachable checks a succession folded into the member it introduces: a plain
@@ -2363,10 +2735,28 @@ func (d *decoder) attachable(el, from *element) error {
 			Note: "it states a guard and reaches a member that states no name, a form that carries no guard",
 		}
 	}
-	if _, states := d.sourceEnd(el); states && !d.sequencesFrom(el, from) {
+	if _, states := d.sourceEnd(el); states && !d.sequencesFrom(el, from) && !d.sequencesFromNothing(el, from) {
 		return d.positionalError(el, "from", "before the member it introduces")
 	}
 	return nil
+}
+
+// sequencesFromNothing reports a succession after a `first` whose name resolved to nothing: the graph
+// states no source for it, and its source end names what it introduces.
+func (d *decoder) sequencesFromNothing(el, from *element) bool {
+	if from == nil || from.metaclass != mMembership || !d.initialNode(from) {
+		return false
+	}
+	start, ok := d.startOf(from)
+	if !ok || start.IsIRI() && d.metaclass(start) != "" {
+		return false
+	}
+	if d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+pSourceFeature) {
+		return false
+	}
+	source, _ := d.sourceEnd(el)
+	target, targeted := d.successionEnd(el, 1)
+	return targeted && source.Equal(target)
 }
 
 // positionalError reports a succession whose ends the graph states in an order
@@ -2672,8 +3062,11 @@ func (d *decoder) transitionText(el *element, annotations []string, depth int) (
 		return "", "", err
 	}
 	syntax := "first"
-	if written, ok := d.stringOf(el, rdf.OpenSysML+xTransitionSyntax); ok {
+	written, syntaxStated := d.stringOf(el, rdf.OpenSysML+xTransitionSyntax)
+	if syntaxStated {
 		syntax = written
+	} else if d.leavesUnnamedMemberBefore(el) || d.branchLinkParameter(el) {
+		syntax = targetTransitionSyntax
 	}
 	words, err := d.transitionHead(el, syntax)
 	if err != nil {

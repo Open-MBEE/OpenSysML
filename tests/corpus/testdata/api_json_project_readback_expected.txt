@@ -12,6 +12,6 @@ graph-diff	qvts
 refused:declaration	qvts/expected/views
 unwritable	qvts/observatory
 unwritable	refinery-flare-relief
-unwritable	runtime-showcase
+graph-diff	runtime-showcase
 graph-diff	self-check-rules
 unwritable	self-model

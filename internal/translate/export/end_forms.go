@@ -11,6 +11,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
 )
 
 // endNotation writes the ends of an end-binding head — `connect a to b`,
@@ -374,6 +375,18 @@ func (d *decoder) endWords(el *element, form string, declared bool) (string, err
 	if err != nil {
 		return "", err
 	}
+	if ontology.IsAncestorOrSelf(el.metaclass, "Succession") {
+		for i := range 2 {
+			if end, ok := d.successionEnd(el, i); ok {
+				if err := d.endBesideStart(el, end); err != nil {
+					return "", err
+				}
+				if err := d.endPastNamesake(el, end, i); err != nil {
+					return "", err
+				}
+			}
+		}
+	}
 	verb, _ := d.stringOf(el, rdf.OpenSysML+xEndVerb)
 	if verb == "" && declared {
 		// A declaration is followed by the verb (KerML.xtext BindingConnectorDeclaration,
@@ -630,6 +643,11 @@ func (d *decoder) standardEndText(end rdf.Term, in *element) (string, error) {
 		text, err = d.referenceName(target, in)
 		if err != nil {
 			return "", err
+		}
+		if ontology.IsAncestorOrSelf(in.metaclass, "Flow") {
+			if err := d.flowEndBesideStart(in, target, text); err != nil {
+				return "", err
+			}
 		}
 	}
 	element, err := d.endElementText(end, in)
@@ -1060,6 +1078,23 @@ func (d *decoder) flowEndText(end rdf.Term, in *element) (string, error) {
 	return text, nil
 }
 
+// flowEndBesideStart refuses a flow end written with another name than the one a `first` of its own body states
+// for its element, where the related elements (or features) the flow lists leave the element out: the flow
+// relates none by it, and the name written reaches the element.
+func (d *decoder) flowEndBesideStart(el *element, end rdf.Term, text string) error {
+	name, beside := d.namedByAnyStart(el, end)
+	if !beside || text == name {
+		return nil
+	}
+	if listed, stated := d.endListed(el, end); listed || !stated {
+		return nil
+	}
+	return &UnsupportedError{
+		What: fmt.Sprintf("the flow <%s>", el.iri),
+		Note: fmt.Sprintf("its end names <%s>, a member of another body, by the name a `first %s;` of its own body states, and the flow relates no element by that end, which the name %s written for it would", end.Value, name, text),
+	}
+}
+
 // endElementText is the `#( index )` an indexed end selects its element with,
 // the expression node sysx:endElement states written back as notation; "" for
 // an end attaching the whole feature.
@@ -1167,6 +1202,26 @@ func (d *decoder) flowEndSegments(end rdf.Term, in *element) ([]rdf.Term, error)
 	}
 	if len(redefined) != 1 {
 		return refuse(fmt.Sprintf("its FlowFeature redefines %d features, and a flow end names exactly one", len(redefined)))
+	}
+	if name := redefined[0]; unresolvedName(name) && len(segments) > 0 {
+		// The name is written after the feature before it, whose own member of that name it would reach
+		// where that feature is written with a name that reaches past a `first` of the body: a qualified one,
+		// or another than the one the `first` states.
+		parts, err := d.segmentsText(segments, "", in)
+		if err != nil {
+			return nil, err
+		}
+		written := parts[len(parts)-1]
+		stated, beside := d.namedByAnyStart(in, segments[len(segments)-1])
+		if before := d.byIRI[segments[len(segments)-1].Value]; before != nil && (strings.Contains(written, "::") || beside && stated != written) {
+			for _, member := range before.children {
+				if declared, ok := d.nameOf(member, rdf.SysML+pDeclaredName); ok && declared == canonicalName(name.Value) {
+					return refuse(fmt.Sprintf(
+						"its FlowFeature redefines %q, a name the graph resolves to no element, and <%s> before it declares a member of that name, so the notation reads back as redefining that member",
+						name.Value, before.iri))
+				}
+			}
+		}
 	}
 	if toolkitShape {
 		feature := toolkitFeatures[0]
