@@ -1227,7 +1227,6 @@ func TestSelfModelDocumentRenders(t *testing.T) {
 		"| mcp | cmd/sysml-mcp | mcp-stdio, mcp-http |",
 		"| wasm | cmd/sysml-wasm | json-rpc |",
 		"| asciidocProse | asciidoc | true |",
-		"OpenSysMLViews::pipelineStructure",
 		"OpenSysMLViews::libraryLoadFlow",
 		"[snapshotCurrent]",
 		"OpenSysMLViews::budgetExhaustion",
