@@ -37,6 +37,20 @@ type Property struct {
 	Redefines, Subsets                              []string
 }
 
+// Parameter is one eParameter of an operation; Type is a metaclass, an
+// enumeration or a primitive ("Boolean", "String", "Integer", "Real").
+type Parameter struct {
+	Name, Type string
+	Many       bool
+}
+
+// Operation is one eOperation; Type and Many describe its result.
+type Operation struct {
+	Name, DefiningClass, Type string
+	Many                      bool
+	Parameters                []Parameter
+}
+
 // Class is one EClass with its direct superclasses, sorted.
 type Class struct {
 	Name     string
@@ -58,6 +72,8 @@ type Model struct {
 	Properties     []Property
 	Classes        []Class
 	Enumerations   []Enumeration
+	// Operations are ordered by defining class, then name.
+	Operations []Operation
 }
 
 // Read parses the XMI of an Ecore model, which must be one flat package.
@@ -90,7 +106,14 @@ func (pkg Package) Model() (Model, error) {
 	if err != nil {
 		return Model{}, err
 	}
-	return Model{NsURI: pkg.NsURI, Version: match[1], Properties: properties, Classes: classes, Enumerations: enums}, nil
+	operations, err := operationTables(pkg)
+	if err != nil {
+		return Model{}, err
+	}
+	return Model{
+		NsURI: pkg.NsURI, Version: match[1], Properties: properties, Classes: classes, Enumerations: enums,
+		Operations: operations,
+	}, nil
 }
 
 // datatypeRanges maps an ecore primitive, in the pilot's own spelling and in
@@ -110,12 +133,13 @@ type Package struct {
 }
 
 type eClassifier struct {
-	Type       string     `xml:"http://www.w3.org/2001/XMLSchema-instance type,attr"`
-	Name       string     `xml:"name,attr"`
-	Abstract   bool       `xml:"abstract,attr"`
-	SuperTypes string     `xml:"eSuperTypes,attr"`
-	Features   []eFeature `xml:"eStructuralFeatures"`
-	Literals   []eLiteral `xml:"eLiterals"`
+	Type       string       `xml:"http://www.w3.org/2001/XMLSchema-instance type,attr"`
+	Name       string       `xml:"name,attr"`
+	Abstract   bool         `xml:"abstract,attr"`
+	SuperTypes string       `xml:"eSuperTypes,attr"`
+	Features   []eFeature   `xml:"eStructuralFeatures"`
+	Operations []eOperation `xml:"eOperations"`
+	Literals   []eLiteral   `xml:"eLiterals"`
 }
 
 type eLiteral struct {
@@ -136,9 +160,84 @@ type eFeature struct {
 	Annotations         []eAnnotation `xml:"eAnnotations"`
 }
 
+type eOperation struct {
+	Name       string       `xml:"name,attr"`
+	EType      string       `xml:"eType,attr"`
+	UpperBound string       `xml:"upperBound,attr"`
+	Parameters []eParameter `xml:"eParameters"`
+}
+
+type eParameter struct {
+	Name       string `xml:"name,attr"`
+	EType      string `xml:"eType,attr"`
+	UpperBound string `xml:"upperBound,attr"`
+}
+
 type eAnnotation struct {
 	Source     string `xml:"source,attr"`
 	References string `xml:"references,attr"`
+}
+
+// primitiveTypes maps an ecore primitive to the name the specification gives it.
+var primitiveTypes = map[string]string{
+	"Boolean": "Boolean", "EBoolean": "Boolean",
+	"String": "String", "EString": "String",
+	"Integer": "Integer", "EInt": "Integer",
+	"Real": "Real", "EDouble": "Real",
+}
+
+func operationTables(pkg Package) ([]Operation, error) {
+	classifiers := map[string]bool{}
+	for _, c := range pkg.Classifiers {
+		classifiers[c.Name] = true
+	}
+	typeOf := func(ref string) (string, error) {
+		name := ref[strings.LastIndexAny(ref, "/#")+1:]
+		if primitive, ok := primitiveTypes[name]; ok {
+			return primitive, nil
+		}
+		if local, ok := strings.CutPrefix(ref, "#//"); ok && classifiers[local] {
+			return local, nil
+		}
+		return "", fmt.Errorf("eType %q is neither a primitive nor a classifier of the package", ref)
+	}
+	var operations []Operation
+	seen := map[string]bool{}
+	for _, c := range pkg.Classifiers {
+		for _, o := range c.Operations {
+			qualified := c.Name + "::" + o.Name
+			if o.Name == "" || seen[qualified] {
+				return nil, fmt.Errorf("%s: eOperations without a name or declared twice", qualified)
+			}
+			seen[qualified] = true
+			op := Operation{Name: o.Name, DefiningClass: c.Name}
+			var err error
+			if op.Type, err = typeOf(o.EType); err != nil {
+				return nil, fmt.Errorf("%s: %w", qualified, err)
+			}
+			if op.Many, err = isMany(o.UpperBound); err != nil {
+				return nil, fmt.Errorf("%s: %w", qualified, err)
+			}
+			for _, p := range o.Parameters {
+				param := Parameter{Name: p.Name}
+				if param.Type, err = typeOf(p.EType); err != nil {
+					return nil, fmt.Errorf("%s(%s): %w", qualified, p.Name, err)
+				}
+				if param.Many, err = isMany(p.UpperBound); err != nil {
+					return nil, fmt.Errorf("%s(%s): %w", qualified, p.Name, err)
+				}
+				op.Parameters = append(op.Parameters, param)
+			}
+			operations = append(operations, op)
+		}
+	}
+	sort.Slice(operations, func(i, j int) bool {
+		if operations[i].DefiningClass != operations[j].DefiningClass {
+			return operations[i].DefiningClass < operations[j].DefiningClass
+		}
+		return operations[i].Name < operations[j].Name
+	})
+	return operations, nil
 }
 
 func enumerationTables(pkg Package) ([]Enumeration, error) {
