@@ -13,8 +13,9 @@ import (
 
 var madeIdentity = regexp.MustCompile(`ElementId about (.*) \{\s*id = "([^"]*-document-[^"]*)";`)
 
-// heldByBlock matches the id of a block's calculation, of its row query or of the query's parameter.
-var heldByBlock = regexp.MustCompile(`-(rows|items|values|query|query-candidates)$`)
+// heldByBlock matches the id of a block's calculation, of its row query or of the query's
+// parameter, and that of a reference the Document declares, which is no section or block.
+var heldByBlock = regexp.MustCompile(`-(rows|items|values|query|query-candidates|reference)$`)
 
 // blockIDs lists the ids the notation writes for the sections and blocks of its Documents,
 // each with the name of its declaration; an id written twice fails the test.
