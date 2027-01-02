@@ -49,40 +49,10 @@ type ElementPropertiesInput struct {
 // ElementOperationInput names an element, an operation of its metaclass and the arguments.
 type ElementOperationInput struct {
 	ModelInput
-	ElementID string                   `json:"elementId" jsonschema:"the element the operation is invoked on, named as element_properties names one"`
-	Operation string                   `json:"operation" jsonschema:"the operation's KerML/SysML specification name, as specializes, inheritedMemberships, allSupertypes, resolve, directionOf, isSubactionUsage"`
-	Arguments []OperationArgumentInput `json:"arguments,omitempty" jsonschema:"the arguments by parameter name; an omitted element, string or enumeration parameter is null and an omitted collection empty, a Boolean or Integer parameter must be given"`
-	Lookup    string                   `json:"lookup,omitempty" jsonschema:"what elementId is, as element_properties reads lookup"`
-}
-
-// OperationArgumentInput is one parameter's value; exactly one of the value lists is given.
-type OperationArgumentInput struct {
-	Name     string   `json:"name" jsonschema:"the parameter's specification name, as supertype, excludedTypes, excludeImplied"`
-	Elements []string `json:"elements,omitempty" jsonschema:"element values, each a qualified name or the id an earlier answer's element value carried"`
-	Strings  []string `json:"strings,omitempty" jsonschema:"String values, or enumeration literals as public, in, out"`
-	Booleans []bool   `json:"booleans,omitempty" jsonschema:"Boolean values"`
-	Integers []int64  `json:"integers,omitempty" jsonschema:"Integer values; an unbounded upper bound (*) is -1"`
-}
-
-func operationArguments(in []OperationArgumentInput) []*pb.ElementOperationArgument {
-	out := make([]*pb.ElementOperationArgument, 0, len(in))
-	for _, argument := range in {
-		values := make([]*pb.ElementPropertyValue, 0, len(argument.Elements)+len(argument.Strings)+len(argument.Booleans)+len(argument.Integers))
-		for _, id := range argument.Elements {
-			values = append(values, &pb.ElementPropertyValue{Value: &pb.ElementPropertyValue_Element{Element: &pb.ElementRef{Id: id}}})
-		}
-		for _, text := range argument.Strings {
-			values = append(values, &pb.ElementPropertyValue{Value: &pb.ElementPropertyValue_StringValue{StringValue: text}})
-		}
-		for _, flag := range argument.Booleans {
-			values = append(values, &pb.ElementPropertyValue{Value: &pb.ElementPropertyValue_BoolValue{BoolValue: flag}})
-		}
-		for _, number := range argument.Integers {
-			values = append(values, &pb.ElementPropertyValue{Value: &pb.ElementPropertyValue_IntValue{IntValue: number}})
-		}
-		out = append(out, &pb.ElementOperationArgument{Name: argument.Name, Values: values})
-	}
-	return out
+	ElementID string           `json:"elementId" jsonschema:"the element the operation is invoked on, named as element_properties names one"`
+	Operation string           `json:"operation" jsonschema:"the operation's KerML/SysML specification name, as specializes, inheritedMemberships, allSupertypes, resolve, directionOf, isSubactionUsage"`
+	Arguments []map[string]any `json:"arguments,omitempty" jsonschema:"the arguments by parameter name, each a protojson ElementOperationArgument {\"name\":parameter,\"values\":[value]} where a value is {\"element\":{\"id\":qualified name or reported id}}, {\"stringValue\":..} (also an enumeration literal, as public or in), {\"boolValue\":..} or {\"intValue\":\"..\"} (an unbounded upper bound * is -1); an omitted element, string or enumeration parameter is null and an omitted collection empty, a Boolean or Integer parameter must be given"`
+	Lookup    string           `json:"lookup,omitempty" jsonschema:"what elementId is, as element_properties reads lookup"`
 }
 
 func elementOperationText(resp *pb.InvokeElementOperationResponse) string {
@@ -229,14 +199,14 @@ func (g *group) registerParse(s *mcp.Server) {
 		if err != nil {
 			return nil, nil, err
 		}
-		lookup, err := lookupKind(in.Lookup)
-		if err != nil {
+		if _, err := lookupKind(in.Lookup); err != nil {
 			return nil, nil, err
 		}
-		resp, err := g.svc.InvokeElementOperation(ctx, &pb.InvokeElementOperationRequest{
-			ModelHash: m.hash, ElementId: in.ElementID, Operation: in.Operation, Arguments: operationArguments(in.Arguments),
-			Lookup: lookup,
-		})
+		req := &pb.InvokeElementOperationRequest{}
+		if err := unmarshal(in, m.hash, req); err != nil {
+			return nil, nil, err
+		}
+		resp, err := g.svc.InvokeElementOperation(ctx, req)
 		if err != nil {
 			return nil, nil, toolError(err)
 		}

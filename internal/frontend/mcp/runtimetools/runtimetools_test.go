@@ -428,7 +428,7 @@ func TestElementOperationInvokesAnOperationBySpecName(t *testing.T) {
 	var resp pb.InvokeElementOperationResponse
 	_, out := h.ok("element_operation", map[string]any{
 		"paths": []string{"demo.sysml"}, "elementId": "Demo::sedan", "operation": "specializes",
-		"arguments": []map[string]any{{"name": "supertype", "elements": []string{"Demo::Vehicle"}}},
+		"arguments": []map[string]any{{"name": "supertype", "values": []map[string]any{{"element": map[string]any{"id": "Demo::Vehicle"}}}}},
 	}, &resp)
 	if resp.GetElement().GetMetaclass() != "PartUsage" || !strings.Contains(out, "PartUsage Demo::sedan (") {
 		t.Errorf("element = %v\n%s", resp.GetElement(), out)
