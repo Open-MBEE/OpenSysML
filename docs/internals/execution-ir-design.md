@@ -830,8 +830,8 @@ where a record gives an id and the id is turned back into the declaration (`Decl
 the list does not cover (`Transfer`, `FeatureFlow`, `BehaviorOrder`), so
 a handle leaving the list does not mean a decoded document could serve its reader. What the
 runtime reads is measured over its type-checked production files and may only fall
-(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,177 references to the tree in 103
-production files, 94 reads of a tree node from lowering and 3,591 expressions holding one. `develop` before the
+(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,147 references to the tree in 101
+production files, 91 reads of a tree node from lowering and 3,513 expressions holding one. `develop` before the
 state executor named its states by id stood at 2,233 references in 126 files and 623 reads.
 Progress is stated in those four figures, with the handle count beside them.
 
@@ -846,6 +846,7 @@ between build machines, so a row compares only with the rows beside it:
 | Library and quantity operator tables keyed by the IR's operator | 16,241,845 | 1,097 |
 | A terminate's target resolved at lowering | 16,244,651 | 2,806 |
 | Directions and declaration kinds as IR values | 16,244,630 | -21 |
+| Terminate actions carried by vertex reference in the state executor | 16,245,604 | 974 |
 
 A footprint names what a move touches without the tree: the node whose pin a place is and the
 joins and merges a move converges on are `FlowNode`s (a flow and a node id in it), and the state
