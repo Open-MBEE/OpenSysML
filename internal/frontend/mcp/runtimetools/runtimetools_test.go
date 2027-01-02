@@ -306,7 +306,7 @@ func TestEveryToolTakingAModelTakesPathsAndSources(t *testing.T) {
 		t.Errorf("%d tools take a model, want the model tools: %v", modelTools, names)
 	}
 	slices.Sort(names)
-	want := []string{"apply_edits", "check_behavior", "compare_results", "convert", "diagnostics", "element_properties", "evaluate", "evaluate_calc", "execute_action", "execute_state", "explain_diagnostic", "export_graphs", "get_instance", "import_data", "import_model_diagram", "instance_paths", "instantiate", "list_engines", "migrate", "parse", "query", "record_run", "reference_lookup", "reference_releases", "reference_search", "render_model_document", "render_model_view", "run_analysis", "run_document_query", "run_runs", "run_sweep", "self_check", "server_info", "symbol", "validate_instance", "verify_constraint", "verify_requirement", "verify_satisfaction"}
+	want := []string{"apply_edits", "check_behavior", "compare_results", "convert", "diagnostics", "element_operation", "element_properties", "evaluate", "evaluate_calc", "execute_action", "execute_state", "explain_diagnostic", "export_graphs", "get_instance", "import_data", "import_model_diagram", "instance_paths", "instantiate", "list_engines", "migrate", "parse", "query", "record_run", "reference_lookup", "reference_releases", "reference_search", "render_model_document", "render_model_view", "run_analysis", "run_document_query", "run_runs", "run_sweep", "self_check", "server_info", "symbol", "validate_instance", "verify_constraint", "verify_requirement", "verify_satisfaction"}
 	if !slices.Equal(names, want) {
 		t.Errorf("tools = %v, want %v", names, want)
 	}
@@ -418,6 +418,31 @@ func TestElementPropertiesReadsAnElementBySpecName(t *testing.T) {
 	}
 	hash := h.parse()
 	_, out = h.ok("element_properties", map[string]any{"modelHash": hash, "elementId": "Demo::Nowhere"}, &resp)
+	if resp.GetError() == "" || !strings.HasPrefix(out, "error: ") {
+		t.Errorf("unknown element: %v\n%s", resp.GetError(), out)
+	}
+}
+
+func TestElementOperationInvokesAnOperationBySpecName(t *testing.T) {
+	h := attach(t, newService(t))
+	var resp pb.InvokeElementOperationResponse
+	_, out := h.ok("element_operation", map[string]any{
+		"paths": []string{"demo.sysml"}, "elementId": "Demo::sedan", "operation": "specializes",
+		"arguments": []map[string]any{{"name": "supertype", "values": []map[string]any{{"element": map[string]any{"id": "Demo::Vehicle"}}}}},
+	}, &resp)
+	if resp.GetElement().GetMetaclass() != "PartUsage" || !strings.Contains(out, "PartUsage Demo::sedan (") {
+		t.Errorf("element = %v\n%s", resp.GetElement(), out)
+	}
+	result := resp.GetResult()
+	if result.GetDefiningClass() != "Type" || len(result.GetValues()) != 1 || !result.GetValues()[0].GetBoolValue() || !strings.Contains(out, "specializes() = true\n") {
+		t.Errorf("specializes = %v\n%s", result, out)
+	}
+	hash := h.parse()
+	_, out = h.ok("element_operation", map[string]any{"modelHash": hash, "elementId": "Demo::sedan", "operation": "nowhere"}, &resp)
+	if resp.GetResult().GetUnsupported() == "" || !strings.Contains(out, "nowhere(): unsupported: ") {
+		t.Errorf("nowhere = %v\n%s", resp.GetResult(), out)
+	}
+	_, out = h.ok("element_operation", map[string]any{"modelHash": hash, "elementId": "Demo::Nowhere", "operation": "allSupertypes"}, &resp)
 	if resp.GetError() == "" || !strings.HasPrefix(out, "error: ") {
 		t.Errorf("unknown element: %v\n%s", resp.GetError(), out)
 	}

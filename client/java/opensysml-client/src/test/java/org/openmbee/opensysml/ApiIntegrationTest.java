@@ -2667,6 +2667,63 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void invokesMetamodelOperationsByTheirSpecificationNames() {
+    assertTrue(connection.capabilities().has(Capabilities.ELEMENT_OPERATIONS));
+    Model model = connection.parse(PROPERTIES);
+    OperationResult specializes =
+        model.invokeOperation(
+            "EP::Pair", "specializes", OperationResult.Argument.elements("supertype", "EP::Unit"));
+    assertTrue(specializes.supported());
+    assertEquals("Type", specializes.definingClass());
+    assertEquals("PartDefinition", specializes.element().metaclass());
+    assertEquals(
+        Optional.of(new ElementProperties.PropertyValue.Bool(true)), specializes.value());
+
+    OperationResult supertypes =
+        model.invokeOperation(Lookup.QUALIFIED_NAME, "EP::Pair", "allSupertypes");
+    assertTrue(supertypes.many());
+    List<String> names = supertypes.elements().stream().map(ElementRef::qualifiedName).toList();
+    assertTrue(names.containsAll(List.of("EP::Pair", "EP::Unit", "Parts::Part")), names.toString());
+    ElementRef unit =
+        supertypes.elements().stream()
+            .filter(element -> element.qualifiedName().equals("EP::Unit"))
+            .findFirst()
+            .orElseThrow();
+    assertEquals(
+        Optional.of(new ElementProperties.PropertyValue.Bool(true)),
+        model
+            .invokeOperation(
+                "EP::Pair", "specializes", OperationResult.Argument.elements("supertype", unit.id()))
+            .value());
+
+    assertEquals(
+        Optional.of(new ElementProperties.PropertyValue.Text("out")),
+        model
+            .invokeOperation(
+                "EP::CmdPort",
+                "directionOf",
+                OperationResult.Argument.elements("feature", "EP::CmdPort::cmd"))
+            .value());
+    assertFalse(
+        model
+            .invokeOperation(
+                "EP::Pair",
+                "inheritedMemberships",
+                OperationResult.Argument.bool("excludeImplied", false))
+            .elements()
+            .isEmpty());
+
+    OperationResult undeclared = model.invokeOperation("EP::Pair", "isSubactionUsage");
+    assertFalse(undeclared.supported());
+    assertTrue(undeclared.unsupported().contains("isSubactionUsage"));
+    assertTrue(undeclared.values().isEmpty() && undeclared.value().isEmpty());
+    assertTrue(
+        model.invokeOperation("EP::Pair", "inheritedMemberships").unsupported().contains("excludeImplied"));
+    assertThrows(
+        SymbolNotFoundException.class, () -> model.invokeOperation("EP::Nowhere", "allSupertypes"));
+  }
+
+  @Test
   void readsAnElementsPropertiesBySpecificationNameAndAcceptsTheIdsBack() {
     assertTrue(connection.capabilities().has(Capabilities.ELEMENT_PROPERTIES));
     Model model = connection.parse(PROPERTIES);
@@ -2991,6 +3048,11 @@ class ApiIntegrationTest {
       assertEquals(
           Capabilities.ELEMENT_PROPERTIES,
           assertThrows(CapabilityException.class, () -> model.elementProperties("Demo::m"))
+              .capability());
+      assertEquals(
+          Capabilities.ELEMENT_OPERATIONS,
+          assertThrows(
+                  CapabilityException.class, () -> model.invokeOperation("Demo::m", "allSupertypes"))
               .capability());
       assertEquals(
           Capabilities.ELEMENT_PROPERTIES,

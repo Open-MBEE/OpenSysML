@@ -34,6 +34,7 @@ car.inheritedMembers();                      // the inherited ones: `inheritedFr
 car.withheldLibraryMembers;                  // standard-library members counted, not listed, until
 await car.withLibraryMembers();              // ... fetched again with them listed
 await model.elementProperties("Demo::Car", "inheritedFeature"); // metamodel properties by spec name
+await model.invokeOperation("Demo::Car", "specializes", { supertype: "Demo::Vehicle" }); // metamodel operations by spec name
 
 const tree = await model.instantiate("Demo::Car");
 const wheels = tree.get("wheels");           // a FeatureValue union
@@ -49,7 +50,8 @@ await model.getInstance(wheel!.id);          // fetch that held object and its r
 ```
 
 `members`, `withLibraryMembers()` and `includeLibraryMembers` need the `symbol_members`
-capability, `elementProperties` needs `element_properties` and `instancePaths` needs
+capability, `elementProperties` needs `element_properties`, `invokeOperation` needs
+`element_operations` and `instancePaths` needs
 `instance_paths`; each is refused with a `MissingCapabilityError` before asking a service
 that lacks it, and a symbol from a service without `symbol_members` enumerates no members
 (its `childIds` still name the owned ones).

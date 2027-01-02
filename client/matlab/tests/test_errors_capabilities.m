@@ -68,6 +68,15 @@ function test_errors_capabilities()
     err = opensysml.lastError();
     assert_equal(err.details.capability, 'element_properties', 'elementProperties capability gate');
     expect_error(@() opensysml.elementProperties(queryOnly, ''), 'opensysml:argument');
+    assert_equal(caps.elementOperations, 'element_operations', 'elementOperations capability');
+    expect_error(@() queryOnly.invokeOperation('Demo::Pair', 'allSupertypes'), 'opensysml:missingCapability');
+    err = opensysml.lastError();
+    assert_equal(err.details.capability, 'element_operations', 'invokeOperation capability gate');
+    expect_error(@() opensysml.invokeOperation(queryOnly, '', 'allSupertypes'), 'opensysml:argument');
+    expect_error(@() opensysml.invokeOperation(queryOnly, 'Demo::Pair', ''), 'opensysml:argument');
+    expect_error(@() opensysml.invokeOperation(queryOnly, 'Demo::Pair', 'specializes', 'supertype'), 'opensysml:argument');
+    expect_error(@() opensysml.invokeOperation(queryOnly, 'Demo::Pair', 'specializes', 'supertype', @sin), 'opensysml:argument');
+    expect_error(@() opensysml.invokeOperation(queryOnly, 'Demo::Pair', 'specializes', '', 'Demo::Unit'), 'opensysml:argument');
     assert_equal(caps.elementPropertiesImplied, 'element_properties_implied', 'implied relationships capability');
     written = opensysml.external('127.0.0.1:1');
     written.primeServerInfo(struct('version', 'v1', 'capabilities', {{'element_properties'}}));

@@ -644,6 +644,15 @@ class TestModelRuntimeCalls:
         assert self._model(client).instantiate("Demo::Vehicle") == "instance"
         client.instantiate.assert_called_once_with("Demo::Vehicle", "hash1")
 
+    def test_invoke_operation_passes_the_models_hash_and_arguments(self):
+        client = Mock()
+        client.invoke_element_operation.return_value = "result"
+
+        model = self._model(client)
+        assert model.invoke_operation("specializes", "Demo::Leaf", supertype="Demo::Base") == "result"
+        client.invoke_element_operation.assert_called_once_with(
+            "hash1", "specializes", "Demo::Leaf", {"supertype": "Demo::Base"}, name=None, id=None)
+
     def test_execute_action_passes_the_models_hash_and_inputs(self):
         client = Mock()
         client.execute_action.return_value = {"result": 15}
@@ -681,12 +690,14 @@ class TestModelRuntimeCalls:
 #: Connection calls whose model-level counterpart is named differently:
 #: get_symbol is the raw protobuf lookup behind Model.get and model[name], and
 #: apply_edits is the call Model.edit()'s editor makes; get_element_properties
-#: is Model.element_properties, named for what it answers.
+#: is Model.element_properties, named for what it answers, and
+#: invoke_element_operation is Model.invoke_operation, the element being an argument.
 MODEL_LEVEL_ALIASES = {
     "get_symbol": "get",
     "apply_edits": "edit",
     "diagnostics": "refresh_diagnostics",
     "get_element_properties": "element_properties",
+    "invoke_element_operation": "invoke_operation",
 }
 
 

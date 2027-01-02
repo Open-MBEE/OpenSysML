@@ -90,6 +90,7 @@ borrows it. Each method below is one RPC:
 | --- | --- | --- |
 | Symbols | `SymbolAsync`, `FindSymbolAsync`, `FindAsync`, `LookupAsync` | `Symbol`, or null from the `Find` forms |
 | Element properties | `ElementPropertiesAsync` | `ElementProperties` |
+| Metamodel operations | `InvokeOperationAsync` | `OperationResult` |
 | Diagnostics | `GetDiagnosticsAsync` | `ValueList<Diagnostic>`, under a lint selection |
 | Expressions | `EvalAsync`, `EvaluateAsync` | `Value`; `Evaluation` keeps its diagnostics |
 | Objects | `InstantiateAsync`, `InstancePathsAsync`, `InstancePathsAtAsync` | `Instantiation`, `InstancePaths` |
@@ -133,7 +134,11 @@ flags (null where the metaclass has none), the `DeclaredValue` and the owned `An
 (`Feature::type`), beside the typing as written. `ElementPropertiesAsync` reads an element's
 metamodel properties by specification name (`element_properties`), each an `ElementProperty` whose
 `Values` are `ElementPropertyValue` arms, an element among them an `ElementRef` whose `Id` it accepts
-back; `includeImplied: true` reads the implied relationships as elements too (`element_properties_implied`). An instantiated `Instance` says how it was reached, `ReachedBy`, and `InstancePathsAsync` (by
+back; `includeImplied: true` reads the implied relationships as elements too (`element_properties_implied`). `InvokeOperationAsync`
+evaluates an operation the metamodel declares on an element by its specification name (`specializes`,
+`allSupertypes`, `inheritedMemberships`, …; `element_operations`), its arguments `OperationArgument`s by
+parameter name (`OperationArgument.Elements("supertype", "Demo::Unit")`, `Boolean`, `Text`, `Whole`, `Real`); the
+`OperationResult` carries the `Values`, or in `Unsupported` why the operation has no answer, which does not throw. An instantiated `Instance` says how it was reached, `ReachedBy`, and `InstancePathsAsync` (by
 id) or `InstancePathsAtAsync` (by object path) lists every `InstancePath` to it (`instance_paths`).
 
 Each takes its own options class (`EvalOptions`, `RunOptions`, `CheckOptions`, `VerifyOptions`,

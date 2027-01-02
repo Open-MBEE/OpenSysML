@@ -13,6 +13,7 @@ from opensysml.diagnostic import Diagnostic
 from opensysml.check import CheckResult
 from opensysml.document import Graphs, RenderedView
 from opensysml.edit import Editor
+from opensysml.element_operations import merged_arguments
 from opensysml.errors import ModelError, ServiceError, SymbolNotFoundError
 from opensysml.proto import sysml_pb2
 from opensysml.query import TYPE_PRIMITIVE_CONSTRAINT
@@ -407,6 +408,50 @@ class Model:
             'spacecraft.sysml'
         """
         return Editor(self._hash, self.connection)
+
+    def invoke_operation(self, operation, element=None, arguments=None, *, name=None, id=None,
+                         **keywords):
+        """Evaluate an operation the KerML or SysML metamodel declares on one element.
+
+        The operation is named as the specification names it and evaluated by
+        the body the specification gives it, over the model with its implied
+        relationships included. See :mod:`opensysml.element_operations`.
+
+        Args:
+            operation (str): The specification name (``"specializes"``,
+                ``"allSupertypes"``, ``"inheritedMemberships"``, ``"resolve"``)
+            element (str, optional): The element, one string for either kind, as
+                :meth:`element_properties` reads it
+            arguments (Mapping[str, object], optional): The operation's
+                arguments by parameter name: an element (an ``ElementIdentity``,
+                a ``Symbol``, or a string holding its qualified name or id), a
+                ``bool``, an ``int``, a ``str``, or a list of them for a
+                collection. The only way to give a parameter the
+                specification names ``element``, ``name`` or ``id``, which as
+                keywords name the element
+            name (str, optional): The element's qualified name, never read as an id
+            id (str, optional): The element's id, never read as a name
+            **keywords: The same arguments as keywords, for every other
+                parameter name
+
+        Returns:
+            OperationResult: The returned values, or why there are none in
+            ``unsupported``
+
+        Raises:
+            MissingCapabilityError: If the service lacks ``element_operations``
+            SymbolNotFoundError: If the model has no such element
+            ValueError: Unless exactly one of ``element``, ``name`` and ``id`` is given
+            TypeError: If a parameter is given both in ``arguments`` and as a keyword
+
+        Example:
+            >>> model.invoke_operation("specializes", "Demo::Pair", supertype="Demo::Unit").value
+            True
+            >>> model.invoke_operation("resolveVisible", "Demo", {"name": "Pair"}).value
+            ElementIdentity(...)
+        """
+        return self._client.invoke_element_operation(
+            self._hash, operation, element, merged_arguments(arguments, keywords), name=name, id=id)
 
     def element_properties(self, element=None, *properties, name=None, id=None, include_implied=False):
         """Read the metamodel properties of one element by their specification names.

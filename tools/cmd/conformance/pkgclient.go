@@ -96,6 +96,8 @@ func (c *pkgClient) modelCall(method string) (pkgCall, bool) {
 		return c.query, true
 	case "GetElementProperties":
 		return c.getElementProperties, true
+	case "InvokeElementOperation":
+		return c.invokeElementOperation, true
 	case "ApplyEdits":
 		return c.applyEdits, true
 	}
@@ -1177,6 +1179,42 @@ func (c *pkgClient) getElementProperties(ctx context.Context, request protorefle
 	return response, nil
 }
 
+func (c *pkgClient) invokeElementOperation(ctx context.Context, request protoreflect.Message) (proto.Message, error) {
+	req := &pb.InvokeElementOperationRequest{}
+	if err := retype(request, req); err != nil {
+		return nil, err
+	}
+	if req.Lookup != pb.LookupKind_LOOKUP_KIND_UNSPECIFIED {
+		return nil, &uncoveredError{reason: "the public Go API invokes an operation on an element named by the legacy lookup only"}
+	}
+	arguments := make([]opensysml.OperationArgument, 0, len(req.Arguments))
+	for _, argument := range req.Arguments {
+		converted := opensysml.OperationArgument{Name: argument.Name}
+		for _, value := range argument.Values {
+			converted.Values = append(converted.Values, propertyValueFromProto(value))
+		}
+		arguments = append(arguments, converted)
+	}
+	result, err := c.api.InvokeOperation(ctx, c.model(req.ModelHash), req.ElementId, req.Operation, arguments...)
+	var failure *opensysml.FailureError
+	if errors.As(err, &failure) {
+		return &pb.InvokeElementOperationResponse{Error: failure.Message}, nil
+	}
+	if err != nil {
+		return nil, apiError(err)
+	}
+	response := &pb.InvokeElementOperationResponse{
+		Element: elementRefToProto(result.Element),
+		Result: &pb.ElementOperationResult{
+			Name: result.Name, DefiningClass: result.DefiningClass, Many: result.Many, Unsupported: result.Unsupported,
+		},
+	}
+	for _, value := range result.Values {
+		response.Result.Values = append(response.Result.Values, propertyValueToProto(value))
+	}
+	return response, nil
+}
+
 func elementPropertyToProto(property opensysml.ElementProperty) *pb.ElementProperty {
 	converted := &pb.ElementProperty{
 		Name:          property.Name,
@@ -1221,6 +1259,26 @@ func propertyValueToProto(value opensysml.PropertyValue) *pb.ElementPropertyValu
 		return &pb.ElementPropertyValue{Value: &pb.ElementPropertyValue_Number{Number: *value.Number}}
 	}
 	return &pb.ElementPropertyValue{}
+}
+
+func propertyValueFromProto(value *pb.ElementPropertyValue) opensysml.PropertyValue {
+	switch v := value.GetValue().(type) {
+	case *pb.ElementPropertyValue_Element:
+		return opensysml.PropertyValue{Element: &opensysml.ElementRef{
+			ID: v.Element.GetId(), QualifiedName: v.Element.GetQualifiedName(), Metaclass: v.Element.GetMetaclass(),
+		}}
+	case *pb.ElementPropertyValue_StringValue:
+		return opensysml.PropertyValue{String: &v.StringValue}
+	case *pb.ElementPropertyValue_BoolValue:
+		return opensysml.PropertyValue{Bool: &v.BoolValue}
+	case *pb.ElementPropertyValue_IntValue:
+		return opensysml.PropertyValue{Int: &v.IntValue}
+	case *pb.ElementPropertyValue_RealValue:
+		return opensysml.PropertyValue{Real: &v.RealValue}
+	case *pb.ElementPropertyValue_Number:
+		return opensysml.PropertyValue{Number: &v.Number}
+	}
+	return opensysml.PropertyValue{}
 }
 
 func (c *pkgClient) runDocumentQuery(ctx context.Context, request protoreflect.Message) (proto.Message, error) {

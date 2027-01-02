@@ -34,6 +34,7 @@ try (Connection connection = Connection.open()) {      // starts a private sysml
   vehicle.members();                                   // every member, own and inherited, with its provenance
   model.symbol("Demo::Vehicle", SymbolOptions.defaults().withLibraryMembers(true));
   ElementProperties read = model.elementProperties("Demo::Vehicle", "inheritedFeature");
+  OperationResult supertypes = model.invokeOperation("Demo::Vehicle", "allSupertypes");
   Instantiation built = model.instantiate("Demo::Vehicle");
   Instance engine = built.reachable().get(1);
   engine.reachedBy();                                  // owner, feature, index and path from the root

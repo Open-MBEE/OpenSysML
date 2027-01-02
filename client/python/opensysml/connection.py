@@ -19,6 +19,7 @@ from opensysml.model import Model
 from opensysml.action_run import ActionOutputs
 from opensysml.binary import ensure_binary, resolve_latest_version
 from opensysml.capabilities import (
+    CAPABILITY_ELEMENT_OPERATIONS,
     CAPABILITY_ELEMENT_PROPERTIES,
     CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
     CAPABILITY_INLINE_DOCUMENT_QUERY,
@@ -158,6 +159,7 @@ from opensysml.errors import (
     from_rpc_error,
     translate_rpc_errors,
 )
+from opensysml.element_operations import operation_arguments, operation_result_of
 from opensysml.element_properties import ExcludedDocument, element_properties_of
 from opensysml.query import QueryError, build_query, elements_of
 from opensysml.sources import (
@@ -2654,6 +2656,64 @@ class Connection:
                 excluded_documents=[(d.document, d.error) for d in response.excluded_documents],
             )
         return element_properties_of(response)
+
+    def invoke_element_operation(self, model_hash, operation, element=None, arguments=None, *,
+                                 name=None, id=None):
+        """Evaluate an operation the metamodel declares on one element, by its specification name.
+
+        See :mod:`opensysml.element_operations`. The operation is evaluated by
+        the body the KerML or SysML specification gives it, over the model with
+        its implied relationships included.
+
+        Args:
+            model_hash (str): Hash of the loaded model
+            operation (str): The operation's specification name
+                (``"specializes"``, ``"inheritedMemberships"``)
+            element (str, optional): The element, one string for either kind,
+                read as :meth:`get_element_properties` reads it
+            arguments (Mapping[str, object], optional): Argument values by
+                parameter name: an element (an ``ElementIdentity``, a ``Symbol``,
+                or a string holding its qualified name or id), a ``bool``, an
+                ``int``, a ``str``, or a list of them for a collection; ``None``
+                leaves a parameter null
+            name (str, optional): The element's qualified name, never read as an id
+            id (str, optional): The element's id, never read as a name
+
+        Returns:
+            OperationResult: The returned values, or why there are none in
+            ``unsupported``
+
+        Raises:
+            MissingCapabilityError: If the service lacks ``element_operations``
+            SymbolNotFoundError: If the model has no such element
+            ConversionError: If the element or an argument's element cannot be read
+            ModelNotFoundError: If the model is no longer cached
+            ValueError: Unless exactly one of ``element``, ``name`` and ``id`` is given
+        """
+        asked = _one_lookup("element", element, name, id)
+        require(
+            self.server_info(),
+            CAPABILITY_ELEMENT_OPERATIONS,
+            upgrade_remedy(CAPABILITY_ELEMENT_OPERATIONS),
+        )
+        request = sysml_pb2.InvokeElementOperationRequest(
+            model_hash=model_hash, element_id=asked, operation=operation,
+            arguments=operation_arguments(arguments or {}),
+        )
+        if element is None and self.server_info().has(CAPABILITY_SYMBOL_LOOKUP_KIND):
+            request.lookup = _lookup_kind(name)
+        with translate_rpc_errors(
+            unimplemented=self._capability_refusal((CAPABILITY_ELEMENT_OPERATIONS,))
+        ):
+            response = self._stub.InvokeElementOperation(request)
+        if response.error:
+            if response.error.startswith("element not found"):
+                raise SymbolNotFoundError(asked)
+            raise ConversionError(
+                response.error,
+                excluded_documents=[(d.document, d.error) for d in response.excluded_documents],
+            )
+        return operation_result_of(response)
 
     def run_document_query(self, model_hash, query_id=None, bindings=None, inline_query=None,
                            as_view=False):

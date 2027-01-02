@@ -226,6 +226,13 @@ package OpenSysMLUnits {
         attribute :>> goPackage = "internal/translate/elementids";
     }
 
+    part def MetamodelOperations :> CodeUnit {
+        doc /* Evaluates the operations the KerML and SysML metamodels declare, by their specified
+         * bodies, over a model read through its specification-named properties.
+         */
+        attribute :>> goPackage = "internal/translate/metaops";
+    }
+
     part def FileNamer :> CodeUnit {
         doc /* Fits the file names derived from qualified names into what every common filesystem
          * takes, and keeps a set of them apart.

@@ -15,6 +15,7 @@ use crate::domain::{
     ElementRead, InstancePaths, Instantiation, Lookup, Model, Symbol, SymbolOptions, Value,
 };
 use crate::edit::Editor;
+use crate::element_operations::{OperationArgument, OperationResult};
 use crate::element_properties::ElementProperties;
 use crate::error::Error;
 use crate::operations::{
@@ -168,6 +169,27 @@ impl Model {
     ) -> Result<ElementProperties, Error> {
         self.connection
             .element_properties_read(self.hash(), element, read, properties)
+    }
+    /// Evaluate one operation the metamodel declares on an element, by its specification name.
+    pub fn invoke_operation(
+        &self,
+        element: &str,
+        operation: &str,
+        arguments: &[OperationArgument],
+    ) -> Result<OperationResult, Error> {
+        self.connection
+            .invoke_operation(self.hash(), element, operation, arguments)
+    }
+    /// Evaluate one metamodel operation on the element `element` names as the stated kind.
+    pub fn invoke_operation_of(
+        &self,
+        element: &str,
+        lookup: Lookup,
+        operation: &str,
+        arguments: &[OperationArgument],
+    ) -> Result<OperationResult, Error> {
+        self.connection
+            .invoke_operation_of(self.hash(), element, lookup, operation, arguments)
     }
     /// Select elements with OSLC Query 3.0 parameter text.
     pub fn query_oslc(&self, oslc: &str) -> Result<Vec<QueryElement>, Error> {

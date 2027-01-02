@@ -1554,6 +1554,21 @@ mod tests {
     }
 
     #[test]
+    fn an_operation_is_refused_without_the_operations_capability() {
+        let connection = advertising(&[CAPABILITY_ELEMENT_PROPERTIES_IMPLIED]);
+        let error = connection
+            .invoke_operation("hash", "P::A", "allSupertypes", &[])
+            .expect_err("an operation needs element_operations");
+        let Error::MissingCapability { capability, .. } = error else {
+            panic!("{error:?}");
+        };
+        assert_eq!(
+            capability,
+            crate::capabilities::CAPABILITY_ELEMENT_OPERATIONS
+        );
+    }
+
+    #[test]
     fn implied_properties_on_a_symbol_are_refused_without_the_implied_capability() {
         let connection = advertising(&[CAPABILITY_SYMBOL_DERIVED_READS]);
         let error = connection

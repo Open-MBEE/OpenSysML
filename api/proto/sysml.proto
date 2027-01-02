@@ -123,6 +123,9 @@ service SysMLService {
   // element form (Convert to api-json) spells them, without converting the
   // whole model. Reported as the "element_properties" capability.
   rpc GetElementProperties(GetElementPropertiesRequest) returns (GetElementPropertiesResponse);
+  // Evaluate one operation the metamodel declares on an element, by its specification name
+  // (Type::specializes), with implied relationships included. Capability "element_operations".
+  rpc InvokeElementOperation(InvokeElementOperationRequest) returns (InvokeElementOperationResponse);
 
   // Run a document query named by query_id or written in inline_query as typed rows, the answer
   // the REPL's %run-query gives; capabilities "document_query" and "inline_document_query".
@@ -1202,6 +1205,58 @@ message ElementPropertyValue {
     // A number beyond int64 and float64, in decimal.
     string number = 6;
   }
+}
+
+// InvokeElementOperationRequest names one element of a parsed model, an operation its
+// metaclass declares and the operation's arguments.
+message InvokeElementOperationRequest {
+  string model_hash = 1;
+  // The element the operation is invoked on, as GetElementPropertiesRequest.element_id names it.
+  string element_id = 2;
+  // What element_id is, as GetElementPropertiesRequest.lookup states it.
+  LookupKind lookup = 3;
+  // The operation's specification name ("inheritedMemberships"), as the element's metaclass
+  // declares or inherits it.
+  string operation = 4;
+  // The arguments by parameter name. An omitted element, string or enumeration parameter is
+  // null, an omitted collection empty; a Boolean or Integer parameter must be given.
+  repeated ElementOperationArgument arguments = 5;
+}
+
+// ElementOperationArgument is the value of one parameter of an operation.
+message ElementOperationArgument {
+  // The parameter's specification name ("excludedTypes").
+  string name = 1;
+  // The values. An element is an ElementRef id or qualified_name, or a string holding either;
+  // an enumeration literal ("public") is a string and an UnlimitedNatural `*` the integer -1.
+  repeated ElementPropertyValue values = 2;
+}
+
+// InvokeElementOperationResponse is the operation's result over the element.
+message InvokeElementOperationResponse {
+  ElementRef element = 1;
+  ElementOperationResult result = 2;
+  // Why there is no answer: the model, the element or an argument's element was not found, or
+  // the element belongs to an excluded document.
+  string error = 3;
+  // The documents the model is read without, as GetElementPropertiesResponse.excluded_documents.
+  repeated ExcludedDocument excluded_documents = 4;
+}
+
+// ElementOperationResult is what an operation returned.
+message ElementOperationResult {
+  // The specification name ("inheritedMemberships").
+  string name = 1;
+  // The metaclass declaring the operation ("Type"); empty when the element's metaclass
+  // declares no such operation.
+  string defining_class = 2;
+  // Whether the operation returns a collection; otherwise it has at most one value.
+  bool many = 3;
+  // The returned values in order; none for an empty collection or null.
+  repeated ElementPropertyValue values = 4;
+  // Set when the operation has no answer: the metaclass declares no such operation, the
+  // arguments do not fit its parameters, or OpenSysML cannot evaluate it here (and why).
+  string unsupported = 5;
 }
 
 // DiagnosticsRequest gets all diagnostics for a model

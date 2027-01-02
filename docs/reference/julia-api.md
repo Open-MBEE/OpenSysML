@@ -218,6 +218,31 @@ the reason when the property has no answer. `property_elements`, `property_value
 `include_implied=true` reads the model with its implied relationships included as elements,
 and also requires `element_properties_implied` (`CAPABILITY_ELEMENT_PROPERTIES_IMPLIED`).
 
+## Metamodel operations by specification name
+
+`invoke_operation(model, element, operation, arguments...)` evaluates an operation the KerML
+or SysML metamodel declares on an element, by its specification name (`specializes`,
+`allSupertypes`, `inheritedMemberships`, `resolve`, `directionOf`, …) and by the body the
+specification gives it, over the model with its implied relationships included. The element
+and `lookup` are as `element_properties` takes them. Each argument is a pair from a
+parameter's specification name to its value: an `ElementIdentity`, a string (for an element
+parameter a qualified name or an id), a `Bool`, an integer, a real, a collection of those for
+a collection parameter, or `nothing` for none:
+
+```julia
+invoke_operation(model, "Demo::Pair", "specializes", "supertype" => "Demo::Unit") |> property_value  # true
+supertypes = invoke_operation(model, "Demo::Pair", "allSupertypes")
+[e.qualified_name for e in property_elements(supertypes)]
+```
+
+The answer is an `OperationResult`: its `element`, the operation's `name` and
+`defining_class`, `many`, `values` (as an `ElementProperty` carries them), `unsupported` and
+`excluded_documents`. An operation that cannot be answered — the element's metaclass declares
+none of that name, the arguments do not fit its parameters, or OpenSysML cannot evaluate it
+for the element — says why in `unsupported` (`is_answered` is false) and does not throw.
+Requires the `element_operations` capability (`CAPABILITY_ELEMENT_OPERATIONS`); a service
+without it is refused before the call.
+
 ## Queries, documents, and conversion
 
 `build_query(; scope, select, where, order_by)` constructs a standard query

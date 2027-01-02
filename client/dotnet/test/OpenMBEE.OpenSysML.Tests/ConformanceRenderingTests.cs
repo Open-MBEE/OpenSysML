@@ -244,6 +244,25 @@ internal static class CompleteWire
         Generation = 7,
     };
 
+    /// <summary>An operation's result with every fact set.</summary>
+    internal static Wire.InvokeElementOperationResponse OperationResult { get; } = new()
+    {
+        Element = new Wire.ElementRef { Id = "e-pair", QualifiedName = "Demo::Pair", Metaclass = "PartDefinition" },
+        Result = new Wire.ElementOperationResult
+        {
+            Name = "allSupertypes",
+            DefiningClass = "Type",
+            Many = true,
+            Values =
+            {
+                new Wire.ElementPropertyValue { Element = new Wire.ElementRef { Id = "e-unit", QualifiedName = "Demo::Unit", Metaclass = "PartDefinition" } },
+                new Wire.ElementPropertyValue { BoolValue = true },
+            },
+            Unsupported = "why",
+        },
+        ExcludedDocuments = { new Wire.ExcludedDocument { Document = "broken.sysml", Error = "broken.sysml:1:1: syntax error" } },
+    };
+
     /// <summary>An element's properties with every fact set, a value of every arm among them.</summary>
     internal static Wire.GetElementPropertiesResponse ElementProperties { get; } = new()
     {
@@ -486,6 +505,18 @@ public sealed class ConformanceRenderingTests
 
         Assert.Equal(CompleteWire.Instance, Rendering.Instance(ModelWire.Instance(CompleteWire.Instance, CompleteWire.Method, "instance")));
         Assert.Equal(bare, Rendering.Instance(ModelWire.Instance(bare, CompleteWire.Method, "instance")));
+    }
+
+    [Fact]
+    public void AnOperationsResultIsRenderedWithEveryFact()
+    {
+        var bare = new Wire.InvokeElementOperationResponse { Element = new Wire.ElementRef { Id = "x" }, Result = new Wire.ElementOperationResult() };
+        var reachable = CompleteWire.ReachableFields(Wire.InvokeElementOperationResponse.Descriptor);
+        var set = CompleteWire.SetFields([CompleteWire.OperationResult, CompleteWire.ElementProperties, new Wire.InvokeElementOperationResponse { Error = "e" }]);
+
+        Assert.Equal([], reachable.Except(set, StringComparer.Ordinal).ToArray());
+        Assert.Equal(CompleteWire.OperationResult, Rendering.OperationResult(ModelWire.OperationResult(CompleteWire.OperationResult, CompleteWire.Method)));
+        Assert.Equal(bare, Rendering.OperationResult(ModelWire.OperationResult(bare, CompleteWire.Method)));
     }
 
     [Fact]

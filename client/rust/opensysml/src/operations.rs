@@ -7,22 +7,22 @@ use crate::capabilities::{
     CAPABILITY_COMPARE_RESULTS, CAPABILITY_COMPLEX_VALUES, CAPABILITY_CONVERT,
     CAPABILITY_CONVERT_CHECK_DIAGNOSTICS, CAPABILITY_CONVERT_COMPACT, CAPABILITY_CONVERT_DOCUMENTS,
     CAPABILITY_CONVERT_INHERITED_MEMBERS, CAPABILITY_CONVERT_LIBRARY_STUBS,
-    CAPABILITY_CONVERT_PROJECTION, CAPABILITY_DOCUMENT_QUERY, CAPABILITY_ELEMENT_PROPERTIES,
-    CAPABILITY_ELEMENT_PROPERTIES_IMPLIED, CAPABILITY_ENGINES, CAPABILITY_ENUM_VALUES,
-    CAPABILITY_EXPORT_GRAPHS, CAPABILITY_FUNCTION_VALUES, CAPABILITY_IMPORT_DATA,
-    CAPABILITY_IMPORT_DIAGRAM, CAPABILITY_IMPORT_DIAGRAM_STRUCTURE, CAPABILITY_INFINITY_VALUE,
-    CAPABILITY_INLINE_DOCUMENT_QUERY, CAPABILITY_INLINE_LANGUAGE, CAPABILITY_MEASUREMENT_REFS,
-    CAPABILITY_METAOBJECT_VALUES, CAPABILITY_MIGRATE, CAPABILITY_MIGRATE_PROJECT_ID,
-    CAPABILITY_OSLC_QUERY, CAPABILITY_PARSE_GRAPH_FORMATS, CAPABILITY_PARSE_SOURCES,
-    CAPABILITY_PARSE_SOURCES_AFFECTED, CAPABILITY_PARSE_SOURCES_KEEP, CAPABILITY_PERFORMER,
-    CAPABILITY_QUERY, CAPABILITY_QUERY_ORDER_BY, CAPABILITY_QUERY_RESULT_VIEW,
-    CAPABILITY_RATIONAL_VALUES, CAPABILITY_RECORD_RUN, CAPABILITY_RENDER_DOCUMENT,
-    CAPABILITY_RENDER_DOCUMENT_ASCIIDOC, CAPABILITY_RENDER_DOCUMENT_HTML,
-    CAPABILITY_RENDER_VIEW_FORM, CAPABILITY_RUNS, CAPABILITY_SCHEDULE, CAPABILITY_SCHEDULE_EXPLORE,
-    CAPABILITY_SELF_CHECK, CAPABILITY_SET_VALUES, CAPABILITY_STATE_TRACE,
-    CAPABILITY_STRICT_CONFORMANCE, CAPABILITY_STRUCTURED_VALUES, CAPABILITY_TENSOR_VALUES,
-    CAPABILITY_UNIT_SYSTEM, CAPABILITY_VERIFICATION, CAPABILITY_VERIFICATION_ARGUMENTS,
-    CAPABILITY_VERIFICATION_QUESTIONS,
+    CAPABILITY_CONVERT_PROJECTION, CAPABILITY_DOCUMENT_QUERY, CAPABILITY_ELEMENT_OPERATIONS,
+    CAPABILITY_ELEMENT_PROPERTIES, CAPABILITY_ELEMENT_PROPERTIES_IMPLIED, CAPABILITY_ENGINES,
+    CAPABILITY_ENUM_VALUES, CAPABILITY_EXPORT_GRAPHS, CAPABILITY_FUNCTION_VALUES,
+    CAPABILITY_IMPORT_DATA, CAPABILITY_IMPORT_DIAGRAM, CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,
+    CAPABILITY_INFINITY_VALUE, CAPABILITY_INLINE_DOCUMENT_QUERY, CAPABILITY_INLINE_LANGUAGE,
+    CAPABILITY_MEASUREMENT_REFS, CAPABILITY_METAOBJECT_VALUES, CAPABILITY_MIGRATE,
+    CAPABILITY_MIGRATE_PROJECT_ID, CAPABILITY_OSLC_QUERY, CAPABILITY_PARSE_GRAPH_FORMATS,
+    CAPABILITY_PARSE_SOURCES, CAPABILITY_PARSE_SOURCES_AFFECTED, CAPABILITY_PARSE_SOURCES_KEEP,
+    CAPABILITY_PERFORMER, CAPABILITY_QUERY, CAPABILITY_QUERY_ORDER_BY,
+    CAPABILITY_QUERY_RESULT_VIEW, CAPABILITY_RATIONAL_VALUES, CAPABILITY_RECORD_RUN,
+    CAPABILITY_RENDER_DOCUMENT, CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
+    CAPABILITY_RENDER_DOCUMENT_HTML, CAPABILITY_RENDER_VIEW_FORM, CAPABILITY_RUNS,
+    CAPABILITY_SCHEDULE, CAPABILITY_SCHEDULE_EXPLORE, CAPABILITY_SELF_CHECK, CAPABILITY_SET_VALUES,
+    CAPABILITY_STATE_TRACE, CAPABILITY_STRICT_CONFORMANCE, CAPABILITY_STRUCTURED_VALUES,
+    CAPABILITY_TENSOR_VALUES, CAPABILITY_UNIT_SYSTEM, CAPABILITY_VERIFICATION,
+    CAPABILITY_VERIFICATION_ARGUMENTS, CAPABILITY_VERIFICATION_QUESTIONS,
 };
 use crate::check::{CheckOptions, CheckResult};
 use crate::conversion::{conversion_of, request_of, Conversion, ConvertOptions, ConvertSource};
@@ -33,6 +33,9 @@ use crate::document::{
     RenderedView,
 };
 use crate::domain::{ElementRead, Lookup, Model, Value};
+use crate::element_operations::{
+    operation_arguments_wire, operation_result_of, OperationArgument, OperationResult,
+};
 use crate::element_properties::{element_properties_of, ElementProperties};
 use crate::encode::value_to_wire;
 use crate::error::Error;
@@ -618,6 +621,55 @@ impl Connection {
             });
         }
         Ok(element_properties_of(response))
+    }
+
+    /// Evaluate one operation the metamodel declares on an element, by its specification name,
+    /// with implied relationships included; [`OperationResult::unsupported`] says why it has no answer.
+    pub fn invoke_operation(
+        &self,
+        model_hash: &str,
+        element: &str,
+        operation: &str,
+        arguments: &[OperationArgument],
+    ) -> Result<OperationResult, Error> {
+        self.invoke_operation_of(model_hash, element, Lookup::Either, operation, arguments)
+    }
+
+    /// Evaluate one metamodel operation on the element `element` names as the stated kind.
+    pub fn invoke_operation_of(
+        &self,
+        model_hash: &str,
+        element: &str,
+        lookup: Lookup,
+        operation: &str,
+        arguments: &[OperationArgument],
+    ) -> Result<OperationResult, Error> {
+        let capabilities = [CAPABILITY_ELEMENT_OPERATIONS];
+        self.require_all(&capabilities)?;
+        let response: wire::InvokeElementOperationResponse = self.gated_rpc(
+            "InvokeElementOperation",
+            wire::InvokeElementOperationRequest {
+                model_hash: model_hash.to_owned(),
+                element_id: element.to_owned(),
+                lookup: self.lookup_kind(lookup),
+                operation: operation.to_owned(),
+                arguments: operation_arguments_wire(arguments),
+            },
+            &capabilities,
+        )?;
+        if !response.error.is_empty() {
+            if response.error.starts_with("element not found") {
+                return Err(Error::SymbolNotFound {
+                    name: element.to_owned(),
+                    suggestions: Vec::new(),
+                });
+            }
+            return Err(Error::Conversion {
+                message: response.error,
+                diagnostics: Vec::new(),
+            });
+        }
+        Ok(operation_result_of(response))
     }
 
     /// Select elements with OSLC Query 3.0 parameter text, such as

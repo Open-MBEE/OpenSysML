@@ -168,6 +168,7 @@ package OpenSysMLLayers {
             part 'internal/translate/interop/reposync' :> packages { :>> path = "internal/translate/interop/reposync"; }
             part 'internal/translate/interop/sysmlapi' :> packages { :>> path = "internal/translate/interop/sysmlapi"; }
             part 'internal/translate/interop/writethrough' :> packages { :>> path = "internal/translate/interop/writethrough"; }
+            part 'internal/translate/metaops' :> packages { :>> path = "internal/translate/metaops"; }
             part 'internal/translate/migrate' :> packages { :>> path = "internal/translate/migrate"; }
             part 'internal/translate/mtip' :> packages { :>> path = "internal/translate/mtip"; }
             part 'internal/translate/rdf' :> packages { :>> path = "internal/translate/rdf"; }

@@ -209,6 +209,8 @@ var Tools = []Entry{
 		Summary: "Describe one element of a parsed model."},
 	{Name: "element_properties", Group: GroupRuntime, Scope: ScopeRead, RPCs: []string{"GetElementProperties"},
 		Summary: "Read the metamodel properties of one element by their specification names."},
+	{Name: "element_operation", Group: GroupRuntime, Scope: ScopeRead, RPCs: []string{"InvokeElementOperation"},
+		Summary: "Evaluate a metamodel operation on one element by its specification name."},
 	{Name: "validate_instance", Group: GroupRuntime, Scope: ScopeExecute, RPCs: []string{"ValidateInstance"},
 		Summary: "Validate an instantiated object against its definition, as sysml -validate=<object> does."},
 	{Name: "verify_constraint", Group: GroupRuntime, Scope: ScopeRead, RPCs: []string{"VerifyConstraint"}, Flags: []string{"constraint"},

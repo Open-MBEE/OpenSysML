@@ -7,7 +7,7 @@ function answer = decodeElementProperties(raw)
 %   was read without, empty when the whole model was read.
 
     answer = struct();
-    answer.element = elementRecord(fieldOr(raw, 'element', struct()));
+    answer.element = opensysml.internal.decodeElementRecord(fieldOr(raw, 'element', struct()));
     properties = fieldOr(raw, 'properties', {});
     if isstruct(properties), properties = num2cell(properties(:)'); end
     if ~iscell(properties), properties = {}; end
@@ -26,45 +26,12 @@ function answer = decodeElementProperties(raw)
         if ~iscell(values), values = {}; end
         record.values = cell(1, numel(values));
         for j = 1:numel(values)
-            record.values{j} = propertyValue(values{j});
+            record.values{j} = opensysml.internal.decodePropertyValue(values{j});
         end
         answer.properties{i} = record;
         answer.byName(record.name) = record;
     end
     answer.excludedDocuments = opensysml.internal.decodeExcludedDocuments(raw);
-end
-
-function record = elementRecord(raw)
-    record = struct('id', char(fieldOr(raw, 'id', '')), ...
-        'qualifiedName', char(fieldOr(raw, 'qualifiedName', '')), ...
-        'metaclass', char(fieldOr(raw, 'metaclass', '')));
-end
-
-function value = propertyValue(raw)
-    if isfield(raw, 'element')
-        value = elementRecord(raw.element);
-    elseif isfield(raw, 'stringValue')
-        value = char(raw.stringValue);
-    elseif isfield(raw, 'boolValue')
-        value = logical(raw.boolValue);
-    elseif isfield(raw, 'intValue')
-        value = opensysml.parseInt64(valueText(raw.intValue));
-    elseif isfield(raw, 'realValue')
-        value = double(raw.realValue);
-    elseif isfield(raw, 'number')
-        value = char(raw.number);
-    else
-        opensysml.internal.raise('opensysml:transport', ...
-            'an ElementPropertyValue carries no value', {}, struct());
-    end
-end
-
-function text = valueText(value)
-    if ischar(value)
-        text = value;
-    else
-        text = sprintf('%d', value);
-    end
 end
 
 function value = fieldOr(record, name, default)

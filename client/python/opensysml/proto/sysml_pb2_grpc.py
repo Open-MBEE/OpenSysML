@@ -175,6 +175,11 @@ class SysMLServiceStub:
                 request_serializer=sysml__pb2.GetElementPropertiesRequest.SerializeToString,
                 response_deserializer=sysml__pb2.GetElementPropertiesResponse.FromString,
                 _registered_method=True)
+        self.InvokeElementOperation = channel.unary_unary(
+                '/sysml.SysMLService/InvokeElementOperation',
+                request_serializer=sysml__pb2.InvokeElementOperationRequest.SerializeToString,
+                response_deserializer=sysml__pb2.InvokeElementOperationResponse.FromString,
+                _registered_method=True)
         self.RunDocumentQuery = channel.unary_unary(
                 '/sysml.SysMLService/RunDocumentQuery',
                 request_serializer=sysml__pb2.RunDocumentQueryRequest.SerializeToString,
@@ -459,6 +464,14 @@ class SysMLServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def InvokeElementOperation(self, request, context):
+        """Evaluate one operation the metamodel declares on an element, by its specification name
+        (Type::specializes), with implied relationships included. Capability "element_operations".
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def RunDocumentQuery(self, request, context):
         """Run a document query named by query_id or written in inline_query as typed rows, the answer
         the REPL's %run-query gives; capabilities "document_query" and "inline_document_query".
@@ -662,6 +675,11 @@ def add_SysMLServiceServicer_to_server(servicer, server):
                     servicer.GetElementProperties,
                     request_deserializer=sysml__pb2.GetElementPropertiesRequest.FromString,
                     response_serializer=sysml__pb2.GetElementPropertiesResponse.SerializeToString,
+            ),
+            'InvokeElementOperation': grpc.unary_unary_rpc_method_handler(
+                    servicer.InvokeElementOperation,
+                    request_deserializer=sysml__pb2.InvokeElementOperationRequest.FromString,
+                    response_serializer=sysml__pb2.InvokeElementOperationResponse.SerializeToString,
             ),
             'RunDocumentQuery': grpc.unary_unary_rpc_method_handler(
                     servicer.RunDocumentQuery,
@@ -1456,6 +1474,33 @@ class SysMLService:
             '/sysml.SysMLService/GetElementProperties',
             sysml__pb2.GetElementPropertiesRequest.SerializeToString,
             sysml__pb2.GetElementPropertiesResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def InvokeElementOperation(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/sysml.SysMLService/InvokeElementOperation',
+            sysml__pb2.InvokeElementOperationRequest.SerializeToString,
+            sysml__pb2.InvokeElementOperationResponse.FromString,
             options,
             channel_credentials,
             insecure,

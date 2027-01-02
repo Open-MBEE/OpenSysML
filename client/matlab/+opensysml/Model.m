@@ -143,6 +143,10 @@ classdef Model < handle
             answer = opensysml.elementProperties(m, element, varargin{:});
         end
 
+        function result = invokeOperation(m, element, operation, varargin)
+            result = opensysml.invokeOperation(m, element, operation, varargin{:});
+        end
+
         function result = runDocumentQuery(m, queryId, varargin)
             result = opensysml.runDocumentQuery(m, queryId, varargin{:});
         end

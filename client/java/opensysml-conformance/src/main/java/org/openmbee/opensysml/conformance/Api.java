@@ -31,6 +31,7 @@ import org.openmbee.opensysml.Migration;
 import org.openmbee.opensysml.MigrationOptions;
 import org.openmbee.opensysml.Model;
 import org.openmbee.opensysml.ModelException;
+import org.openmbee.opensysml.OperationResult;
 import org.openmbee.opensysml.ParseOptions;
 import org.openmbee.opensysml.Query;
 import org.openmbee.opensysml.QueryElement;
@@ -79,6 +80,8 @@ import org.openmbee.opensysml.proto.ExecuteStateResponse;
 import org.openmbee.opensysml.proto.DocumentObject;
 import org.openmbee.opensysml.proto.GetElementPropertiesRequest;
 import org.openmbee.opensysml.proto.GetElementPropertiesResponse;
+import org.openmbee.opensysml.proto.InvokeElementOperationRequest;
+import org.openmbee.opensysml.proto.InvokeElementOperationResponse;
 import org.openmbee.opensysml.proto.GetInstanceRequest;
 import org.openmbee.opensysml.proto.GetInstanceResponse;
 import org.openmbee.opensysml.proto.GetSymbolRequest;
@@ -165,6 +168,7 @@ final class Api {
   private static final String RPC_GET_SERVER_INFO = "GetServerInfo";
   private static final String RPC_GET_SYMBOL = "GetSymbol";
   private static final String RPC_GET_ELEMENT_PROPERTIES = "GetElementProperties";
+  private static final String RPC_INVOKE_ELEMENT_OPERATION = "InvokeElementOperation";
   private static final String RPC_GET_INSTANCE = "GetInstance";
   private static final String RPC_INSTANCE_PATHS = "InstancePaths";
   private static final String RPC_INSTANTIATE = "Instantiate";
@@ -201,6 +205,7 @@ final class Api {
           RPC_PARSE_FILE,
           RPC_GET_SYMBOL,
           RPC_GET_ELEMENT_PROPERTIES,
+          RPC_INVOKE_ELEMENT_OPERATION,
           RPC_GET_INSTANCE,
           RPC_INSTANCE_PATHS,
           RPC_GET_DIAGNOSTICS,
@@ -273,6 +278,7 @@ final class Api {
     return switch (method) {
       case RPC_GET_SYMBOL -> GetSymbolRequest.newBuilder();
       case RPC_GET_ELEMENT_PROPERTIES -> GetElementPropertiesRequest.newBuilder();
+      case RPC_INVOKE_ELEMENT_OPERATION -> InvokeElementOperationRequest.newBuilder();
       case RPC_GET_INSTANCE -> GetInstanceRequest.newBuilder();
       case RPC_INSTANCE_PATHS -> InstancePathsRequest.newBuilder();
       case RPC_GET_DIAGNOSTICS -> DiagnosticsRequest.newBuilder();
@@ -355,6 +361,7 @@ final class Api {
     return switch (method) {
       case RPC_GET_SYMBOL -> symbol((GetSymbolRequest) request);
       case RPC_GET_ELEMENT_PROPERTIES -> elementProperties((GetElementPropertiesRequest) request);
+      case RPC_INVOKE_ELEMENT_OPERATION -> invokeOperation((InvokeElementOperationRequest) request);
       case RPC_GET_INSTANCE -> getInstance((GetInstanceRequest) request);
       case RPC_INSTANCE_PATHS -> instancePaths((InstancePathsRequest) request);
       case RPC_GET_DIAGNOSTICS -> diagnostics((DiagnosticsRequest) request);
@@ -474,6 +481,29 @@ final class Api {
           .build();
     } catch (ModelException e) {
       return GetElementPropertiesResponse.newBuilder().setError(e.getMessage()).build();
+    }
+  }
+
+  private InvokeElementOperationResponse invokeOperation(InvokeElementOperationRequest request) {
+    Model model = connection.model(request.getModelHash());
+    try {
+      OperationResult.Argument[] arguments =
+          request.getArgumentsList().stream()
+              .map(Rendering::operationArgument)
+              .toArray(OperationResult.Argument[]::new);
+      return Rendering.operationResult(
+          model.invokeOperation(
+              Lookup.of(request.getLookup()),
+              request.getElementId(),
+              request.getOperation(),
+              arguments));
+    } catch (SymbolNotFoundException e) {
+      // The service reports an unknown element in band; the client raises it, in its own words.
+      return InvokeElementOperationResponse.newBuilder()
+          .setError("element not found: " + e.name())
+          .build();
+    } catch (ModelException e) {
+      return InvokeElementOperationResponse.newBuilder().setError(e.getMessage()).build();
     }
   }
 

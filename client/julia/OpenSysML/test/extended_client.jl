@@ -1645,6 +1645,86 @@ end
     end
 end
 
+@testset "invoke_operation sends an operation by specification name with its arguments" begin
+    answer = Dict{String,Any}(
+        "element" => Dict("id" => "Demo__Pair", "qualifiedName" => "Demo::Pair", "metaclass" => "PartDefinition"),
+        "result" => Dict("name" => "allSupertypes", "definingClass" => "Type", "many" => true,
+                         "values" => Any[Dict("element" => Dict("id" => "Demo__Unit", "qualifiedName" => "Demo::Unit",
+                                                                "metaclass" => "PartDefinition")),
+                                         Dict("boolValue" => true)]),
+        "excludedDocuments" => Any[Dict("document" => "c.sysml", "error" => "c.sysml: 1 syntax error(s)")])
+    server, requests, address = recording_service(["element_operations"]; handler=(method, body) -> answer)
+    conn = external(address)
+    try
+        model = Model(conn, "a"^64, Diagnostic[])
+        result = invoke_operation(model, "Demo::Pair", "allSupertypes",
+                                  "excludedTypes" => ["Demo::Unit", ElementIdentity("e-7", "", "Type")],
+                                  "excludeImplied" => true, "upper" => -1, "ratio" => 2.5, "none" => nothing)
+        @test requests[end].method == "InvokeElementOperation"
+        @test requests[end].body["modelHash"] == "a"^64
+        @test requests[end].body["elementId"] == "Demo::Pair"
+        @test requests[end].body["operation"] == "allSupertypes"
+        @test requests[end].body["arguments"] == Any[
+            Dict("name" => "excludedTypes", "values" => Any[Dict("stringValue" => "Demo::Unit"),
+                                                           Dict("element" => Dict("id" => "e-7"))]),
+            Dict("name" => "excludeImplied", "values" => Any[Dict("boolValue" => true)]),
+            Dict("name" => "upper", "values" => Any[Dict("intValue" => "-1")]),
+            Dict("name" => "ratio", "values" => Any[Dict("realValue" => 2.5)]),
+            Dict("name" => "none", "values" => Any[])]
+        @test result.element == ElementIdentity("Demo__Pair", "Demo::Pair", "PartDefinition")
+        @test result.name == "allSupertypes" && result.defining_class == "Type" && result.many
+        @test is_answered(result)
+        @test property_elements(result) == [ElementIdentity("Demo__Unit", "Demo::Unit", "PartDefinition")]
+        @test property_value(result) == ElementIdentity("Demo__Unit", "Demo::Unit", "PartDefinition")
+        @test result.values[2] === true
+        @test [(d.document, d.error) for d in result.excluded_documents] == [("c.sysml", "c.sysml: 1 syntax error(s)")]
+        @test occursin("allSupertypes", sprint(show, result))
+        invoke_operation(model, "Demo::Pair", "allSupertypes")
+        @test !haskey(requests[end].body, "arguments")
+        @test_throws ArgumentError invoke_operation(model, "Demo::Pair", " ")
+        @test_throws ArgumentError invoke_operation(model, "Demo::Pair", "specializes", "supertype" => :unit)
+    finally
+        close(conn)
+        close(server)
+    end
+end
+
+@testset "invoke_operation reports an unanswered operation and raises the service's in-band error" begin
+    server, _, address = recording_service(["element_operations"]; handler=(method, body) ->
+        body["elementId"] == "Demo::Missing" ? Dict("error" => "element not found: Demo::Missing") :
+        Dict("element" => Dict("id" => "x"),
+             "result" => Dict("name" => "isSubactionUsage", "unsupported" => "PartDefinition declares no operation isSubactionUsage")))
+    conn = external(address)
+    try
+        model = Model(conn, "a"^64, Diagnostic[])
+        result = invoke_operation(model, "Demo::Pair", "isSubactionUsage")
+        @test !is_answered(result) && property_value(result) === nothing && isempty(property_elements(result))
+        @test occursin("declares no operation", sprint(show, result))
+        err = try
+            invoke_operation(model, "Demo::Missing", "allSupertypes")
+            nothing
+        catch exception
+            exception
+        end
+        @test err !== nothing && occursin("element not found: Demo::Missing", sprint(showerror, err))
+    finally
+        close(conn)
+        close(server)
+    end
+end
+
+@testset "invoke_operation is refused before the call without its capability" begin
+    server, requests, address = recording_service(["query"])
+    conn = external(address)
+    try
+        @test_throws MissingCapabilityError invoke_operation(Model(conn, "a"^64, Diagnostic[]), "Demo::Pair", "allSupertypes")
+        @test all(request -> request.method == "GetServerInfo", requests)
+    finally
+        close(conn)
+        close(server)
+    end
+end
+
 @testset "element_properties is refused before the call without its capability" begin
     server, requests, address = recording_service(["query"])
     conn = external(address)
