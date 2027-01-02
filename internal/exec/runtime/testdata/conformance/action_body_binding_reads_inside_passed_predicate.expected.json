@@ -1,0 +1,9 @@
+{
+  "type": "action",
+  "evaluate": "test::act",
+  "libraries": true,
+  "outputs": {
+    "before": {"type": "Integer", "value": 0},
+    "after": {"type": "Integer", "value": 33}
+  }
+}

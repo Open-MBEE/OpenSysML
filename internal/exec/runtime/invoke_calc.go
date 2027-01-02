@@ -1034,9 +1034,7 @@ func (shape *loadedCalc) designatedToolOutput(outputs map[string]Value) (declare
 // calc's parameters on the way in and its locals on the way out, reporting
 // the value host took from a `return` and whether the body returned one.
 func runCalcSteps(engine *stmtEngine, host *calcStmtHost, steps []lower.Statement) (Value, bool, error) {
-	deriving := engine.ctx.deriving
-	engine.ctx.deriving = nil
-	defer func() { engine.ctx.deriving = deriving }()
+	engine.env.within = engine.ctx.derivingNow()
 	flow, err := engine.run(steps)
 	// A terminate of the body's own performance ends its steps, and its result, a binding
 	// rather than a step, is still evaluated; a `return` a step reached settles the result.

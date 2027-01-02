@@ -162,7 +162,30 @@ func (ctx *Context) noteRead(inst *Instance, fv *FeatureValue) {
 	if dep == fv {
 		return
 	}
-	ctx.listRead(fv, dep)
+	if !ownLocal(dep, fv) {
+		ctx.listRead(fv, dep)
+	}
+	// A bound local of a calculation reads on behalf of the derivation that invoked it.
+	for dep.body != nil && dep.body.owner != nil && dep.body.owner.within != nil {
+		dep = dep.body.owner.within
+		if dep != fv && !ownLocal(dep, fv) {
+			ctx.listRead(fv, dep)
+		}
+	}
+}
+
+// derivingNow is the `=` value being derived innermost, nil when none is.
+func (ctx *Context) derivingNow() *FeatureValue {
+	if len(ctx.deriving) == 0 {
+		return nil
+	}
+	return ctx.deriving[len(ctx.deriving)-1].fv
+}
+
+// ownLocal reports whether fv is a local of a calculation dep's derivation invoked:
+// dep computes it and is no dependent of it, so the body writing it leaves dep current.
+func ownLocal(dep, fv *FeatureValue) bool {
+	return fv.body != nil && fv.body.owner != nil && fv.body.owner.within == dep
 }
 
 // listRead lists dep as a dependent of src and src among what dep reads, once.

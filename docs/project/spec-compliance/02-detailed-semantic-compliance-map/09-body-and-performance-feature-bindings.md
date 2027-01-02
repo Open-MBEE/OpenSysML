@@ -30,9 +30,16 @@ cell is being derived, a read of that copy is recorded against the cell the copy
 was taken from, so the derived value follows a later write to a feature it reads
 only from inside a predicate.
 
+A calculation invoked while a tracking cell is being derived reads on that
+cell's behalf: a feature its body reads from around it, directly, through a
+bound local or inside a predicate it was passed, is recorded against the cell.
+What the body itself declares belongs to the invocation, so a write to it
+leaves the cell current.
+
 Implementation: `runtime/body_bindings.go` (`registerBodyBinding`, `deriveBodyCell`,
 `writeBodyCell`, `freezeBodyCells`, `noteCopiedRead`), `runtime/frame.go`
-(`frame.snapshot`, `frame.read`), `runtime/dependents.go` (`deriveWith`),
+(`frame.snapshot`, `frame.read`), `runtime/dependents.go` (`deriveWith`,
+`noteRead`), `runtime/invoke_calc.go` (`runCalcSteps`),
 `runtime/held_image_behavior.go`, `runtime/snapshot.go`, and
 `runtime/check_state.go`. Tests: conformance `action_body_feature_binding`,
 `action_body_feature_occurrence_mirror`,
@@ -46,6 +53,8 @@ Implementation: `runtime/body_bindings.go` (`registerBodyBinding`, `deriveBodyCe
 `action_inherited_supplied_parameter`,
 `action_body_binding_reads_inside_predicate`,
 `action_body_binding_predicate_read_scopes`,
+`action_body_binding_reads_inside_calc_body`,
+`action_body_binding_reads_inside_passed_predicate`,
 `action_block_body_feature_bindings_predicate_read`,
 `calc_body_feature_binding_predicate_read`,
 `state_attribute_body_feature_binding_predicate_read`, and
