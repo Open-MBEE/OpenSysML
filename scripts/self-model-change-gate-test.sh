@@ -80,6 +80,10 @@ commit "develop moves on"
 check "what the base gained since the merge base is not the change's" develop code-only 0 "no fact the self-model enumerates moved"
 check "the moved fact is still the change's" develop fact-only 1 "added:   rpc Render"
 
+# A merge group's base is a branch the checkout holds only as a remote-tracking ref.
+git -C "$repo" update-ref refs/remotes/origin/queue develop
+check "a merge group's refs/heads base is read as origin's" refs/heads/queue fact-only 1 "added:   rpc Render"
+
 code=0
 out=$(cd "$repo" && "$script" 2>&1) || code=$?
 if [[ "$code" -eq 2 && "$out" == *usage* ]]; then

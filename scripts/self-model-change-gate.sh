@@ -15,8 +15,10 @@ model=examples/self-model
 tool=tools/cmd/self-model-facts
 
 cd "$(git rev-parse --show-toplevel)"
-if ! base=$(git merge-base "$1" "$head"); then
-	echo "no merge base of $1 and $head" >&2
+# A merge group names its base branch as refs/heads/<branch>, which the checkout holds as origin/<branch>.
+from=${1/#refs\/heads\//origin/}
+if ! base=$(git merge-base "$from" "$head"); then
+	echo "no merge base of $from and $head" >&2
 	exit 2
 fi
 head=$(git rev-parse --verify "$head^{commit}")
