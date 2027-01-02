@@ -1,0 +1,18 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"positional": {"type": "Integer", "value": 1},
+		"renamed": {"type": "Integer", "value": 1},
+		"named": {"type": "Integer", "value": 1},
+		"twice": {"type": "Integer", "value": 1},
+		"falsePass": {"type": "Integer", "value": 2},
+		"chained": {"type": "Integer", "value": 1},
+		"ownParameter": {"type": "Integer", "value": 1},
+		"ownFeature": {"type": "Integer", "value": 1},
+		"defaulted": {"type": "Integer", "value": 1},
+		"defaultBound": {"type": "Integer", "value": 1},
+		"subject": {"type": "Integer", "value": 1},
+		"withinCalc": {"type": "Integer", "value": 1}
+	}
+}

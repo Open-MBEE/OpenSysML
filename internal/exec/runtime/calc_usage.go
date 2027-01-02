@@ -911,18 +911,39 @@ func (ctx *Context) writtenAround(shape *loadedCalc, owner *symbols.Symbol) bool
 	return false
 }
 
-// runOf is the environment of the innermost run of behavior among frames: the
-// frames through the one holding that run; nil when none of them does.
-func runOf(ctx *Context, frames []frame, behavior *symbols.Symbol) []frame {
-	if !holdsRunningValues(behavior) {
-		return nil
-	}
-	for i := len(frames) - 1; i >= 0; i-- {
-		if frames[i].runs(ctx, behavior) {
-			return frames[:i+1]
+// runOf is what sym, declared in behavior, closes over among frames: those through the innermost
+// run of behavior, then the applications of the body expressions sym is declared in; nil for none.
+func runOf(ctx *Context, frames []frame, behavior, sym *symbols.Symbol) []frame {
+	end := 0
+	if holdsRunningValues(behavior) {
+		for i := len(frames) - 1; i >= 0; i-- {
+			if frames[i].runs(ctx, behavior) {
+				end = i + 1
+				break
+			}
 		}
 	}
-	return nil
+	bodies := end
+	for bodies < len(frames) && frames[bodies].body != nil && declaredInScope(sym, frames[bodies].body) {
+		bodies++
+	}
+	if bodies > end {
+		if end == 0 {
+			// No run is active: the applications found past whatever else frames hold.
+			var applied []frame
+			for _, f := range frames {
+				if f.body != nil && declaredInScope(sym, f.body) {
+					applied = append(applied, f)
+				}
+			}
+			return applied
+		}
+		return frames[:bodies]
+	}
+	if end == 0 {
+		return nil
+	}
+	return frames[:end]
 }
 
 // closesOverBody reports the calc reading the bindings of the behavior body it is

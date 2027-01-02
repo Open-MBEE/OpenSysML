@@ -49,6 +49,9 @@ type frame struct {
 	owner *loadedCalc
 	// lexical marks local statement bindings, which are not qualified members.
 	lexical bool
+	// body is the scope of the body expression whose parameters the frame binds for one
+	// application of it; nil for any other frame.
+	body *symbols.Scope
 	// write is the run's own write path for a feature the frame binds — checked
 	// against its declaration and mirrored or streamed the way the run's
 	// statements write it — nil where the frame is a snapshot or plain bindings,
@@ -161,7 +164,7 @@ func (f frame) withVars(vars map[string]Value) frame {
 	return frame{
 		vars: vars, masked: f.masked, visible: f.visible, unvalued: f.unvalued, stated: f.stated,
 		aliases: f.aliases, held: f.held, perf: f.perf, step: f.step, owner: f.owner, lexical: f.lexical, write: f.write,
-		performed: f.performed, run: f.run, merged: f.merged, firing: f.firing, machine: f.machine,
+		performed: f.performed, run: f.run, merged: f.merged, firing: f.firing, machine: f.machine, body: f.body,
 	}
 }
 
@@ -360,6 +363,11 @@ func (f frame) visibleNames() map[string]bool {
 			names[name] = true
 		}
 	}
+	for name := range f.stale {
+		if f.visible == nil || f.visible[name] {
+			names[name] = true
+		}
+	}
 	return names
 }
 
@@ -416,7 +424,7 @@ func (f frame) snapshot() frame {
 	vars := make(map[string]Value, f.width())
 	f.each(func(name string, value Value) { vars[name] = value })
 	out := ownedFrame(f.owner, vars)
-	out.performed, out.run, out.merged, out.lexical = f.performs(), f.run, f.merged, f.lexical
+	out.performed, out.run, out.merged, out.lexical, out.body = f.performs(), f.run, f.merged, f.lexical, f.body
 	if f.visible != nil {
 		out.visible = make(map[string]bool, len(f.visible))
 		for name, visible := range f.visible {

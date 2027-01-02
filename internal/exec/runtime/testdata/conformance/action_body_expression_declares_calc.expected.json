@@ -1,0 +1,14 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"parameter": {"type": "Integer", "value": 25},
+		"member": {"type": "Integer", "value": 45},
+		"sameName": {"type": "Integer", "value": 45},
+		"nested": {"type": "Integer", "value": 654},
+		"withinExists": {"type": "Integer", "value": 1},
+		"constraintParameter": {"type": "Integer", "value": 1},
+		"constraintSameName": {"type": "Integer", "value": 1},
+		"declaredOutside": {"type": "Integer", "value": 72}
+	}
+}

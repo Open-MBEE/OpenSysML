@@ -2690,7 +2690,7 @@ func (ec *EvalContext) enclosingRun(shape *loadedCalc) []frame {
 		// within that check, whose bindings an expression written there reads.
 		return checkOf(ec.ctx, wholeFrames(ec.frames), enclosingBehavior(shape.Sym))
 	}
-	return runOf(ec.ctx, wholeFrames(ec.frames), enclosingBehavior(shape.Sym))
+	return runOf(ec.ctx, wholeFrames(ec.frames), enclosingBehavior(shape.Sym), shape.Sym)
 }
 
 // evalChainInvocation applies the function value a feature chain denotes to the

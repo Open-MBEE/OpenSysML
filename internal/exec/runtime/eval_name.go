@@ -156,10 +156,40 @@ func (ec *EvalContext) bodyLocalValue(name string) (val Value, ok bool, err erro
 			return Value{}, true, err
 		}
 		defer done()
-		val, err := ec.declaredValue(sym, value)
+		val, err := ec.whereApplied(sym.OwnerScope).declaredValue(sym, value)
 		return val, true, err
 	}
 	return Value{}, true, &NoValueError{Feature: name}
+}
+
+// whereApplied is ec over the frames through the innermost application of the body expression
+// scope body, where a member of it reads its value's names; ec itself when nothing lies past it.
+func (ec *EvalContext) whereApplied(body *symbols.Scope) *EvalContext {
+	through := appliedThrough(ec.frames, body)
+	if through == nil || len(through) == len(ec.frames) && &through[0] == &ec.frames[0] {
+		return ec
+	}
+	own := *ec
+	own.frames = through
+	return &own
+}
+
+// appliedThrough is frames through the innermost one binding an application of body, a
+// frame that flattened one answering with the frames it flattened; nil for none.
+func appliedThrough(frames []frame, body *symbols.Scope) []frame {
+	for i := len(frames) - 1; i >= 0; i-- {
+		f := frames[i]
+		if f.whole != nil {
+			f = *f.whole
+		}
+		if f.body == body {
+			return frames[: i+1 : i+1]
+		}
+		if through := appliedThrough(f.flattened, body); through != nil {
+			return through
+		}
+	}
+	return nil
 }
 
 // readingBodyMember marks the body member sym as being evaluated until done is called;
@@ -238,6 +268,9 @@ func (ec *EvalContext) referencedValue(sym *symbols.Symbol, name, spelled string
 // declarationValue is the value of the declaration sym read as name, spelled as written.
 func (ec *EvalContext) declarationValue(sym *symbols.Symbol, name, spelled string) (Value, error) {
 	ec.ctx.noteDeclarationRead(sym)
+	if sym.OwnerScope != nil {
+		ec = ec.whereApplied(sym.OwnerScope)
+	}
 	// An enumerated value is the value of its enumeration it stands
 	// for; any other variant names a choice, not the value it declares.
 	if semantics.EnumerationOwning(sym) != nil {

@@ -83,6 +83,11 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 	// and the parameters share it, an inner binding shadowing an outer one.
 	enclosing := ec.enclosingRun(shape)
 	env := flattenFrames(enclosing)
+	// A feature the predicate declares itself hides an outer value of its name.
+	for name := range ctx.conditionFeatures(sym) {
+		delete(env.stale, name)
+		delete(env.vars, name)
+	}
 	env.aliases = mergeAliases(env.aliases, shape.Aliases)
 	env.owner, env.run = shape, ctx.newRun()
 	binder := &EvalContext{
@@ -299,12 +304,25 @@ func checkOf(ctx *Context, frames []frame, constraint *symbols.Symbol) []frame {
 	return nil
 }
 
-// flattenFrames is frames as one frame of its own storage, an inner binding
-// shadowing an outer one of the same name.
+// flattenFrames is frames as one frame of its own storage, an inner binding shadowing an outer
+// one of its name; an out-of-date bound value keeps its store, so a read derives it where written.
 func flattenFrames(frames []frame) frame {
 	out := frame{vars: make(map[string]Value), flattened: frames}
 	for _, f := range frames {
-		f.each(func(name string, value Value) { out.vars[name] = value })
+		f.each(func(name string, value Value) {
+			out.vars[name] = value
+			delete(out.stale, name)
+		})
+		for name, cells := range f.staleBindings() {
+			if f.visible != nil && !f.visible[name] {
+				continue
+			}
+			if out.stale == nil {
+				out.stale = make(map[string]*bodyCells)
+			}
+			out.stale[name] = cells
+			delete(out.vars, name)
+		}
 		out.aliases = mergeAliases(out.aliases, f.aliases)
 		if f.perf != nil {
 			out.perf, out.step = f.perf, f.step
