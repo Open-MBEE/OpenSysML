@@ -48,30 +48,19 @@ func (s *Service) EditElements(ctx context.Context, req *pb.EditElementsRequest)
 		return nil, err
 	}
 
-	tx := newElementTransaction(cached)
-	for i, change := range req.Changes {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		if err := tx.lower(i, change); err != nil {
-			var refusal *edit.Error
-			if errors.As(err, &refusal) {
-				return s.elementEditRefusal(refusal, cached.Primary().Source), nil
-			}
-			return nil, err
-		}
-	}
-	edited, resp, err := s.applyElementChanges(ctx, cached, tx)
+	tx := newElementTransaction(ctx, s, cached)
+	resp, err := s.applyElementChanges(ctx, tx, req.Changes)
 	if err != nil || resp.Error != "" {
 		return resp, err
 	}
+	edited := tx.current
 	if !documents {
 		for _, applied := range resp.TextEdits {
 			applied.Document = ""
 		}
 	}
 	resp.Removed = tx.removed
-	resp.Created = tx.createdElements(edited.model)
+	resp.Created = tx.createdElements()
 	resp.Findings = s.modelDiagnostics(edited.model)
 	if req.Check {
 		return resp, nil
@@ -98,7 +87,7 @@ func (s *Service) elementChangesError(req *pb.EditElementsRequest) error {
 		return statusError(connect.CodeInvalidArgument, "changes is required: state at least one change")
 	}
 	handles := make(map[string]bool)
-	var creates []*pb.EditOperation
+	var authored []*pb.EditOperation
 	for i, change := range req.Changes {
 		switch c := change.GetChange().(type) {
 		case *pb.ElementChange_Set:
@@ -106,7 +95,9 @@ func (s *Service) elementChangesError(req *pb.EditElementsRequest) error {
 				return err
 			}
 			switch c.Set.GetProperty() {
-			case elementPropertyName, elementPropertyValue, elementPropertyDocumentation:
+			case elementPropertyName, elementPropertyValue:
+			case elementPropertyDocumentation:
+				authored = append(authored, &pb.EditOperation{Operation: &pb.EditOperation_AddDocumentation{AddDocumentation: &pb.AddDocumentationEdit{}}})
 			default:
 				return statusErrorf(connect.CodeInvalidArgument,
 					"changes[%d].set.property %q cannot be set: the properties set are %s, %s and %s",
@@ -122,10 +113,6 @@ func (s *Service) elementChangesError(req *pb.EditElementsRequest) error {
 					"changes[%d].create.member.owner must be unset: create.owner names the owner", i)
 			}
 			if create.GetOwner() != nil {
-				if create.GetDocument() != "" {
-					return statusErrorf(connect.CodeInvalidArgument,
-						"changes[%d].create.document must be unset with an owner: the element is created in its owner's document", i)
-				}
 				if err := elementRefError(i, "create.owner", create.GetOwner(), handles); err != nil {
 					return err
 				}
@@ -137,7 +124,7 @@ func (s *Service) elementChangesError(req *pb.EditElementsRequest) error {
 				}
 				handles[handle] = true
 			}
-			creates = append(creates, &pb.EditOperation{Operation: &pb.EditOperation_AddMember{AddMember: create.GetMember()}})
+			authored = append(authored, &pb.EditOperation{Operation: &pb.EditOperation_AddMember{AddMember: create.GetMember()}})
 		case *pb.ElementChange_Remove:
 			if err := elementRefError(i, "remove.element", c.Remove.GetElement(), handles); err != nil {
 				return err
@@ -146,7 +133,7 @@ func (s *Service) elementChangesError(req *pb.EditElementsRequest) error {
 			return statusErrorf(connect.CodeInvalidArgument, "changes[%d] states no change: set, create or remove is required", i)
 		}
 	}
-	return s.requireEditCapabilities(creates)
+	return s.requireEditCapabilities(authored)
 }
 
 // elementRefError is the argument error of a reference, or nil: it must name an
@@ -172,113 +159,274 @@ func elementRefError(i int, field string, ref *pb.EditElementRef, handles map[st
 		"changes[%d].%s is required: name the element by qualified_name, element_id or created", i, field)
 }
 
-// elementTransaction lowers the changes of one transaction to source edits. An element is looked up in
-// the model as parsed, then the renames and removals made since are applied to its name chain.
+// elementTransaction makes the changes of one transaction in order, each on the notation the ones
+// before it left. An element is followed by where it is declared, not by a name another may take.
 type elementTransaction struct {
-	model *CachedModel
-	own   map[string]bool
-	// What the changes so far did to the names of the parsed model, in order.
-	moves []elementMove
-	// The chain and document of each created element still in the model, by handle.
+	svc      *Service
+	ctx      context.Context
+	original *CachedModel
+	own      map[string]bool
+	// current is the model as the closed runs left it; run edits one of its documents.
+	current parsedEdit
+	run     *elementRun
+	// edits are what the changes so far replaced in each document, in order.
+	edits   map[string][]placeEdits
 	created map[string]*createdElement
-	// The created elements in request order, those removed again included.
+	// order lists the created elements in request order.
 	order   []*createdElement
 	removed []string
-	ops     []elementOp
+	text    []*pb.AppliedEdit
+	// changes is the number of changes of the transaction.
+	changes int
 }
 
-// elementMove is a rename of the element at from to the chain to, or its
-// removal when to is nil; either carries everything from owns.
-type elementMove struct {
-	from, to []string
+// elementRun is the consecutive changes, from first on, to one document.
+type elementRun struct {
+	doc     *CachedDocument
+	first   int
+	session *edit.Session
 }
 
+// elementPlace is where an element was declared once seen of its document's edits were made.
+type elementPlace struct {
+	doc    string
+	offset int
+	seen   int
+}
+
+// placeEdits are the ranges one change replaced in a document, the last first,
+// as offsets into the notation the change found.
+type placeEdits struct {
+	removal bool
+	ranges  []placeEdit
+}
+
+type placeEdit struct {
+	at, old, new int
+}
+
+// createdElement is an element a change created; place is nil when it declares none.
 type createdElement struct {
 	handle string
-	// chain is nil for an element declaring no name; owner is its owner's chain.
-	chain []string
-	owner []string
-	doc   string
-	gone  bool
+	place  *elementPlace
 }
 
-// elementOp is the source edit of one change and the document it is made in.
-type elementOp struct {
-	change int
-	doc    string
-	op     edit.Operation
-}
-
-func newElementTransaction(model *CachedModel) *elementTransaction {
-	tx := &elementTransaction{model: model, own: make(map[string]bool, len(model.Documents)), created: make(map[string]*createdElement)}
+func newElementTransaction(ctx context.Context, s *Service, model *CachedModel) *elementTransaction {
+	tx := &elementTransaction{
+		svc: s, ctx: ctx, original: model, current: parsedEdit{model: model},
+		own:     make(map[string]bool, len(model.Documents)),
+		edits:   make(map[string][]placeEdits),
+		created: make(map[string]*createdElement),
+	}
 	for _, doc := range model.Documents {
 		tx.own[doc.Source.Name()] = true
 	}
 	return tx
 }
 
-// lower adds the source edit of change i, or refuses it with an *edit.Error.
-func (tx *elementTransaction) lower(i int, change *pb.ElementChange) error {
-	switch c := change.GetChange().(type) {
-	case *pb.ElementChange_Set:
-		chain, doc, _, err := tx.element(i, c.Set.GetElement())
-		if err != nil {
-			return err
+// follow is where the element at p is declared by now, and whether a change removed it.
+func (tx *elementTransaction) follow(p elementPlace) (elementPlace, bool) {
+	history := tx.edits[p.doc]
+	for _, change := range history[p.seen:] {
+		for _, e := range change.ranges {
+			switch {
+			case p.offset < e.at:
+			case p.offset >= e.at+e.old:
+				p.offset += e.new - e.old
+			case p.offset == e.at && !change.removal:
+				// A declaration starting with its name was renamed in place.
+			default:
+				return p, true
+			}
 		}
-		target := source.QualifiedNameOf(chain)
-		switch c.Set.GetProperty() {
-		case elementPropertyName:
-			tx.add(i, doc, edit.Rename(target, c.Set.GetValue()))
-			renamed := append(slices.Clone(chain[:len(chain)-1]), declaredName(c.Set.GetValue()))
-			tx.move(elementMove{from: chain, to: renamed})
-		case elementPropertyValue:
-			tx.add(i, doc, edit.SetValue(target, c.Set.GetValue()))
-		case elementPropertyDocumentation:
-			documentation := edit.AddDocumentation(target, c.Set.GetValue())
-			documentation.ReplaceDoc = true
-			tx.add(i, doc, documentation)
+	}
+	p.seen = len(history)
+	return p, false
+}
+
+// index is the index of the model as the changes so far left it.
+func (tx *elementTransaction) index() *symbols.Index {
+	if tx.run != nil {
+		return tx.run.session.Index()
+	}
+	return tx.current.model.Index
+}
+
+// place is where a reference's element is declared by now, what the reference states, and the id
+// the parsed model reports it under ("" for one the transaction created). Of namesakes declared
+// in several documents, document chooses one.
+func (tx *elementTransaction) place(i int, ref *pb.EditElementRef, document string) (place elementPlace, stated, id string, err error) {
+	var syms []*symbols.Symbol
+	switch r := ref.GetRef().(type) {
+	case *pb.EditElementRef_Created:
+		element := tx.created[r.Created]
+		if element.place == nil {
+			return place, "", "", elementRefusal(i, edit.FailureNotNamed,
+				"the element created as %q declares no element of its own, so no later change can name it", r.Created)
 		}
-	case *pb.ElementChange_Create:
-		return tx.create(i, c.Create)
-	case *pb.ElementChange_Remove:
-		chain, doc, id, err := tx.element(i, c.Remove.GetElement())
-		if err != nil {
-			return err
+		place, gone := tx.follow(*element.place)
+		if gone {
+			return place, "", "", elementRefusal(i, edit.FailureUnknownTarget,
+				"the element created as %q was removed by an earlier change of this transaction", r.Created)
 		}
-		tx.add(i, doc, edit.Delete(source.QualifiedNameOf(chain), false))
-		if id != "" {
-			tx.removed = append(tx.removed, id)
-		}
-		tx.move(elementMove{from: chain})
+		return place, "created " + r.Created, "", tx.declaredIn(i, place, "created "+r.Created, document)
+	case *pb.EditElementRef_QualifiedName:
+		stated, syms = r.QualifiedName, tx.original.ResolveQualifiedName(r.QualifiedName)
+	case *pb.EditElementRef_ElementId:
+		stated, syms = r.ElementId, tx.original.LookupElementID(r.ElementId)
+	}
+	if document != "" && len(syms) > 1 {
+		syms = slices.DeleteFunc(slices.Clone(syms), func(sym *symbols.Symbol) bool { return sym.DocName != document })
+	}
+	switch len(syms) {
+	case 0:
+		return place, "", "", elementRefusal(i, edit.FailureUnknownTarget, "no element %q in the model", stated)
+	case 1:
+	default:
+		return place, "", "", elementRefusal(i, edit.FailureAmbiguousTarget, "%q names %d elements of the model", stated, len(syms))
+	}
+	sym := syms[0]
+	if !tx.own[sym.DocName] {
+		return place, "", "", elementRefusal(i, edit.FailureUnknownTarget,
+			"%q is declared in %s, not in a document of this model", stated, sym.DocName)
+	}
+	if sym.Name == "" {
+		return place, "", "", elementRefusal(i, edit.FailureNotNamed,
+			"%q declares no name, and an element is edited by the name the notation gives it", stated)
+	}
+	place, gone := tx.follow(elementPlace{doc: sym.DocName, offset: sym.DeclSpan.Offset})
+	if gone {
+		return place, "", "", elementRefusal(i, edit.FailureUnknownTarget,
+			"%q was removed by an earlier change of this transaction", stated)
+	}
+	return place, stated, elementIdentity(tx.original, sym), tx.declaredIn(i, place, stated, document)
+}
+
+// declaredIn refuses an element declared in another document than the one a change states.
+func (tx *elementTransaction) declaredIn(i int, place elementPlace, stated, document string) error {
+	if document != "" && place.doc != document {
+		return elementRefusal(i, edit.FailureUnknownTarget, "%q is declared in %s, not in %s as stated", stated, place.doc, document)
 	}
 	return nil
 }
 
-// create adds the source edit declaring an element in its owner, or in the root
-// of the document the change names.
-func (tx *elementTransaction) create(i int, create *pb.CreateElement) error {
-	var owner []string
-	doc := create.GetDocument()
-	switch {
-	case create.GetOwner() != nil:
-		var err error
-		if owner, doc, _, err = tx.element(i, create.GetOwner()); err != nil {
+// target is the name the notation gives the element at place by now. It is refused
+// when the name is none or names another element too: the edit would reach the wrong one.
+func (tx *elementTransaction) target(i int, place elementPlace, stated string) (string, error) {
+	idx := tx.index()
+	sym := idx.DocumentRoot(place.doc).DeclaredFrom(place.offset)
+	if sym == nil {
+		return "", elementRefusal(i, edit.FailureUnknownTarget,
+			"%q is no longer declared: an earlier change of this transaction rewrote it", stated)
+	}
+	if sym.Name == "" {
+		return "", elementRefusal(i, edit.FailureNotNamed,
+			"%q declares no name, and an element is edited by the name the notation gives it", stated)
+	}
+	chain := symbols.NameChain(sym)
+	joined := strings.Join(chain, "::")
+	for _, other := range idx.LookupQualifiedFrom(joined, joined) {
+		if other != nil && other != sym && other.DocName == place.doc && slices.Equal(symbols.NameChain(other), chain) {
+			return "", elementRefusal(i, edit.FailureAmbiguousTarget,
+				"%q is named %s by now, and so is another element of %s", stated, source.QualifiedNameOf(chain), place.doc)
+		}
+	}
+	return source.QualifiedNameOf(chain), nil
+}
+
+// change makes change i, or refuses it with an *edit.Error.
+func (tx *elementTransaction) change(i int, change *pb.ElementChange) error {
+	switch c := change.GetChange().(type) {
+	case *pb.ElementChange_Set:
+		place, stated, _, err := tx.place(i, c.Set.GetElement(), "")
+		if err != nil {
 			return err
 		}
-	case doc == "" && len(tx.model.Documents) == 1:
-		doc = tx.model.Primary().Source.Name()
-	case doc == "":
-		return statusErrorf(connect.CodeInvalidArgument,
-			"changes[%d].create.document is required: the model has %d documents, and an element without an owner is created in the root of one",
-			i, len(tx.model.Documents))
-	case !tx.own[doc]:
+		if err := tx.edit(i, place.doc); err != nil {
+			return err
+		}
+		target, err := tx.target(i, place, stated)
+		if err != nil {
+			return err
+		}
+		var op edit.Operation
+		switch c.Set.GetProperty() {
+		case elementPropertyName:
+			op = edit.Rename(target, c.Set.GetValue())
+		case elementPropertyValue:
+			op = edit.SetValue(target, c.Set.GetValue())
+		case elementPropertyDocumentation:
+			op = edit.AddDocumentation(target, c.Set.GetValue())
+			op.ReplaceDoc = true
+		}
+		op.DeclarationDoc = place.doc
+		_, err = tx.apply(i, op, false)
+		return err
+	case *pb.ElementChange_Create:
+		return tx.create(i, c.Create)
+	case *pb.ElementChange_Remove:
+		place, stated, id, err := tx.place(i, c.Remove.GetElement(), "")
+		if err != nil {
+			return err
+		}
+		if err := tx.edit(i, place.doc); err != nil {
+			return err
+		}
+		target, err := tx.target(i, place, stated)
+		if err != nil {
+			return err
+		}
+		op := edit.Delete(target, false)
+		op.DeclarationDoc = place.doc
+		if _, err := tx.apply(i, op, true); err != nil {
+			return err
+		}
+		if id != "" {
+			tx.removed = append(tx.removed, id)
+		}
+	}
+	return nil
+}
+
+// create declares an element in its owner, or in the root of the document the change names.
+func (tx *elementTransaction) create(i int, create *pb.CreateElement) error {
+	doc := create.GetDocument()
+	if doc != "" && !tx.own[doc] {
 		return statusErrorf(connect.CodeInvalidArgument, "changes[%d].create.document %q is not one of the model's", i, doc)
 	}
-	member := create.GetMember()
-	tx.add(i, doc, addMemberOperation(source.QualifiedNameOf(owner), member))
-	element := &createdElement{handle: create.GetHandle(), doc: doc, owner: slices.Clone(owner)}
-	if member.GetName() != "" {
-		element.chain = append(slices.Clone(owner), declaredName(member.GetName()))
+	var owner string
+	switch {
+	case create.GetOwner() != nil:
+		place, stated, _, err := tx.place(i, create.GetOwner(), doc)
+		if err != nil {
+			return err
+		}
+		doc = place.doc
+		if err := tx.edit(i, doc); err != nil {
+			return err
+		}
+		if owner, err = tx.target(i, place, stated); err != nil {
+			return err
+		}
+	case doc == "" && len(tx.original.Documents) == 1:
+		doc = tx.original.Primary().Source.Name()
+		fallthrough
+	case doc != "":
+		if err := tx.edit(i, doc); err != nil {
+			return err
+		}
+	default:
+		return statusErrorf(connect.CodeInvalidArgument,
+			"changes[%d].create.document is required: the model has %d documents, and an element without an owner is created in the root of one",
+			i, len(tx.original.Documents))
+	}
+	written, err := tx.apply(i, addMemberOperation(owner, create.GetMember()), false)
+	if err != nil {
+		return err
+	}
+	element := &createdElement{handle: create.GetHandle()}
+	if offset, ok := tx.firstDeclared(doc, written); ok {
+		element.place = &elementPlace{doc: doc, offset: offset, seen: len(tx.edits[doc])}
 	}
 	tx.order = append(tx.order, element)
 	if element.handle != "" {
@@ -287,123 +435,152 @@ func (tx *elementTransaction) create(i int, create *pb.CreateElement) error {
 	return nil
 }
 
-func (tx *elementTransaction) add(change int, doc string, op edit.Operation) {
-	tx.ops = append(tx.ops, elementOp{change: change, doc: doc, op: op})
+// firstDeclared is where the first declaration within the ranges a change wrote in doc starts.
+func (tx *elementTransaction) firstDeclared(doc string, written []source.Span) (int, bool) {
+	root := tx.index().DocumentRoot(doc)
+	content := tx.run.session.Content()
+	for _, span := range written {
+		for at := span.Offset; at < span.Offset+span.Len; at++ {
+			if at > span.Offset && !strings.ContainsRune(" \t\r\n{", rune(content[at-1])) {
+				continue
+			}
+			if root.DeclaredFrom(at) != nil {
+				return at, true
+			}
+		}
+	}
+	return 0, false
 }
 
-// move records a rename or removal, and follows it in the created elements.
-func (tx *elementTransaction) move(m elementMove) {
-	tx.moves = append(tx.moves, m)
-	for _, element := range tx.order {
-		if element.gone {
+// edit has the open run be one on doc, closing a run on another before change i.
+func (tx *elementTransaction) edit(i int, doc string) error {
+	if tx.run != nil && tx.run.doc.Source.Name() == doc {
+		return nil
+	}
+	if err := tx.close(i); err != nil {
+		return err
+	}
+	edited, err := editedDocument(tx.current.model, doc)
+	if err != nil {
+		return err
+	}
+	session, err := edit.Begin(tx.svc.editModel(tx.ctx, tx.current.model, edited))
+	if err != nil {
+		return err
+	}
+	tx.run = &elementRun{doc: edited, first: i, session: session}
+	return nil
+}
+
+// apply makes op for change i in the open run, and returns the ranges it wrote in
+// the run's document as offsets into the notation it left.
+func (tx *elementTransaction) apply(i int, op edit.Operation, removal bool) ([]source.Span, error) {
+	results, err := tx.run.session.Apply(i, op)
+	if err != nil {
+		return nil, err
+	}
+	var written []source.Span
+	for _, result := range results {
+		tx.text = append(tx.text, appliedToProto(result.Applied, result.Name)...)
+		ranges := make([]placeEdit, 0, len(result.Applied))
+		for _, a := range result.Applied {
+			ranges = append(ranges, placeEdit{at: a.Span.Offset, old: a.Span.Len, new: len(a.NewText)})
+		}
+		slices.SortStableFunc(ranges, func(a, b placeEdit) int { return b.at - a.at })
+		tx.edits[result.Name] = append(tx.edits[result.Name], placeEdits{removal: removal, ranges: ranges})
+		if result.Name != tx.run.doc.Source.Name() {
 			continue
 		}
-		if len(element.owner) > 0 {
-			element.owner, element.gone = m.apply(element.owner)
-		}
-		if !element.gone && element.chain != nil {
-			element.chain, element.gone = m.apply(element.chain)
-		}
-		if element.gone {
-			delete(tx.created, element.handle)
+		shift := 0
+		for j := len(ranges) - 1; j >= 0; j-- {
+			written = append(written, source.Span{Offset: ranges[j].at + shift, Len: ranges[j].new})
+			shift += ranges[j].new - ranges[j].old
 		}
 	}
+	return written, nil
 }
 
-// apply is chain after the move, and whether the move removed its element.
-func (m elementMove) apply(chain []string) ([]string, bool) {
-	if len(chain) < len(m.from) || !slices.Equal(chain[:len(m.from)], m.from) {
-		return chain, false
+// close judges the open run and parses the model it leaves; next is the change
+// that follows the run, or the number of changes after the last.
+func (tx *elementTransaction) close(next int) error {
+	run := tx.run
+	if run == nil {
+		return nil
 	}
-	if m.to == nil {
-		return nil, true
+	tx.run = nil
+	result, err := run.session.Finish()
+	if gone := tx.ctx.Err(); gone != nil {
+		return gone
 	}
-	return append(slices.Clone(m.to), chain[len(m.from):]...), false
+	if err != nil {
+		var refusal *edit.Error
+		// A run that is not the whole transaction is refused at its last change.
+		if errors.As(err, &refusal) && refusal.OperationIndex < 0 && (run.first > 0 || next < tx.changes) {
+			at := *refusal
+			at.OperationIndex = next - 1
+			at.Message = fmt.Sprintf("%s; %s must leave %s valid %s: each run of consecutive changes to one document must, "+
+				"so ordering the changes otherwise may be accepted",
+				at.Message, changeRange(run.first, next-1), run.doc.Source.Name(), changeAfter(next, tx.changes))
+			return &at
+		}
+		return err
+	}
+	inputs, byName := modelInputs(tx.current.model)
+	replaceEdited(inputs, byName, run.doc.Source.Name(), result)
+	hash, model, err := tx.svc.parseModelKeeping(tx.ctx, inputs, tx.original.Mode, true, false)
+	if gone := callerGone(tx.ctx, err); gone != nil {
+		return gone
+	}
+	if err != nil {
+		return err
+	}
+	tx.current = parsedEdit{hash: hash, model: model}
+	return nil
 }
 
-// declaredName is the name a declared-name token states: a quoted name without
-// its quotes, anything else as written.
-func declaredName(written string) string {
-	if names, ok := source.QualifiedNameSegments(written); ok && len(names) == 1 {
-		return names[0]
+// changeRange names the changes first to last in a message.
+func changeRange(first, last int) string {
+	if first == last {
+		return fmt.Sprintf("changes[%d]", first)
 	}
-	return written
+	return fmt.Sprintf("changes[%d] to changes[%d]", first, last)
 }
 
-// element is the name chain a reference's element has by now, the document declaring it,
-// and the id the parsed model reports it under ("" for one the transaction created).
-func (tx *elementTransaction) element(i int, ref *pb.EditElementRef) (chain []string, doc, id string, err error) {
-	var syms []*symbols.Symbol
-	var stated string
-	switch r := ref.GetRef().(type) {
-	case *pb.EditElementRef_Created:
-		element, ok := tx.created[r.Created]
-		switch {
-		case !ok:
-			return nil, "", "", elementRefusal(i, edit.FailureUnknownTarget,
-				"the element created as %q was removed by an earlier change of this transaction", r.Created)
-		case element.chain == nil:
-			return nil, "", "", elementRefusal(i, edit.FailureNotNamed,
-				"the element created as %q declares no name, so no later change can name it", r.Created)
-		}
-		return element.chain, element.doc, "", nil
-	case *pb.EditElementRef_QualifiedName:
-		stated, syms = r.QualifiedName, tx.model.ResolveQualifiedName(r.QualifiedName)
-	case *pb.EditElementRef_ElementId:
-		stated, syms = r.ElementId, tx.model.LookupElementID(r.ElementId)
+// changeAfter says what follows a run ending before change next of changes.
+func changeAfter(next, changes int) string {
+	if next < changes {
+		return fmt.Sprintf("before changes[%d] edits another", next)
 	}
-	switch len(syms) {
-	case 0:
-		return nil, "", "", elementRefusal(i, edit.FailureUnknownTarget, "no element %q in the model", stated)
-	case 1:
-	default:
-		return nil, "", "", elementRefusal(i, edit.FailureAmbiguousTarget, "%q names %d elements of the model", stated, len(syms))
-	}
-	sym := syms[0]
-	if !tx.own[sym.DocName] {
-		return nil, "", "", elementRefusal(i, edit.FailureUnknownTarget,
-			"%q is declared in %s, not in a document of this model", stated, sym.DocName)
-	}
-	if sym.Name == "" {
-		return nil, "", "", elementRefusal(i, edit.FailureNotNamed,
-			"%q declares no name, and an element is edited by the name the notation gives it", stated)
-	}
-	chain = symbols.NameChain(sym)
-	for _, m := range tx.moves {
-		var gone bool
-		if chain, gone = m.apply(chain); gone {
-			return nil, "", "", elementRefusal(i, edit.FailureUnknownTarget,
-				"%q was removed by an earlier change of this transaction", stated)
-		}
-	}
-	sc := tx.model.SymbolContext()
-	unlock := sc.Lock()
-	id = sc.Identity(sym)
-	unlock()
-	return chain, sym.DocName, id, nil
+	return "as the last run"
 }
 
 func elementRefusal(i int, failure edit.Failure, format string, args ...any) *edit.Error {
 	return &edit.Error{Failure: failure, OperationIndex: i, Message: fmt.Sprintf(format, args...)}
 }
 
-// createdElements reports the created elements the transaction left in edited.
-func (tx *elementTransaction) createdElements(edited *CachedModel) []*pb.CreatedElement {
+// elementIdentity is the id model reports sym under.
+func elementIdentity(model *CachedModel, sym *symbols.Symbol) string {
+	sc := model.SymbolContext()
+	unlock := sc.Lock()
+	defer unlock()
+	return sc.Identity(sym)
+}
+
+// createdElements reports the created elements the transaction left in the model.
+func (tx *elementTransaction) createdElements() []*pb.CreatedElement {
 	var out []*pb.CreatedElement
+	model := tx.current.model
 	for _, element := range tx.order {
-		if element.gone {
-			continue
-		}
 		created := &pb.CreatedElement{Handle: element.handle}
-		if element.chain != nil {
-			// A member written as a reference (`perform P::run`) declares no element of that name.
-			name := source.QualifiedNameOf(element.chain)
-			if syms := edited.ResolveQualifiedName(name); len(syms) == 1 {
-				created.QualifiedName = name
-				sc := edited.SymbolContext()
-				unlock := sc.Lock()
-				created.ElementId = sc.Identity(syms[0])
-				unlock()
+		if element.place != nil {
+			place, gone := tx.follow(*element.place)
+			if gone {
+				continue
+			}
+			// A member written as a reference (`perform P::run`) may declare no name of its own.
+			if sym := model.Index.DocumentRoot(place.doc).DeclaredFrom(place.offset); sym != nil && sym.Name != "" {
+				created.QualifiedName = source.QualifiedNameOf(symbols.NameChain(sym))
+				created.ElementId = elementIdentity(model, sym)
 			}
 		}
 		out = append(out, created)
@@ -417,101 +594,61 @@ type parsedEdit struct {
 	model *CachedModel
 }
 
-// applyElementChanges makes the source edits in order, one document run at a time, re-parsing between runs.
-// The response carries the text edits, or the refusal when the model refuses a change.
-func (s *Service) applyElementChanges(ctx context.Context, cached *CachedModel, tx *elementTransaction) (parsedEdit, *pb.EditElementsResponse, error) {
-	resp := &pb.EditElementsResponse{}
-	current := parsedEdit{model: cached}
-	for start := 0; start < len(tx.ops); {
-		// A value set twice is two runs: one run reads every value from the text it started with.
-		end := start + 1
-		valued := map[string]bool{}
-		if tx.ops[start].op.Kind == edit.OpSetValue {
-			valued[tx.ops[start].op.Target] = true
-		}
-		for end < len(tx.ops) && tx.ops[end].doc == tx.ops[start].doc {
-			if op := tx.ops[end].op; op.Kind == edit.OpSetValue {
-				if valued[op.Target] {
-					break
-				}
-				valued[op.Target] = true
-			}
-			end++
-		}
-		run := tx.ops[start:end]
-		start = end
-		doc, err := editedDocument(current.model, run[0].doc)
-		if err != nil {
-			return parsedEdit{}, nil, err
-		}
-		ops := make([]edit.Operation, len(run))
-		for j, op := range run {
-			ops[j] = op.op
-		}
-		result, err := edit.Apply(s.editModel(ctx, current.model, doc), ops)
-		if gone := ctx.Err(); gone != nil {
-			return parsedEdit{}, nil, gone
-		}
+// applyElementChanges makes the changes in order. The response carries the text
+// edits, or the refusal when the model refuses a change.
+func (s *Service) applyElementChanges(ctx context.Context, tx *elementTransaction, changes []*pb.ElementChange) (*pb.EditElementsResponse, error) {
+	refused := func(err error) (*pb.EditElementsResponse, error) {
 		var refusal *edit.Error
-		switch {
-		case errors.As(err, &refusal):
-			at := *refusal
-			if at.OperationIndex >= 0 && at.OperationIndex < len(run) {
-				at.OperationIndex = run[at.OperationIndex].change
-			} else {
-				at.OperationIndex = -1
-			}
-			return parsedEdit{}, s.elementEditRefusal(&at, doc.Source), nil
-		case err != nil:
-			return parsedEdit{}, nil, statusErrorf(connect.CodeInternal, "edit elements: %v", err)
+		if errors.As(err, &refusal) {
+			return s.elementEditRefusal(refusal, tx.original.Primary().Source), nil
 		}
-		resp.TextEdits = append(resp.TextEdits, elementTextEdits(result.Applied, doc.Source.Name(), run)...)
-		for _, other := range result.Others {
-			resp.TextEdits = append(resp.TextEdits, elementTextEdits(other.Applied, other.Name, run)...)
+		if gone := ctx.Err(); gone != nil {
+			return nil, gone
 		}
-		inputs, byName := modelInputs(current.model)
-		replaceEdited(inputs, byName, doc.Source.Name(), result)
-		hash, model, err := s.parseModelKeeping(ctx, inputs, cached.Mode, true, false)
-		if gone := callerGone(ctx, err); gone != nil {
-			return parsedEdit{}, nil, gone
+		var stated *connect.Error
+		if errors.As(err, &stated) {
+			return nil, err
 		}
-		if err != nil {
-			return parsedEdit{}, nil, err
+		return nil, statusErrorf(connect.CodeInternal, "edit elements: %v", err)
+	}
+	tx.changes = len(changes)
+	for i, change := range changes {
+		// Each change reads its document again, so a caller gone is noticed between any two.
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
-		current = parsedEdit{hash: hash, model: model}
+		if err := tx.change(i, change); err != nil {
+			return refused(err)
+		}
+	}
+	if err := tx.close(len(changes)); err != nil {
+		return refused(err)
 	}
 	// Each run was validated in its own document; the model as a whole is
 	// refused for an error a run raised in another.
-	after := s.modelDiagnostics(current.model)
-	if problems := addedErrors(diagnosticErrorCounts(s.modelDiagnostics(cached)), after); len(problems) > 0 {
-		return parsedEdit{}, &pb.EditElementsResponse{
+	after := s.modelDiagnostics(tx.current.model)
+	if problems := addedErrors(diagnosticErrorCounts(s.modelDiagnostics(tx.original)), after); len(problems) > 0 {
+		return &pb.EditElementsResponse{
 			Error:       "the changes make the model invalid: " + strings.Join(problems, "; "),
 			Failure:     pb.EditFailure_EDIT_FAILURE_RESULT_INVALID,
 			ChangeIndex: -1,
 			Diagnostics: after,
 		}, nil
 	}
-	return current, resp, nil
-}
-
-// elementTextEdits reports what a run's edits replaced in one document, each
-// under the index of the change it was lowered from.
-func elementTextEdits(applied []edit.Applied, document string, run []elementOp) []*pb.AppliedEdit {
-	out := appliedToProto(applied, document)
-	for j, a := range applied {
-		if a.OperationIndex >= 0 && a.OperationIndex < len(run) {
-			out[j].OperationIndex = int32Clamp(run[a.OperationIndex].change)
-		}
-	}
-	return out
+	return &pb.EditElementsResponse{TextEdits: tx.text}, nil
 }
 
 // elementEditRefusal reports a refused transaction, as editRefusal reports a
 // refused edit; refusal.OperationIndex is the index of the refused change.
 func (s *Service) elementEditRefusal(refusal *edit.Error, sf *source.SourceFile) *pb.EditElementsResponse {
 	_, referrers := sortedReferrers(refusal)
+	message := refusal.Message
+	// A transaction has no cascade: what refers to an element is removed by a change before it.
+	if advised := strings.TrimSuffix(message, edit.CascadeAdvice); advised != message {
+		message = advised + "; remove what refers to it in an earlier change"
+	}
 	resp := &pb.EditElementsResponse{
-		Error:       refusal.Message,
+		Error:       message,
 		Failure:     editFailureToProto(refusal.Failure),
 		ChangeIndex: int32Clamp(refusal.OperationIndex),
 		Referrers:   referrers,

@@ -12,6 +12,9 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
+// CascadeAdvice ends the refusal of a delete that a cascade would have made.
+const CascadeAdvice = "; delete it with cascade to remove those declarations"
+
 func (m Model) deleteSplices(i int, op Operation) ([]splice, error) {
 	sym, err := m.target(i, op)
 	if err != nil {
@@ -32,8 +35,7 @@ func (m Model) deleteSplices(i int, op Operation) ([]splice, error) {
 			OperationIndex: i,
 			Referring:      referring,
 			Referrers:      referrers,
-			Message: op.Target + " is referenced by " + strings.Join(referring, ", ") +
-				"; delete it with cascade to remove those declarations",
+			Message:        op.Target + " is referenced by " + strings.Join(referring, ", ") + CascadeAdvice,
 		}
 	}
 	out := make([]splice, 0, len(targets))
