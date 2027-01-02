@@ -416,21 +416,25 @@ type documentEnds struct {
 	relatedElement []rdf.Term
 }
 
-// documentEndsOf returns what an element-form graph states of the ends of its successions, before it is normalized.
+// documentEndsOf returns what a graph states of the ends of its successions and flows, before it is normalized.
 func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[string]documentEnds {
-	if !externalElementForm(graph) {
-		return nil
-	}
 	stated := map[string]documentEnds{}
-	var shared map[rdf.Term]bool
 	var owners map[rdf.Term]rdf.Term
-	index := func() {
-		if shared == nil {
-			shared, owners = membersSharingName(graph, metaclasses)
-		}
+	lists := func(subject rdf.Term, ends *documentEnds) {
+		ends.noRelatedFeature = !graph.HasProperty(subject, rdf.SysML+pRelatedFeature) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedFeature)
+		ends.noRelatedElement = !graph.HasProperty(subject, rdf.SysML+pRelatedElement) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedElement)
+		ends.relatedElement = slices.Clone(graph.ObjectsView(subject, rdf.SysML+pRelatedElement))
 	}
 	for subject, class := range metaclasses {
-		if rdf.LocalName(class) != mSuccession {
+		switch rdf.LocalName(class) {
+		case mSuccession:
+		case mFlow, mFlowUsage, mSuccessionFlow, mSuccessionFlowUsage:
+			// A flow's ends are read from the related collections alone.
+			var ends documentEnds
+			lists(subject, &ends)
+			stated[subject.Value] = ends
+			continue
+		default:
 			continue
 		}
 		var ends documentEnds
@@ -446,12 +450,12 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 			element[i] = graph.HasProperty(subject, rdf.SysML+pair[1])
 		}
 		// The document shows such an end by listing fewer than two related elements (or features) where the
-		// ends name two of its elements, one of them another body's member; where it lists neither, only one of two members of a name there.
+		// ends name two of its elements, one of them another body's member; one that lists neither does not show it.
 		related, listed := listedCount(graph, subject, pRelatedElement)
 		if !listed {
 			related, listed = listedCount(graph, subject, pRelatedFeature)
 		}
-		references := endReferences(graph, metaclasses, subject)
+		_, references := endReferences(graph, metaclasses, subject)
 		for i, referenced := range references {
 			if element[i] || element[1-i] || feature[1-i] || listed && related >= 2 || referenced == references[1-i] {
 				continue
@@ -459,73 +463,48 @@ func documentEndsOf(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[strin
 			if metaclasses[references[1-i]] == "" {
 				ends.besideUndeclared[i] = referenced
 			}
-			index()
+			if owners == nil {
+				owners = memberOwners(graph, metaclasses)
+			}
 			owner, owned := owners[referenced]
-			ends.unrelated[i] = owned && owner != owners[subject] && (listed || shared[referenced])
+			ends.unrelated[i] = owned && owner != owners[subject] && listed
 		}
-		ends.noRelatedFeature = !graph.HasProperty(subject, rdf.SysML+pRelatedFeature) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedFeature)
-		ends.noRelatedElement = !graph.HasProperty(subject, rdf.SysML+pRelatedElement) && !graph.HasProperty(subject, rdf.AnnotationJSON+pRelatedElement)
+		lists(subject, &ends)
 		ends.noElement = [2]bool{!element[0], !element[1]}
-		ends.relatedElement = slices.Clone(graph.ObjectsView(subject, rdf.SysML+pRelatedElement))
 		stated[subject.Value] = ends
 	}
 	return stated
 }
 
-// membersSharingName holds the owned members whose written name, the declared name or else the short name, is a
-// name or short name a sibling declares too, so a qualified name written for one reaches more than one element,
-// and the owner of every owned member.
-func membersSharingName(graph *rdf.Graph, metaclasses map[rdf.Term]string) (shared map[rdf.Term]bool, owners map[rdf.Term]rdf.Term) {
-	type named struct {
-		owner rdf.Term
-		name  string
-	}
-	members := map[named][]rdf.Term{}
-	written := map[rdf.Term]string{}
-	owners = map[rdf.Term]rdf.Term{}
+// memberOwners holds the owner of every owned member.
+func memberOwners(graph *rdf.Graph, metaclasses map[rdf.Term]string) map[rdf.Term]rdf.Term {
+	owners := map[rdf.Term]rdf.Term{}
 	for membership := range metaclasses {
 		member := firstIRI(graph, membership, pOwnedMemberElement, pOwnedRelatedElement)
 		owner := firstIRI(graph, membership, pMembershipOwningNamespace, pOwningRelatedElement)
-		if member.Value == "" || owner.Value == "" {
-			continue
-		}
-		owners[member] = owner
-		for _, property := range []string{pDeclaredName, pDeclaredShortName} {
-			if name, ok := graph.Lexical(member, rdf.SysML+property); ok && name != "" {
-				if written[member] == "" {
-					written[member] = name
-				}
-				key := named{owner, name}
-				if !slices.Contains(members[key], member) {
-					members[key] = append(members[key], member)
-				}
-			}
+		if member.Value != "" && owner.Value != "" {
+			owners[member] = owner
 		}
 	}
-	shared = map[rdf.Term]bool{}
-	for member, name := range written {
-		shared[member] = len(members[named{owners[member], name}]) > 1
-	}
-	return shared, owners
+	return owners
 }
 
-// endReferences holds the features the source end and the target end of a succession reference.
-func endReferences(graph *rdf.Graph, metaclasses map[rdf.Term]string, succession rdf.Term) [2]rdf.Term {
-	var referenced [2]rdf.Term
+// endReferences holds the source end and the target end of a succession and the features they reference.
+func endReferences(graph *rdf.Graph, metaclasses map[rdf.Term]string, succession rdf.Term) (ends, referenced [2]rdf.Term) {
 	at := 0
 	for _, membership := range graph.ObjectsView(succession, rdf.SysML+pOwnedRelationship) {
 		if rdf.LocalName(metaclasses[membership]) != mEndFeatureMembership || at == len(referenced) {
 			continue
 		}
-		end := firstIRI(graph, membership, pOwnedMemberElement, pOwnedRelatedElement)
-		for _, relationship := range graph.ObjectsView(end, rdf.SysML+pOwnedRelationship) {
+		ends[at] = firstIRI(graph, membership, pOwnedMemberElement, pOwnedRelatedElement)
+		for _, relationship := range graph.ObjectsView(ends[at], rdf.SysML+pOwnedRelationship) {
 			if rdf.LocalName(metaclasses[relationship]) == mReferenceSubsetting {
 				referenced[at] = firstIRI(graph, relationship, pReferencedFeature, pSubsettedFeature, pGeneral)
 			}
 		}
 		at++
 	}
-	return referenced
+	return ends, referenced
 }
 
 // listedCount is how many members a succession's document lists for a collection, and whether it lists any.
@@ -588,7 +567,7 @@ func (d *decoder) wantSuccessions() {
 				if referenced.Value == "" {
 					continue
 				}
-				if !d.namedByAnyStart(el, referenced) {
+				if _, beside := d.namedByAnyStart(el, referenced); !beside {
 					want.unresolved[i] = false
 				}
 				// Ends that own a multiplicity are written `succession first` or with a name that reaches the element.

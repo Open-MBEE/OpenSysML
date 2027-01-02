@@ -1859,18 +1859,12 @@ func (d *decoder) endPastNamesake(el *element, end rdf.Term, index int) error {
 		return nil
 	}
 	if target.owner != el.owner {
-		// The document shows the name reaching more than one element by leaving the end out of the related
-		// elements (or features) it lists; one that lists neither shows nothing, and the shared name decides.
-		stated, external := d.documentEnds[el.iri]
-		subject := rdf.IRI(el.iri)
-		switch {
-		case !external || stated.unrelated[index]:
-		case !stated.noRelatedElement:
-			if slices.Contains(stated.relatedElement, end) {
-				return nil
-			}
-		case !stated.noRelatedFeature:
-			if slices.Contains(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature), end) {
+		// The document shows the name reaching more than one element by leaving the end out of the related elements (or
+		// features) it lists; one that lists neither does not show it.
+		// Beside an undeclared end the lists hold a target either way, and a source unless its end owns a multiplicity.
+		document := d.documentEnds[el.iri]
+		if !document.unrelated[index] || document.besideUndeclared[index].Value != "" && index == 0 && !d.endsOwnMultiplicity(el) {
+			if listed, stated := d.endListed(el, end); listed || !stated {
 				return nil
 			}
 		}
@@ -1994,14 +1988,48 @@ func (d *decoder) startStates(body *element, name string) bool {
 }
 
 // namedByAnyStart reports an element of another body whose name or short name a `first` of el's own body states.
-func (d *decoder) namedByAnyStart(el *element, end rdf.Term) bool {
-	if _, owner := d.ownership(end); el.owner == nil || !end.IsIRI() || owner.Value == el.owner.iri {
-		return false
+func (d *decoder) namedByAnyStart(el *element, end rdf.Term) (string, bool) {
+	target := d.byIRI[end.Value]
+	if target == nil || target.owner == nil || el.owner == nil || target.owner == el.owner {
+		return "", false
 	}
-	return slices.ContainsFunc([]string{pDeclaredName, pDeclaredShortName}, func(property string) bool {
+	for _, property := range []string{pDeclaredName, pDeclaredShortName} {
 		name, named := d.graph.Lexical(end, rdf.SysML+property)
-		return named && d.startStates(el.owner, name)
-	})
+		if !named || !d.startStates(el.owner, name) {
+			continue
+		}
+		// A name another member of that body declares too may be the other member's.
+		if !slices.ContainsFunc(target.owner.children, func(member *element) bool {
+			return member != target && slices.ContainsFunc([]string{pDeclaredName, pDeclaredShortName}, func(other string) bool {
+				declared, ok := d.nameOf(member, rdf.SysML+other)
+				return ok && declared == name
+			})
+		}) {
+			return name, true
+		}
+	}
+	return "", false
+}
+
+// endListed reports whether the related elements, or else the related features, a connector's document lists
+// hold the element an end names, and whether it lists either.
+func (d *decoder) endListed(el *element, end rdf.Term) (listed, stated bool) {
+	subject := rdf.IRI(el.iri)
+	if document, ok := d.documentEnds[el.iri]; ok {
+		switch {
+		case !document.noRelatedElement:
+			return slices.Contains(document.relatedElement, end), true
+		case !document.noRelatedFeature:
+			return slices.Contains(d.graph.ObjectsView(subject, rdf.SysML+pRelatedFeature), end), true
+		}
+		return false, false
+	}
+	for _, property := range []string{pRelatedElement, pRelatedFeature} {
+		if related := d.graph.ObjectsView(subject, rdf.SysML+property); len(related) > 0 {
+			return slices.Contains(related, end), true
+		}
+	}
+	return false, false
 }
 
 // initialEndsAgree refuses a `first a then b` whose stated source and target are not the features its two ends

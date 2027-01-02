@@ -202,7 +202,7 @@ func readsBackWithout(t *testing.T, models []string, prefix string, drops []stri
 }
 
 // A succession end whose qualified name reaches two elements relates no element: the document shows it by the
-// one element its lists hold or, with both lists left out, by the two members of one name.
+// one element its lists hold. With both lists left out it is the document of the end that relates one.
 func TestEndNamingTwoElementsIsNotRelatedFromInterchangeWithoutDerivedEnds(t *testing.T) {
 	t.Parallel()
 	models := []string{
@@ -213,9 +213,8 @@ func TestEndNamingTwoElementsIsNotRelatedFromInterchangeWithoutDerivedEnds(t *te
 	}
 	drops := []string{
 		"sourceFeature", "targetFeature", "relatedFeature sourceFeature", "relatedFeature targetFeature",
-		"relatedFeature relatedElement", "relatedFeature relatedElement sourceFeature", "relatedFeature relatedElement targetFeature",
 		"relatedFeature", "relatedElement sourceFeature", "relatedElement targetFeature", "sourceFeature targetFeature",
-		"source relatedFeature", "target relatedFeature", "source target relatedFeature", "source target relatedFeature relatedElement",
+		"source relatedFeature", "target relatedFeature", "source target relatedFeature",
 		"sourceFeature source target", "targetFeature source target relatedFeature", "sourceFeature targetFeature source target relatedElement",
 	}
 	for _, model := range models {
