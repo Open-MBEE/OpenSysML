@@ -106,7 +106,7 @@ class DiagramLimitsTest(unittest.TestCase):
 
     def test_the_expected_diagrams_are_accepted(self):
         hook.check_diagram_count(self.DIAGRAM, "Doc.md", 1)
-        self.assertEqual(hook.DIAGRAMS, 18)
+        self.assertEqual(hook.DIAGRAMS, 17)
 
     def test_a_diagram_more_or_fewer_is_an_error(self):
         for text in (self.DIAGRAM * 2, "# T\n"):
@@ -119,7 +119,7 @@ class DiagramLimitsTest(unittest.TestCase):
         try:
             with self.assertLogs(hook.log, logging.WARNING) as logs:
                 hook.on_pre_build()
-            self.assertIn("1 diagrams, 18 expected", logs.output[0])
+            self.assertIn("1 diagrams, 17 expected", logs.output[0])
             self.assertIsNone(hook._document)
         finally:
             hook._document, hook.render_document = saved, render

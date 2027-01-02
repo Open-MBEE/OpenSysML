@@ -479,13 +479,10 @@ package OpenSysMLDocument {
              * outcomes are the same at any job count. A snapshot captures a
              * run's state between two steps and no part of the model it runs
              * over.
+             *
+             * The diagram of the exploration over a fleet of workers is not shown
+             * yet: drawn in one piece it is too large to read.
              */
-
-            part exploring : Diagram {
-                attribute redefines caption = "Exploring a behavior's outcomes over a fleet of workers";
-                attribute redefines direction = "TB";
-                ref redefines source = OpenSysMLViews::exploreFlow;
-            }
 
             part workers : Diagram {
                 attribute redefines caption = "A worker's life in a plan";

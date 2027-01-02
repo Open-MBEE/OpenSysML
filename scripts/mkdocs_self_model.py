@@ -36,7 +36,7 @@ LIMITS_SCRIPT = "overrides/javascripts/mermaid-limits.js"
 LIMITS_URI = "javascripts/mermaid-limits.js"
 # The diagrams the document holds. One more or fewer fails the build until this says so: a new
 # diagram is looked at on the built page first, since one too large to read opens on a blank box.
-DIAGRAMS = 18
+DIAGRAMS = 17
 # A diagram, with the caption the document states on the line before it.
 FENCE = re.compile(r"(?:^\*(?P<caption>[^*\n]+)\*\n\n)?^```mermaid\n(?P<source>.*?)^```$", re.M | re.S)
 # An element the theme would draw as a diagram.

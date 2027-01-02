@@ -1234,7 +1234,6 @@ func TestSelfModelDocumentRenders(t *testing.T) {
 		"| solve | satisfiable, holds | runs, solver | proved | true | true | internal/exec/solve |",
 		"OpenSysMLViews::analysisFramework",
 		"OpenSysMLViews::questionFlow",
-		"OpenSysMLViews::exploreFlow",
 		"OpenSysMLViews::evidenceLadder",
 		"OpenSysMLViews::workerLifecycle",
 		"OpenSysMLViews::snapshotLifecycle",
