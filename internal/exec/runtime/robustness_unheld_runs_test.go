@@ -253,24 +253,7 @@ func TestRuntimeRobustnessRunsAgainstTheBound(t *testing.T) {
 		{"redefined/all", "action :>> run : Run [2];" + two, "size(c.run) == 2", "run s u", clean},
 		{"redefined/renamed", "action r :>> run : Run [2]; action s : Run :> r; action u : Run :> r;", "size(c.r) == 2", "r", clean},
 	} {
-		for order, body := range map[string]func([]string) string{
-			"sequential": func(names []string) string {
-				var b strings.Builder
-				b.WriteString("first start; ")
-				for _, name := range names {
-					fmt.Fprintf(&b, "then action p_%[1]s { perform %[1]s; } ", name)
-				}
-				return b.String() + "then done;"
-			},
-			"parallel": func(names []string) string {
-				var b strings.Builder
-				b.WriteString("first start; then fork f; ")
-				for _, name := range names {
-					fmt.Fprintf(&b, "action p_%[1]s { perform %[1]s; } first f then p_%[1]s; first p_%[1]s then j; ", name)
-				}
-				return b.String() + "join j; then done;"
-			},
-		} {
+		for _, order := range []string{"sequential", "parallel"} {
 			t.Run(tc.name+"/"+order, func(t *testing.T) {
 				general := ""
 				if strings.Contains(tc.features, ":>> run") {
@@ -283,11 +266,28 @@ func TestRuntimeRobustnessRunsAgainstTheBound(t *testing.T) {
 	part def General { action run : Run [0..*]; }
 	requirement def Limit { subject c : C; require constraint { %s } }
 	part def C %s { satisfy requirement sat : Limit; action go { %s } %s }
-}`, tc.condition, general, body(strings.Fields(tc.performed)), tc.features))
+}`, tc.condition, general, performingAll(order, strings.Fields(tc.performed)), tc.features))
 				searchUnheldRun(t, m, "C", "C::go", false, tc.want)
 			})
 		}
 	}
+}
+
+// performingAll is the body of an action performing each of names, in sequence or in parallel.
+func performingAll(order string, names []string) string {
+	var b strings.Builder
+	if order == "sequential" {
+		b.WriteString("first start; ")
+		for _, name := range names {
+			fmt.Fprintf(&b, "then action p_%[1]s { perform %[1]s; } ", name)
+		}
+		return b.String() + "then done;"
+	}
+	b.WriteString("first start; then fork f; ")
+	for _, name := range names {
+		fmt.Fprintf(&b, "action p_%[1]s { perform %[1]s; } first f then p_%[1]s; first p_%[1]s then j; ", name)
+	}
+	return b.String() + "join j; then done;"
 }
 
 // TestRuntimeRobustnessUnsetOutputsOfRuns checks that what a run has not written yet counts as many
@@ -386,6 +386,14 @@ func TestRuntimeRobustnessUnwrittenAttributesOfRuns(t *testing.T) {
 		{"nested/optional/wrong", nested, "KIND run : Run [0..1];", "size(c.run.p.a) == 1", CheckViolation},
 		{"nested/filled", nested, filled, "size(c.run.p.a) == 4", CheckExhaustive},
 		{"nested/room", nested, room, "size(c.run.p.a) == 4", CheckExhaustive},
+		{"nested/any", nested, "KIND run : Run [0..*];", "size(c.run.p.a) == 2", CheckExhaustive},
+		{"nested/any/wrong", nested, "KIND run : Run [0..*];", "size(c.run.p.a) == 1", CheckViolation},
+		{"nested/twice/optional", nested, "KIND run : Run [0..1];", "size(c.run.p.q.a) == 2", CheckExhaustive},
+		{"nested/twice/filled", nested, filled, "size(c.run.p.q.a) == 4", CheckExhaustive},
+		{"subsetted/once/filled", "attribute o : Integer [0..1]; attribute v : Integer :> o = 5;", filled, "size(c.run.o) == 2", CheckExhaustive},
+		{"subsetted/any/optional", "attribute o : Integer [0..*]; attribute v : Integer :> o := 5;", "KIND run : Run [0..1];", "isEmpty(c.run.o)", CheckViolation},
+		{"subsetted/several/alone", "attribute o : Integer [1..3]; attribute v : Integer [2] :> o = (5, 6);", "KIND run : Run;", "size(c.run.o) == 2", CheckExhaustive},
+		{"written/any/alone", "attribute o : Integer [0..*]; attribute v : Integer :> o = z;", "KIND run : Run;", "includes(c.run.o, 0)", CheckViolation},
 		{"subsetted/alone", subsetted, "KIND run : Run;", "size(c.run.o) == 1 and includes(c.run.o, 5)", CheckExhaustive},
 		{"subsetted/optional", subsetted, "KIND run : Run [0..1];", "size(c.run.o) == 1 and includes(c.run.o, 5)", CheckExhaustive},
 		{"subsetted/optional/wrong", subsetted, "KIND run : Run [0..1];", "isEmpty(c.run.o)", CheckViolation},
@@ -407,7 +415,8 @@ func TestRuntimeRobustnessUnwrittenAttributesOfRuns(t *testing.T) {
 				m := parseLibraryModel(t, fmt.Sprintf(`package test {
 	private import ScalarValues::*;
 	private import SequenceFunctions::*;
-	attribute def Pair { attribute a : Integer [2]; }
+	attribute def Pair { attribute a : Integer [2]; attribute q : Box; }
+	attribute def Box { attribute a : Integer [2]; }
 	%[1]s def Run { attribute z : Integer := 0; %[2]s %[3]s }
 	requirement def Limit { subject c : C; require constraint { %[4]s } }
 	part def C { satisfy requirement sat : Limit; %[5]s }
