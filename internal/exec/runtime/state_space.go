@@ -870,7 +870,7 @@ func (ctx *Context) objectFlows(typeSym *symbols.Symbol) []lower.FeatureFlow {
 		declared := lower.ToFeatureFlows(decl.Decl, DeclScope(decl))
 		for _, flow := range declared {
 			sym := anonymousConnectorSymbol(decl, flow.Decl)
-			for _, rel := range ctx.relationshipsOfKind(sym, ast.RelRedefines) {
+			for _, rel := range ctx.relationshipsOfKind(sym, program.RelRedefines) {
 				if general := ctx.model.semantics.RelationshipTarget(sym, rel); general != nil {
 					redefined[general.Decl] = true
 				}

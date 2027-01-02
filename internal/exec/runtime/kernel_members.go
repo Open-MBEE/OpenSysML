@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -252,7 +253,7 @@ func (ctx *Context) kernelInverseValue(inst *Instance, sym *symbols.Symbol, feat
 	composite := false
 	owner, held := inst.Owner()
 	self, hasSelf := ctx.model.semantics.LookupMember(inst.Type, "self")
-	for _, rel := range ctx.relationshipsOfKind(sym, ast.RelInverseOf) {
+	for _, rel := range ctx.relationshipsOfKind(sym, program.RelInverseOf) {
 		target := ctx.model.semantics.RelationshipTarget(sym, rel)
 		if target == nil {
 			continue

@@ -1,9 +1,9 @@
 package runtime
 
 import (
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"maps"
 	"slices"
 )
@@ -33,7 +33,7 @@ func (ctx *Context) kernelCollection(typ *symbols.Symbol, name string) (*symbols
 	if sem.FrameRoot(typ, sym) || semantics.IsParameter(sym) || sem.HeldByValue(sym) {
 		return nil, false
 	}
-	for _, kind := range []ast.RelationshipKind{ast.RelInverseOf, ast.RelUnions} {
+	for _, kind := range []program.RelationshipKind{program.RelInverseOf, program.RelUnions} {
 		if len(ctx.relationshipsOfKind(sym, kind)) > 0 {
 			return nil, false
 		}
@@ -198,7 +198,7 @@ func (ctx *Context) walkSubsetsTransitively(feature, owner, target *symbols.Symb
 		cur := queue[0]
 		queue = queue[1:]
 		for _, next := range [][]*symbols.Symbol{
-			ctx.relatedFeatures(cur, owner, ast.RelSubsets),
+			ctx.relatedFeatures(cur, owner, program.RelSubsets),
 			ctx.redefinedFeatures(cur, owner),
 			ctx.model.semantics.ImplicitSubsettings(cur),
 		} {
@@ -241,12 +241,12 @@ func (ctx *Context) unnamedRestatements(owner, feature *symbols.Symbol) []*symbo
 // an intersection its subsetting alone implies (`subobjects`), so it states no further value.
 func (ctx *Context) intersectsOnlySubsetted(sym *symbols.Symbol) bool {
 	subsetted := map[*symbols.Symbol]bool{}
-	for _, rel := range ctx.relationshipsOfKind(sym, ast.RelSubsets) {
+	for _, rel := range ctx.relationshipsOfKind(sym, program.RelSubsets) {
 		if target := ctx.model.semantics.RelationshipTarget(sym, rel); target != nil {
 			subsetted[target] = true
 		}
 	}
-	for _, rel := range ctx.relationshipsOfKind(sym, ast.RelIntersects) {
+	for _, rel := range ctx.relationshipsOfKind(sym, program.RelIntersects) {
 		if target := ctx.model.semantics.RelationshipTarget(sym, rel); target == nil || !subsetted[target] {
 			return false
 		}

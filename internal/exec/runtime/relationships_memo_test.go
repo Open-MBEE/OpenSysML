@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 )
 
 const relationshipsMemoModel = `package test {
@@ -22,12 +22,12 @@ func relationshipQueryAllocs(t *testing.T, n int) float64 {
 	t.Helper()
 	ctx, idx := libraryShapeContext(t, relationshipsMemoModel)
 	front := lookupOne(t, idx, "test::Rig::front")
-	if rels := ctx.relationshipsOfKind(front, ast.RelSubsets); len(rels) != 2 {
+	if rels := ctx.relationshipsOfKind(front, program.RelSubsets); len(rels) != 2 {
 		t.Fatalf("relationshipsOfKind(front, subsets) = %d relationships, want 2", len(rels))
 	}
 	return testing.AllocsPerRun(20, func() {
 		for i := 0; i < n; i++ {
-			ctx.relationshipsOfKind(front, ast.RelSubsets)
+			ctx.relationshipsOfKind(front, program.RelSubsets)
 		}
 	})
 }
@@ -50,7 +50,7 @@ func subsettingWalkAllocs(t *testing.T, n int) (related, transitive, subsetting 
 	ctx, idx := libraryShapeContext(t, relationshipsMemoModel)
 	rig := instantiateQualified(t, ctx, idx, "test::rig")
 	typ, front, panels := lookupOne(t, idx, "test::Rig"), lookupOne(t, idx, "test::Rig::front"), lookupOne(t, idx, "test::Rig::panels")
-	if got := ctx.relatedFeatures(front, typ, ast.RelSubsets); len(got) != 2 {
+	if got := ctx.relatedFeatures(front, typ, program.RelSubsets); len(got) != 2 {
 		t.Fatalf("relatedFeatures(front, Rig, subsets) = %v, want solar and panels", got)
 	}
 	if !ctx.subsetsTransitively(front, typ, panels) {
@@ -61,7 +61,7 @@ func subsettingWalkAllocs(t *testing.T, n int) (related, transitive, subsetting 
 	}
 	related = testing.AllocsPerRun(20, func() {
 		for i := 0; i < n; i++ {
-			ctx.relatedFeatures(front, typ, ast.RelSubsets)
+			ctx.relatedFeatures(front, typ, program.RelSubsets)
 		}
 	})
 	transitive = testing.AllocsPerRun(20, func() {
@@ -98,7 +98,7 @@ func TestSubsettingWalksAreAnsweredOncePerModel(t *testing.T) {
 // answer is still what the declaration states.
 func TestRelationshipsOfKindMemoizesOnlyDeclarers(t *testing.T) {
 	ctx, idx := libraryShapeContext(t, relationshipsMemoModel)
-	kinds := []ast.RelationshipKind{ast.RelSubsets, ast.RelRedefines, ast.RelSpecializes}
+	kinds := []program.RelationshipKind{program.RelSubsets, program.RelRedefines, program.RelSpecializes}
 	for _, name := range []string{"front", "solar", "panels"} {
 		sym := lookupOne(t, idx, "test::Rig::"+name)
 		for _, kind := range kinds {

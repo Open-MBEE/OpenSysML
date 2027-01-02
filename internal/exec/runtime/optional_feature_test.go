@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // An optional composite feature fills to its lower bound like a collection:
@@ -324,7 +324,7 @@ func TestSubsettingKeepsTargetAcrossInheritedNameCollision(t *testing.T) {
 	both := oneSymbol(t, idx, "test::Both")
 	needed := oneSymbol(t, idx, "test::Left::needed")
 	leftSlots := oneSymbol(t, idx, "test::Left::slots")
-	if related := ctx.relatedFeatures(needed, both, ast.RelSubsets); len(related) != 1 || related[0] != leftSlots {
+	if related := ctx.relatedFeatures(needed, both, program.RelSubsets); len(related) != 1 || related[0] != leftSlots {
 		t.Errorf("Both: needed subsets %s, want Left::slots alone", symbolNames(ctx, related))
 	}
 	inst, err := ctx.Instantiate(both)
@@ -335,11 +335,11 @@ func TestSubsettingKeepsTargetAcrossInheritedNameCollision(t *testing.T) {
 		t.Errorf("both.needed: err = %v, want %v through Left::slots' [1..*]", err, ErrMultiplicityViolation)
 	}
 	masking := oneSymbol(t, idx, "test::Masking")
-	if related := ctx.relatedFeatures(needed, masking, ast.RelSubsets); len(related) != 1 || related[0] != oneSymbol(t, idx, "test::Masking::slots") {
+	if related := ctx.relatedFeatures(needed, masking, program.RelSubsets); len(related) != 1 || related[0] != oneSymbol(t, idx, "test::Masking::slots") {
 		t.Errorf("Masking: needed subsets %s, want the owner's redefining slots", symbolNames(ctx, related))
 	}
 	shortMasking := oneSymbol(t, idx, "test::ShortMasking")
-	if related := ctx.relatedFeatures(needed, shortMasking, ast.RelSubsets); len(related) != 1 || related[0] != oneSymbol(t, idx, "test::ShortMasking::s") {
+	if related := ctx.relatedFeatures(needed, shortMasking, program.RelSubsets); len(related) != 1 || related[0] != oneSymbol(t, idx, "test::ShortMasking::s") {
 		t.Errorf("ShortMasking: needed subsets %s, want the owner's s masking the short name", symbolNames(ctx, related))
 	}
 	inst, err = ctx.Instantiate(shortMasking)
