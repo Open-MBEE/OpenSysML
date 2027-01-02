@@ -10,9 +10,9 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
@@ -442,8 +442,9 @@ func (e *ActionExecutor) toolCall(execution *toolExecution) (*ToolCall, error) {
 		}
 		namedBy[variable] = param.Symbol.Name
 		name := param.Symbol.Name
-		reads := param.Direction == ast.DirIn || param.Direction == ast.DirInOut
-		writes := param.Direction == ast.DirOut || param.Direction == ast.DirInOut
+		direction := lower.DirectionOf(param.Direction)
+		reads := direction == program.DirIn || direction == program.DirInOut
+		writes := direction == program.DirOut || direction == program.DirInOut
 		if reads {
 			held, bound, err := e.ctx.readBodyValue(e.root.cells, e.root.data, e.root.key(name))
 			if err != nil {

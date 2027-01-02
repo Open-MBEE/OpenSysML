@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // A calc annotated ToolExecution is computed by the tool the metadata names, exactly as an
@@ -81,7 +81,8 @@ func (ctx *Context) addToolCallParameter(call *ToolCall, shape *loadedCalc, para
 	}
 	namedBy[variable] = param.Symbol.Name
 	name := param.Symbol.Name
-	if param.Direction == ast.DirIn || param.Direction == ast.DirInOut {
+	direction := lower.DirectionOf(param.Direction)
+	if direction == program.DirIn || direction == program.DirInOut {
 		value, bound := held(name)
 		optional := ctx.model.semantics.OptionalParameter(param.Symbol)
 		if !bound && !optional {
@@ -98,7 +99,7 @@ func (ctx *Context) addToolCallParameter(call *ToolCall, shape *loadedCalc, para
 			call.Inputs = append(call.Inputs, ToolInput{Variable: variable, Parameter: name, Value: sent})
 		}
 	}
-	if param.Direction == ast.DirOut || param.Direction == ast.DirInOut {
+	if direction == program.DirOut || direction == program.DirInOut {
 		call.Outputs = append(call.Outputs, ToolOutput{Variable: variable, Parameter: name, Declared: param.Symbol})
 	}
 	return nil

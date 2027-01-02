@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -446,7 +447,7 @@ func (ec *EvalContext) openConditionInput(name string) (Value, bool) {
 		return Value{}, false
 	}
 	held := bound.held
-	if !semantics.IsBehaviorParameter(held) || ec.ctx.model.semantics.DeclaredDirection(held) != ast.DirIn {
+	if !semantics.IsBehaviorParameter(held) || lower.DirectionOf(ec.ctx.model.semantics.DeclaredDirection(held)) != program.DirIn {
 		return Value{}, false
 	}
 	reason := fmt.Sprintf("%s binds no value to %s", ec.ctx.QualifiedName(held.Owner()), name)
