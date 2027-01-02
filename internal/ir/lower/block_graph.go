@@ -313,22 +313,22 @@ func BlockFlows(stmts []Statement) []*ActionGraph {
 // a node of in, holds as its own: the flow node owns, or a block flow of its body.
 // nil when next is no such node.
 func NestedFlow(in *ActionGraph, node, next ast.Node) *ActionGraph {
-	_, flow := in.nestedNode(node, func(candidate ast.Node) bool { return candidate == next })
+	_, flow := in.nestedNode(node, func(_ *ActionGraph, candidate ast.Node) bool { return candidate == next })
 	return flow
 }
 
 // nestedNode finds the first nested action of node, a node of the flow, that matches,
 // with the flow it is a node of; nil when it holds none.
-func (g *ActionGraph) nestedNode(node ast.Node, matches func(ast.Node) bool) (ast.Node, *ActionGraph) {
+func (g *ActionGraph) nestedNode(node ast.Node, matches func(*ActionGraph, ast.Node) bool) (ast.Node, *ActionGraph) {
 	return nestedNodeIn(g.subflowAt(node), g.bodyAt(node), matches)
 }
 
 // nestedNodeIn finds the first nested action that matches among the nodes of the flow
 // a node owns, then those the blocks of its body declare.
-func nestedNodeIn(sub *Subflow, body []Statement, matches func(ast.Node) bool) (ast.Node, *ActionGraph) {
+func nestedNodeIn(sub *Subflow, body []Statement, matches func(*ActionGraph, ast.Node) bool) (ast.Node, *ActionGraph) {
 	if sub != nil && sub.Graph != nil {
 		for _, candidate := range sub.Graph.decls() {
-			if matches(candidate) {
+			if matches(sub.Graph, candidate) {
 				return candidate, sub.Graph
 			}
 		}
@@ -340,17 +340,30 @@ func nestedNodeIn(sub *Subflow, body []Statement, matches func(ast.Node) bool) (
 // behind id holds as its own; nil when next is no such node.
 func nestedFlow(in *ActionGraph, id program.NodeID, next ast.Node) *ActionGraph {
 	rec := in.node(id)
-	_, flow := nestedNodeIn(rec.subflow, rec.body, func(candidate ast.Node) bool { return candidate == next })
+	_, flow := nestedNodeIn(rec.subflow, rec.body, func(_ *ActionGraph, candidate ast.Node) bool { return candidate == next })
 	return flow
+}
+
+// NestedNodeAt is the node declared at the place at names among those a performance of
+// the node behind id holds as its own, in the flow it is a node of; false for none.
+func (g *ActionGraph) NestedNodeAt(id program.NodeID, at program.Origin) (FlowNode, bool) {
+	rec := g.node(id)
+	node, flow := nestedNodeIn(rec.subflow, rec.body, func(in *ActionGraph, candidate ast.Node) bool {
+		return in.OriginOf(candidate).SameDeclaration(at)
+	})
+	if flow == nil {
+		return FlowNode{}, false
+	}
+	return FlowNode{Graph: flow, ID: flow.ids[node]}, true
 }
 
 // blockNode finds the first action node the blocks among stmts declare that matches,
 // with the block flow it is a node of; a statement run's own blocks are searched too.
-func blockNode(stmts []Statement, matches func(ast.Node) bool) (ast.Node, *ActionGraph) {
+func blockNode(stmts []Statement, matches func(*ActionGraph, ast.Node) bool) (ast.Node, *ActionGraph) {
 	for _, flow := range BlockFlows(stmts) {
 		for _, node := range flow.decls() {
 			if _, isUsage := node.(*ast.Usage); isUsage && !flow.statementRunAt(node) {
-				if matches(node) {
+				if matches(flow, node) {
 					return node, flow
 				}
 				continue

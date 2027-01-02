@@ -1,0 +1,1 @@
+- The interpreter finds the action node a `terminate <name>;` ends from what lowering settled where the statement was written, the node's name and where it was declared, instead of comparing syntax nodes. Model behavior, messages, traces and closed documents are unchanged.

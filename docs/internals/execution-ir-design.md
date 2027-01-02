@@ -819,7 +819,7 @@ A field that holds a node of the tree where the closed form writes what the node
 succession's declaration beside its ids, a statement's expression beside its `ExprID`) is a
 syntax handle. A handle nothing outside `lower` reads is unexported, so it is lowering's working
 state and the compiler refuses a new reader; one still read is listed in `treeHandlesRead`
-(`lower/closed_fields_test.go`), which only shrinks: 10 of the 87 handles are listed. A record
+(`lower/closed_fields_test.go`), which only shrinks: 9 of the 87 handles are listed. A record
 whose handles are all unexported holds closed fields alone; a
 succession (`ActionEdge`) is the first, its guard and the scope it reads in found by `GuardID`
 in the flow's expression table.
@@ -830,10 +830,19 @@ where a record gives an id and the id is turned back into the declaration (`Decl
 the list does not cover (`Transfer`, `FeatureFlow`, `BehaviorOrder`), so
 a handle leaving the list does not mean a decoded document could serve its reader. What the
 runtime reads is measured over its type-checked production files and may only fall
-(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,239 references to the tree in 107
-production files, 98 reads of a tree node from lowering and 3,599 expressions holding one. `develop` before the
+(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,238 references to the tree in 106
+production files, 94 reads of a tree node from lowering and 3,591 expressions holding one. `develop` before the
 state executor named its states by id stood at 2,233 references in 126 files and 623 reads.
 Progress is stated in those four figures, with the handle count beside them.
+
+Moving a read from the tree into the IR also moves bytes into every binary. The browser REPL is the
+one with a download budget (`TestBrowserREPLWalkthroughs`, `tests/wasm`), so each slice of this work
+states what it adds to the gzipped REPL, measured on `develop` at `8a6bf6ec1c` (16,240,748 bytes):
+
+| Slice | Gzipped REPL, bytes | Added |
+|---|---|---|
+| Library and quantity operator tables keyed by the IR's operator | 16,241,845 | 1,097 |
+| A terminate's target resolved at lowering | 16,244,651 | 2,806 |
 
 A footprint names what a move touches without the tree: the node whose pin a place is and the
 joins and merges a move converges on are `FlowNode`s (a flow and a node id in it), and the state

@@ -642,20 +642,20 @@ func (c *closer) effect(in closedBody, s Effect) bir.Statement {
 		}
 		rec.Terminates = terminateTargets[s.Terminates]
 	}
-	if s.Target == nil {
+	if s.target == nil {
 		return rec
 	}
 	if in.flow != nil {
-		if id, ok := in.flow.ids[s.Target]; ok {
+		if id, ok := in.flow.ids[s.target]; ok {
 			rec.TargetNode = bir.NodeID(id)
 			return rec
 		}
 	}
-	if name, ok := nodeName(s.Target); ok {
+	if name, ok := nodeName(s.target); ok {
 		rec.TargetName = name
 		return rec
 	}
-	rec.Started = c.tree(s.Target, s.Scope)
+	rec.Started = c.tree(s.target, s.Scope)
 	return rec
 }
 

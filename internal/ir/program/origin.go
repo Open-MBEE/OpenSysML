@@ -23,6 +23,12 @@ type Origin struct {
 	Docs string
 }
 
+// SameDeclaration reports whether o and other name one declaration: the same extent
+// of the same document. The zero Origin names none.
+func (o Origin) SameDeclaration(other Origin) bool {
+	return o.Span.Len > 0 && o.Span == other.Span && o.Doc == other.Doc
+}
+
 // String names the record the way a message does: by name when it has one,
 // else by kind; the zero Origin is "the node".
 func (o Origin) String() string {

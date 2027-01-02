@@ -716,11 +716,13 @@ type Effect struct {
 	Kind  EffectKind
 	Node  ast.Node
 	Scope *symbols.Scope // the scope the statement was declared in
-	// Terminates says what a terminate ends; Target is the action node it names
-	// (TerminateNode), TargetExpr the target as written, nil for none. For a
-	// start, Target is the behavior started (`obj.beh`) and TargetExpr its `start`.
+	// Terminates says what a terminate ends, Terminated the action node it names
+	// (TerminateNode): its name and where it was declared.
 	Terminates TerminateTarget
-	Target     ast.Node
+	Terminated program.Origin
+	// target is that node, or the behavior a start begins (`obj.beh`); targetExpr is the
+	// target as written (a start's `start`), nil for none.
+	target     ast.Node
 	targetExpr ast.Node
 	// TargetExprID is TargetExpr in the table of the flow or body the statement was lowered for.
 	TargetExprID program.ExprID
@@ -769,7 +771,7 @@ func referenceText(node ast.Node) string {
 // an object (`perform obj.beh.start`) starts it, any other performs what it names.
 func performEffect(node ast.Node, scope *symbols.Scope) Effect {
 	if started, ref, ok := startedBehavior(node, scope); ok {
-		return Effect{Kind: EffectStart, Node: node, Scope: scope, Target: started, targetExpr: ref}
+		return Effect{Kind: EffectStart, Node: node, Scope: scope, target: started, targetExpr: ref}
 	}
 	return Effect{Kind: EffectPerform, Node: node, Scope: scope}
 }
@@ -833,7 +835,7 @@ const (
 	TerminateContaining TerminateTarget = iota
 	// TerminateEnclosing is a terminate action usage: the performance its node is a step of ends.
 	TerminateEnclosing
-	// TerminateNode names an action usage (Effect.Target): a node of an enclosing flow,
+	// TerminateNode names an action usage (Effect.Terminated): a node of an enclosing flow,
 	// or else the action occurrence the name denotes, evaluated as TerminateOccurrence is.
 	TerminateNode
 	// TerminateOccurrence names an occurrence by an expression the executor evaluates.
@@ -842,16 +844,16 @@ const (
 
 // terminateTarget settles what a terminate written in scope names: a name reaching an
 // action usage is a node; anything else is an expression denoting an occurrence.
-func terminateTarget(m *ast.TerminateStatement, scope *symbols.Scope) (ast.Node, TerminateTarget) {
+func terminateTarget(m *ast.TerminateStatement, scope *symbols.Scope) (ast.Node, program.Origin, TerminateTarget) {
 	if m.Target == nil {
-		return nil, TerminateContaining
+		return nil, program.Origin{}, TerminateContaining
 	}
 	qn := ast.AsQualifiedName(m.Target)
 	if qn == nil || len(qn.Parts) == 0 {
-		return nil, TerminateOccurrence
+		return nil, program.Origin{}, TerminateOccurrence
 	}
-	if node, _, found, _ := resolve.ActionNodeInScope(scope, qn); found {
-		return node, TerminateNode
+	if node, declared, found, _ := resolve.ActionNodeInScope(scope, qn); found {
+		return node, terminatedOrigin(node, symbols.DocNameOf(declared)), TerminateNode
 	}
 	segments := make([]string, len(qn.Parts))
 	for i, part := range qn.Parts {
@@ -859,10 +861,16 @@ func terminateTarget(m *ast.TerminateStatement, scope *symbols.Scope) (ast.Node,
 	}
 	if sym, ok := resolve.FeatureSymbolInScope(scope, segments); ok {
 		if usage, isUsage := sym.Decl.(*ast.Usage); isUsage && usage.Kind.IsAction() {
-			return usage, TerminateNode
+			return usage, terminatedOrigin(usage, sym.DocName), TerminateNode
 		}
 	}
-	return nil, TerminateOccurrence
+	return nil, program.Origin{}, TerminateOccurrence
+}
+
+// terminatedOrigin names the action node a terminate ends as a message does, with where
+// it was declared.
+func terminatedOrigin(node ast.Node, doc string) program.Origin {
+	return program.Origin{Doc: doc, Span: node.Span(), Name: originName(node)}
 }
 
 func (Effect) statement() { /* marker: closed Statement set */ }
@@ -2173,7 +2181,7 @@ func pinPathOf(graph *ActionGraph, nodes nodeLookup, end ast.Node, segments []st
 	}
 	current, in := node, graph
 	for _, name := range segments[1 : len(segments)-1] {
-		next, flow := in.nestedNode(current, func(candidate ast.Node) bool { return nodeAnswersTo(candidate, name) })
+		next, flow := in.nestedNode(current, func(_ *ActionGraph, candidate ast.Node) bool { return nodeAnswersTo(candidate, name) })
 		if next == nil {
 			return nil, nil, "", fmt.Errorf("binding end %s reaches into %s, which %s; bind at a pin of %s itself",
 				flowEndText(end), getNodeName(current), holdsNoNested(current, name), getNodeName(current))
@@ -2754,8 +2762,8 @@ func statementOf(member ast.Node, scope *symbols.Scope, resolver *resolve.Resolv
 	case *ast.PerformActionNode:
 		return performEffect(m, scope)
 	case *ast.TerminateStatement:
-		target, terminates := terminateTarget(m, scope)
-		return Effect{Kind: EffectTerminate, Node: m, Scope: scope, Terminates: terminates, Target: target, targetExpr: m.Target}
+		target, terminated, terminates := terminateTarget(m, scope)
+		return Effect{Kind: EffectTerminate, Node: m, Scope: scope, Terminates: terminates, Terminated: terminated, target: target, targetExpr: m.Target}
 	case *ast.Usage:
 		return lowerUsageStatement(m, scope, resolver, exprs, ancestors)
 	default:
@@ -2903,8 +2911,8 @@ func lowerUsageStatement(m *ast.Usage, scope *symbols.Scope, resolver *resolve.R
 // a step of.
 func terminateUsageEffect(m *ast.Usage, scope *symbols.Scope) Effect {
 	if ts := TerminatedOccurrence(m); ts != nil {
-		target, terminates := terminateTarget(ts, scope)
-		return Effect{Kind: EffectTerminate, Node: m, Scope: scope, Terminates: terminates, Target: target, targetExpr: ts.Target}
+		target, terminated, terminates := terminateTarget(ts, scope)
+		return Effect{Kind: EffectTerminate, Node: m, Scope: scope, Terminates: terminates, Terminated: terminated, target: target, targetExpr: ts.Target}
 	}
 	return Effect{Kind: EffectTerminate, Node: m, Scope: scope, Terminates: TerminateEnclosing}
 }

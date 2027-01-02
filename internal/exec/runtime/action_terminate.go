@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 )
 
 // terminated unwinds a body out to the executor step within perf, the performance
@@ -120,12 +120,12 @@ func (e *performances) terminateTargets(perf *actionFrame, s lower.Effect) ([]*a
 		return []*actionFrame{perf.parent}, nil
 	case lower.TerminateNode:
 		for f := perf; f != nil; f = f.parent {
-			if f.decl() == s.Target && !f.body {
+			if !f.body && f.at.Origin().SameDeclaration(s.Terminated) {
 				ongoing := e.ongoingWith(f)
 				pending, err := e.flow.beginPending(f.parent, f.at)
 				return append(ongoing, pending...), err
 			}
-			target := f.refUnder(s.Target)
+			target := f.refDeclaredAt(s.Terminated)
 			latest, performed := f.subactions[target]
 			ongoing := e.flow.ongoing(f, target)
 			pending, err := e.flow.beginPending(f, target)
@@ -139,25 +139,70 @@ func (e *performances) terminateTargets(perf *actionFrame, s lower.Effect) ([]*a
 				return []*actionFrame{latest}, nil
 			}
 		}
-		if !perf.declaresAround(s.Target) {
+		if !perf.declaresAround(s.Terminated) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("%w: action node %s has no ongoing performance in a flow around %s",
-			errTerminateTarget, ActionNodeName(s.Target), perf.describe())
+			errTerminateTarget, s.Terminated.Name, perf.describe())
 	}
 	return nil, fmt.Errorf("%w: %s: 'terminate' names no performance of a flow around it",
 		errTerminateTarget, perf.describe())
 }
 
-// declaresAround reports whether node is a node of f's flow or of a flow around it.
-func (f *actionFrame) declaresAround(node ast.Node) bool {
-	name := ActionNodeName(node)
+// declaresAround reports whether the node declared at the place at names is a node of
+// f's flow or of a flow around it.
+func (f *actionFrame) declaresAround(at program.Origin) bool {
 	for ; f != nil; f = f.parent {
-		if slices.Contains(NodesOf(f.nodesNamed(name)), node) {
-			return true
+		for _, ref := range f.nodesNamed(at.Name) {
+			if ref.Origin().SameDeclaration(at) {
+				return true
+			}
 		}
 	}
 	return false
+}
+
+// refDeclaredAt references the node declared at the place at names among those a
+// performance of f holds as its own (see nodesNamed); the zero reference for none.
+func (f *actionFrame) refDeclaredAt(at program.Origin) NodeRef {
+	switch {
+	case f.graph != nil:
+		if ref, ok := locateNodeAt(f.graph, at); ok {
+			return ref
+		}
+	case f.flow != nil:
+		if under, ok := f.flow.NestedNodeAt(f.at.ID, at); ok {
+			return NodeRef(under)
+		}
+	default:
+		for _, ref := range f.nodes {
+			if ref.Origin().SameDeclaration(at) {
+				return ref
+			}
+		}
+	}
+	if f.performs != nil {
+		if ref, ok := locateNodeAt(f.performs, at); ok {
+			return ref
+		}
+	}
+	return NodeRef{}
+}
+
+// locateNodeAt is locateNode for the node declared at the place at names.
+func locateNodeAt(flow *lower.ActionGraph, at program.Origin) (NodeRef, bool) {
+	if id, ok := flow.NodeAt(at); ok {
+		return NodeRef{Graph: flow, ID: id}, true
+	}
+	for _, id := range flow.NodeIDs() {
+		if flow.FormOf(id) == lower.FormUsage {
+			continue
+		}
+		if under, ok := flow.BlockNodeAt(id, at); ok {
+			return NodeRef(under), true
+		}
+	}
+	return NodeRef{}, false
 }
 
 // ongoingWith returns the ongoing performances of within's node in the flow it is a step of;
