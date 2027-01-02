@@ -1376,10 +1376,8 @@ pub struct ElementOperationArgument {
     /// The parameter's specification name ("excludedTypes").
     #[prost(string, tag="1")]
     pub name: ::prost::alloc::string::String,
-    /// The values: one for a single-valued parameter. An element is named by its ElementRef id, as
-    /// an answer carries it, by its qualified_name when it has no id, or by a string holding
-    /// either; an enumeration literal ("public") and an UnlimitedNatural `*` (-1) are a string and
-    /// an integer.
+    /// The values. An element is an ElementRef id or qualified_name, or a string holding either;
+    /// an enumeration literal ("public") is a string and an UnlimitedNatural `*` the integer -1.
     #[prost(message, repeated, tag="2")]
     pub values: ::prost::alloc::vec::Vec<ElementPropertyValue>,
 }

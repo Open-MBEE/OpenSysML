@@ -1879,9 +1879,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         return CallInvoker.AsyncUnaryCall(__Method_GetElementProperties, null, options, request);
       }
       /// <summary>
-      /// InvokeElementOperation evaluates one operation the KerML or SysML metamodel declares on an
-      /// element, by its specification name (Type::specializes), over the model with its implied
-      /// relationships included (KerML 8.3.2.1); capability "element_operations".
+      /// Evaluate one operation the metamodel declares on an element, by its specification name
+      /// (Type::specializes), with implied relationships included. Capability "element_operations".
       /// </summary>
       /// <param name="request">The request to send to the server.</param>
       /// <param name="headers">The initial metadata to send with the call. This parameter is optional.</param>
@@ -1894,9 +1893,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         return InvokeElementOperation(request, new grpc::CallOptions(headers, deadline, cancellationToken));
       }
       /// <summary>
-      /// InvokeElementOperation evaluates one operation the KerML or SysML metamodel declares on an
-      /// element, by its specification name (Type::specializes), over the model with its implied
-      /// relationships included (KerML 8.3.2.1); capability "element_operations".
+      /// Evaluate one operation the metamodel declares on an element, by its specification name
+      /// (Type::specializes), with implied relationships included. Capability "element_operations".
       /// </summary>
       /// <param name="request">The request to send to the server.</param>
       /// <param name="options">The options for the call.</param>
@@ -1907,9 +1905,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         return CallInvoker.BlockingUnaryCall(__Method_InvokeElementOperation, null, options, request);
       }
       /// <summary>
-      /// InvokeElementOperation evaluates one operation the KerML or SysML metamodel declares on an
-      /// element, by its specification name (Type::specializes), over the model with its implied
-      /// relationships included (KerML 8.3.2.1); capability "element_operations".
+      /// Evaluate one operation the metamodel declares on an element, by its specification name
+      /// (Type::specializes), with implied relationships included. Capability "element_operations".
       /// </summary>
       /// <param name="request">The request to send to the server.</param>
       /// <param name="headers">The initial metadata to send with the call. This parameter is optional.</param>
@@ -1922,9 +1919,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         return InvokeElementOperationAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
       }
       /// <summary>
-      /// InvokeElementOperation evaluates one operation the KerML or SysML metamodel declares on an
-      /// element, by its specification name (Type::specializes), over the model with its implied
-      /// relationships included (KerML 8.3.2.1); capability "element_operations".
+      /// Evaluate one operation the metamodel declares on an element, by its specification name
+      /// (Type::specializes), with implied relationships included. Capability "element_operations".
       /// </summary>
       /// <param name="request">The request to send to the server.</param>
       /// <param name="options">The options for the call.</param>

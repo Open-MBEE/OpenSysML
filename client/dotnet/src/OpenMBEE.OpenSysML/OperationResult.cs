@@ -4,9 +4,7 @@ using System.Linq;
 
 namespace OpenMBEE.OpenSysML;
 
-/// <summary>
-/// What one metamodel operation returned for an element, as <see cref="Model.InvokeOperationAsync"/> answers it.
-/// </summary>
+/// <summary>What one metamodel operation returned for an element, as <see cref="Model.InvokeOperationAsync"/> answers it.</summary>
 public sealed record OperationResult
 {
     /// <summary>Creates a result, copying its values and the excluded documents.</summary>
@@ -49,10 +47,7 @@ public sealed record OperationResult
     /// <summary>The returned values, in order; none for an empty collection or null.</summary>
     public ValueList<ElementPropertyValue> Values { get; }
 
-    /// <summary>
-    /// Why there is no answer: the element's metaclass declares no such operation, the arguments do not fit its
-    /// parameters, or OpenSysML cannot evaluate it for the element. Empty for an operation that is answered.
-    /// </summary>
+    /// <summary>Why there is no answer (undeclared, unfit arguments, or not evaluable for the element); empty when answered.</summary>
     public string Unsupported { get; }
 
     /// <summary>The documents the model was read without, each with why; empty when the whole model was read.</summary>

@@ -4,10 +4,7 @@ using System.Linq;
 
 namespace OpenMBEE.OpenSysML;
 
-/// <summary>
-/// The value of one parameter of a metamodel operation, as <see cref="Model.InvokeOperationAsync"/> sends it. A
-/// parameter given no argument is null, or empty for a collection.
-/// </summary>
+/// <summary>The value of one parameter of a metamodel operation; a parameter given no argument is null, or empty for a collection.</summary>
 public sealed record OperationArgument
 {
     private OperationArgument(string name, IEnumerable<ElementPropertyValue> values)

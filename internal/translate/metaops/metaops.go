@@ -1,6 +1,5 @@
-// Package metaops evaluates the operations the KerML and SysML metamodels declare
-// (KerML 8.3, SysML 8.3) by their specified bodies, over a model read through its
-// specification-named properties.
+// Package metaops evaluates the operations the KerML and SysML metamodels declare (KerML 8.3,
+// SysML 8.3) by their specified bodies, over a model's specification-named properties.
 package metaops
 
 import (
@@ -64,9 +63,8 @@ var ErrInvalidArgument = errors.New("invalid argument")
 // ErrUndeclared marks an operation the element's metaclass does not declare.
 var ErrUndeclared = errors.New("operation is not declared")
 
-// maxReads bounds the property reads of one invocation, maxDepth its recursion and maxCalls the
-// operations it evaluates in all: a body that revisits a shared supertype once per path to it reads
-// nothing new, so only the count of calls bounds it.
+// maxReads bounds the property reads of one invocation, maxDepth its recursion and maxCalls
+// the operations it evaluates in all, which a body that reads nothing new still spends.
 const (
 	maxReads = 200_000
 	maxDepth = 256

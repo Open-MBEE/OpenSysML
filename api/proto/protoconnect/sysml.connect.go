@@ -235,9 +235,8 @@ type SysMLServiceClient interface {
 	// element form (Convert to api-json) spells them, without converting the
 	// whole model. Reported as the "element_properties" capability.
 	GetElementProperties(context.Context, *connect.Request[proto.GetElementPropertiesRequest]) (*connect.Response[proto.GetElementPropertiesResponse], error)
-	// InvokeElementOperation evaluates one operation the KerML or SysML metamodel declares on an
-	// element, by its specification name (Type::specializes), over the model with its implied
-	// relationships included (KerML 8.3.2.1); capability "element_operations".
+	// Evaluate one operation the metamodel declares on an element, by its specification name
+	// (Type::specializes), with implied relationships included. Capability "element_operations".
 	InvokeElementOperation(context.Context, *connect.Request[proto.InvokeElementOperationRequest]) (*connect.Response[proto.InvokeElementOperationResponse], error)
 	// Run a document query named by query_id or written in inline_query as typed rows, the answer
 	// the REPL's %run-query gives; capabilities "document_query" and "inline_document_query".
@@ -822,9 +821,8 @@ type SysMLServiceHandler interface {
 	// element form (Convert to api-json) spells them, without converting the
 	// whole model. Reported as the "element_properties" capability.
 	GetElementProperties(context.Context, *connect.Request[proto.GetElementPropertiesRequest]) (*connect.Response[proto.GetElementPropertiesResponse], error)
-	// InvokeElementOperation evaluates one operation the KerML or SysML metamodel declares on an
-	// element, by its specification name (Type::specializes), over the model with its implied
-	// relationships included (KerML 8.3.2.1); capability "element_operations".
+	// Evaluate one operation the metamodel declares on an element, by its specification name
+	// (Type::specializes), with implied relationships included. Capability "element_operations".
 	InvokeElementOperation(context.Context, *connect.Request[proto.InvokeElementOperationRequest]) (*connect.Response[proto.InvokeElementOperationResponse], error)
 	// Run a document query named by query_id or written in inline_query as typed rows, the answer
 	// the REPL's %run-query gives; capabilities "document_query" and "inline_document_query".

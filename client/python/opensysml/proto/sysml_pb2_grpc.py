@@ -5,7 +5,7 @@ import warnings
 
 from . import sysml_pb2 as sysml__pb2
 
-GRPC_GENERATED_VERSION = '1.83.0'
+GRPC_GENERATED_VERSION = '1.86.1'
 GRPC_VERSION = grpc.__version__
 _version_not_supported = False
 
@@ -465,9 +465,8 @@ class SysMLServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def InvokeElementOperation(self, request, context):
-        """InvokeElementOperation evaluates one operation the KerML or SysML metamodel declares on an
-        element, by its specification name (Type::specializes), over the model with its implied
-        relationships included (KerML 8.3.2.1); capability "element_operations".
+        """Evaluate one operation the metamodel declares on an element, by its specification name
+        (Type::specializes), with implied relationships included. Capability "element_operations".
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

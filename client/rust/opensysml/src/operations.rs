@@ -623,11 +623,8 @@ impl Connection {
         Ok(element_properties_of(response))
     }
 
-    /// Evaluate one operation the KerML or SysML metamodel declares on an element, by its
-    /// specification name (`specializes`, `allSupertypes`, `inheritedMemberships`, ...), over
-    /// the model with its implied relationships included. The element is named as
-    /// [`Connection::element_properties`] names one; arguments are given by parameter name.
-    /// An operation that cannot be answered says why in [`OperationResult::unsupported`].
+    /// Evaluate one operation the metamodel declares on an element, by its specification name,
+    /// with implied relationships included; [`OperationResult::unsupported`] says why it has no answer.
     pub fn invoke_operation(
         &self,
         model_hash: &str,

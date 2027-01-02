@@ -144,10 +144,7 @@ public sealed class Capabilities : IEquatable<Capabilities>
     /// </summary>
     public const string EditDocuments = "edit_documents";
 
-    /// <summary>
-    /// Names the capability of the InvokeElementOperation RPC, which evaluates an operation the metamodel declares
-    /// on one element, by its specification name.
-    /// </summary>
+    /// <summary>Names the capability of the InvokeElementOperation RPC, which evaluates a metamodel operation on one element.</summary>
     public const string ElementOperations = "element_operations";
 
     /// <summary>

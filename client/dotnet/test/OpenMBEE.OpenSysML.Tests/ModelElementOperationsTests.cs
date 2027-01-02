@@ -5,11 +5,7 @@ using Xunit;
 
 namespace OpenMBEE.OpenSysML.Tests;
 
-/// <summary>
-/// InvokeElementOperation through the typed API: the element, the operation and each argument sent as given, every
-/// fact of the result read, an element the form does not know told apart from a model with no form, and what no
-/// service would accept refused before sending.
-/// </summary>
+/// <summary>InvokeElementOperation through the typed API: what is sent, what is read, and what is refused before sending.</summary>
 [Trait(Category.Name, Category.Unit)]
 public sealed class ModelElementOperationsTests
 {

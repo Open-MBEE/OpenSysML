@@ -196,9 +196,8 @@ type Client interface {
 	// ElementPropertiesByID is ElementProperties of the element carrying an element form
 	// id or a symbol id, the id never read as a name.
 	ElementPropertiesByID(ctx context.Context, model *Model, id string, properties ...string) (*ElementProperties, error)
-	// InvokeOperation evaluates an operation the KerML or SysML metamodel declares on one element, by its
-	// specification name ("specializes", "inheritedMemberships"), over the model with its implied relationships
-	// included. element is named as ElementProperties names one. Needs CapabilityElementOperations.
+	// InvokeOperation evaluates an operation the metamodel declares on element, by its specification name
+	// ("specializes"), with implied relationships included. Needs CapabilityElementOperations.
 	InvokeOperation(ctx context.Context, model *Model, element, operation string, arguments ...OperationArgument) (*OperationResult, error)
 	// ElementPropertiesIncludingImplied is ElementProperties of the model with its implied relationships
 	// included (KerML 8.3.2.1), as Convert's include-implied form writes it: every element states

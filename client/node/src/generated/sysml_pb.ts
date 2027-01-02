@@ -3103,10 +3103,8 @@ export type ElementOperationArgument = Message<"sysml.ElementOperationArgument">
   name: string;
 
   /**
-   * The values: one for a single-valued parameter. An element is named by its ElementRef id, as
-   * an answer carries it, by its qualified_name when it has no id, or by a string holding
-   * either; an enumeration literal ("public") and an UnlimitedNatural `*` (-1) are a string and
-   * an integer.
+   * The values. An element is an ElementRef id or qualified_name, or a string holding either;
+   * an enumeration literal ("public") is a string and an UnlimitedNatural `*` the integer -1.
    *
    * @generated from field: repeated sysml.ElementPropertyValue values = 2;
    */
@@ -13285,9 +13283,8 @@ export const SysMLService: GenService<{
     output: typeof GetElementPropertiesResponseSchema;
   },
   /**
-   * InvokeElementOperation evaluates one operation the KerML or SysML metamodel declares on an
-   * element, by its specification name (Type::specializes), over the model with its implied
-   * relationships included (KerML 8.3.2.1); capability "element_operations".
+   * Evaluate one operation the metamodel declares on an element, by its specification name
+   * (Type::specializes), with implied relationships included. Capability "element_operations".
    *
    * @generated from rpc sysml.SysMLService.InvokeElementOperation
    */

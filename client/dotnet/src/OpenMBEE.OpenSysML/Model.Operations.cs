@@ -11,16 +11,8 @@ public sealed partial class Model
 {
     internal const string InvokeElementOperationMethod = "sysml.SysMLService/InvokeElementOperation";
 
-    /// <summary>
-    /// Evaluates one operation the KerML or SysML metamodel declares on an element, by its specification name
-    /// (<c>specializes</c>, <c>allSupertypes</c>, <c>inheritedMemberships</c>, <c>resolve</c>, <c>directionOf</c>, …),
-    /// by the body the specification gives it, over the model with its implied relationships (KerML 8.3.2.1) included.
-    /// </summary>
-    /// <remarks>
-    /// The element is named as <see cref="ElementPropertiesAsync"/> names one. An operation that cannot be answered — the
-    /// element's metaclass declares none of that name, the arguments do not fit its parameters, or OpenSysML cannot evaluate
-    /// it for the element — says why in <see cref="OperationResult.Unsupported"/> and does not fail the call.
-    /// </remarks>
+    /// <summary>Evaluates one operation the metamodel declares on an element, by its specification name (<c>specializes</c>), with implied relationships included.</summary>
+    /// <remarks>An operation that cannot be answered says why in <see cref="OperationResult.Unsupported"/> and does not fail the call.</remarks>
     /// <param name="element">The element to invoke the operation on.</param>
     /// <param name="operation">The operation's specification name.</param>
     /// <param name="arguments">The arguments by parameter name; null or empty for an operation taking none.</param>

@@ -5544,10 +5544,8 @@ type ElementOperationArgument struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The parameter's specification name ("excludedTypes").
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// The values: one for a single-valued parameter. An element is named by its ElementRef id, as
-	// an answer carries it, by its qualified_name when it has no id, or by a string holding
-	// either; an enumeration literal ("public") and an UnlimitedNatural `*` (-1) are a string and
-	// an integer.
+	// The values. An element is an ElementRef id or qualified_name, or a string holding either;
+	// an enumeration literal ("public") is a string and an UnlimitedNatural `*` the integer -1.
 	Values        []*ElementPropertyValue `protobuf:"bytes,2,rep,name=values,proto3" json:"values,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

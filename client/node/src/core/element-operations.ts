@@ -30,14 +30,26 @@ import {
  * a string (an element's qualified name or id for an element parameter, an enumeration
  * literal, or a String), a boolean, or an integer (`-1` for an unbounded upper bound `*`).
  */
-export type OperationArgumentValue = ElementIdentity | { readonly id: string } | string | boolean | number | bigint;
+export type OperationArgumentValue =
+  | ElementIdentity
+  | { readonly id: string }
+  | string
+  | boolean
+  | number
+  | bigint;
 
 /**
  * Arguments by parameter name (`supertype`, `excludeImplied`). An array gives a collection
  * its values; `undefined` or `null` leaves the parameter out, which is null.
  */
 export type OperationArguments = Readonly<
-  Record<string, OperationArgumentValue | readonly OperationArgumentValue[] | null | undefined>
+  Record<
+    string,
+    | OperationArgumentValue
+    | readonly OperationArgumentValue[]
+    | null
+    | undefined
+  >
 >;
 
 /** What one operation returned for an element. */
@@ -90,47 +102,78 @@ export class OperationResult {
 
   /** The element references among the values, in order. */
   get elements(): ElementIdentity[] {
-    return this.values.filter((value): value is ElementIdentity => value instanceof ElementIdentity);
+    return this.values.filter(
+      (value): value is ElementIdentity => value instanceof ElementIdentity,
+    );
   }
 }
 
-function argumentValueOf(name: string, value: OperationArgumentValue): ElementPropertyValue {
+function argumentValueOf(
+  name: string,
+  value: OperationArgumentValue,
+): ElementPropertyValue {
   switch (typeof value) {
     case "string":
-      return create(ElementPropertyValueSchema, { value: { case: "stringValue", value } });
+      return create(ElementPropertyValueSchema, {
+        value: { case: "stringValue", value },
+      });
     case "boolean":
-      return create(ElementPropertyValueSchema, { value: { case: "boolValue", value } });
+      return create(ElementPropertyValueSchema, {
+        value: { case: "boolValue", value },
+      });
     case "bigint":
-      return create(ElementPropertyValueSchema, { value: { case: "intValue", value } });
+      return create(ElementPropertyValueSchema, {
+        value: { case: "intValue", value },
+      });
     case "number":
       return Number.isInteger(value)
-        ? create(ElementPropertyValueSchema, { value: { case: "intValue", value: BigInt(value) } })
-        : create(ElementPropertyValueSchema, { value: { case: "realValue", value } });
+        ? create(ElementPropertyValueSchema, {
+            value: { case: "intValue", value: BigInt(value) },
+          })
+        : create(ElementPropertyValueSchema, {
+            value: { case: "realValue", value },
+          });
     default:
-      if (typeof (value as { id?: unknown } | null)?.id === "string" && value.id !== "") {
-        return create(ElementPropertyValueSchema, { value: { case: "element", value: { id: value.id } } });
+      if (
+        typeof (value as { id?: unknown } | null)?.id === "string" &&
+        value.id !== ""
+      ) {
+        return create(ElementPropertyValueSchema, {
+          value: { case: "element", value: { id: value.id } },
+        });
       }
-      throw new TypeError(`argument ${name} is an element, string, boolean or number`);
+      throw new TypeError(
+        `argument ${name} is an element, string, boolean or number`,
+      );
   }
 }
 
 /** Encodes arguments by parameter name, leaving out those given as `undefined` or `null`. */
-export function operationArgumentsOf(operationArguments: OperationArguments): ElementOperationArgument[] {
+export function operationArgumentsOf(
+  operationArguments: OperationArguments,
+): ElementOperationArgument[] {
   const encoded: ElementOperationArgument[] = [];
   for (const [name, given] of Object.entries(operationArguments)) {
     if (given === undefined || given === null) {
       continue;
     }
-    const values: readonly OperationArgumentValue[] = Array.isArray(given) ? given : [given as OperationArgumentValue];
+    const values: readonly OperationArgumentValue[] = Array.isArray(given)
+      ? given
+      : [given as OperationArgumentValue];
     encoded.push(
-      create(ElementOperationArgumentSchema, { name, values: values.map((value) => argumentValueOf(name, value)) }),
+      create(ElementOperationArgumentSchema, {
+        name,
+        values: values.map((value) => argumentValueOf(name, value)),
+      }),
     );
   }
   return encoded;
 }
 
 /** Decodes an `InvokeElementOperationResponse` the service answered without error. */
-export function operationResultOf(response: InvokeElementOperationResponse): OperationResult {
+export function operationResultOf(
+  response: InvokeElementOperationResponse,
+): OperationResult {
   const result = response.result;
   return new OperationResult({
     element: elementIdentityOf(response.element),
@@ -140,7 +183,11 @@ export function operationResultOf(response: InvokeElementOperationResponse): Ope
     values: (result?.values ?? []).map(propertyValueOf),
     unsupported: result?.unsupported ?? "",
     excludedDocuments: response.excludedDocuments.map(
-      (excluded) => new ExcludedDocument({ document: excluded.document, error: excluded.error }),
+      (excluded) =>
+        new ExcludedDocument({
+          document: excluded.document,
+          error: excluded.error,
+        }),
     ),
   });
 }

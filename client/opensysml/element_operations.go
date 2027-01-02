@@ -50,9 +50,8 @@ type OperationResult struct {
 	Many bool
 	// Values are the returned values in order; none for an empty collection or null.
 	Values []PropertyValue
-	// Unsupported says why there is no answer: the metaclass declares no such
-	// operation, the arguments do not fit its parameters, or OpenSysML cannot
-	// evaluate it for the element. Empty for an operation that is answered.
+	// Unsupported says why there is no answer (undeclared, unfit arguments, or not
+	// evaluable for the element); empty for an operation that is answered.
 	Unsupported string
 	// ExcludedDocuments are the model's documents the answer leaves out, each with why.
 	ExcludedDocuments []ExcludedDocument

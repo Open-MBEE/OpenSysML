@@ -286,9 +286,8 @@ func TestElementOperationsEvaluateExpressionsAndFilters(t *testing.T) {
 	}
 }
 
-// TestElementOperationsAgreeWithDerivedProperties pins the operations against the properties the
-// specification derives from them, on definitions: a usage also inherits the multiplicity
-// memberships of the library features it subsets, which the derived property leaves out.
+// The operations agree with the properties derived from them on definitions; a usage also
+// inherits the multiplicity memberships of the library features it subsets.
 func TestElementOperationsAgreeWithDerivedProperties(t *testing.T) {
 	r := parseForElementProperties(t, elementOperationsModel)
 	r.implied = true

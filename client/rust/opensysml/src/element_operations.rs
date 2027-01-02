@@ -1,11 +1,5 @@
-//! Invoking the operations the KerML and SysML metamodels declare.
-//!
-//! The `InvokeElementOperation` RPC evaluates one operation of an element's
-//! metaclass by its specification name — `specializes`, `allSupertypes`,
-//! `inheritedMemberships`, `resolve`, `directionOf`, `isSubactionUsage`, ... —
-//! by the body the specification gives it, over the model with its implied
-//! relationships included. Arguments are given by parameter name and results
-//! are spelled as an element's property values are.
+//! Invoking the operations the KerML and SysML metamodels declare, by specification name and
+//! parameter name, through the `InvokeElementOperation` RPC.
 
 use crate::element_properties::{
     element_identity_of, property_value_of, ElementIdentity, ExcludedDocument, PropertyValue,
@@ -76,9 +70,8 @@ pub struct OperationResult {
     pub many: bool,
     /// The returned values in order; empty for an empty collection or null.
     pub values: Vec<PropertyValue>,
-    /// Why there is no answer: the metaclass declares no such operation, the
-    /// arguments do not fit its parameters, or OpenSysML cannot evaluate it
-    /// for the element. Empty for an operation that is answered.
+    /// Why there is no answer (undeclared, unfit arguments, or not evaluable for the
+    /// element); empty for an operation that is answered.
     pub unsupported: String,
     /// The documents the model was read without; empty when the whole model was read.
     pub excluded_documents: Vec<ExcludedDocument>,

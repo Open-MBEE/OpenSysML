@@ -22739,10 +22739,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         = pb::FieldCodec.ForMessage(18, global::OpenMBEE.OpenSysML.Wire.ElementPropertyValue.Parser);
     private readonly pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.ElementPropertyValue> values_ = new pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.ElementPropertyValue>();
     /// <summary>
-    /// The values: one for a single-valued parameter. An element is named by its ElementRef id, as
-    /// an answer carries it, by its qualified_name when it has no id, or by a string holding
-    /// either; an enumeration literal ("public") and an UnlimitedNatural `*` (-1) are a string and
-    /// an integer.
+    /// The values. An element is an ElementRef id or qualified_name, or a string holding either;
+    /// an enumeration literal ("public") is a string and an UnlimitedNatural `*` the integer -1.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
