@@ -50,18 +50,18 @@ func (ctx *Context) composedQuantity(num semantics.Value, product semantics.Unit
 // written with is what tells the two apart, and the index is evaluated as the
 // sequence operation it is (collections.go).
 func (ec *EvalContext) evalIndexExpr(x lowered) (Value, error) {
-	// The unit a bracket names is read off its tree: the semantic layer's question.
 	n, _ := x.tree().(*ast.IndexExpr)
 	if !x.expr().Bracket {
 		return ec.evalSequenceIndex(n)
 	}
 	// A frame or scale in unit position is the VectorCalculations::'[' case.
-	if frame, ok, err := ec.frameIndex(n.Index); err != nil {
+	index := x.arg(1)
+	if frame, ok, err := ec.frameIndex(index); err != nil {
 		return Value{}, err
 	} else if ok {
 		return ec.framedQuantity(x, frame)
 	}
-	term, err := ec.ctx.model.semantics.UnitTermOfExpr(ec.scope, n.Index)
+	term, err := index.entry.UnitTerm(ec.ctx.model.semantics, ec.scope)
 	if err != nil {
 		return Value{}, ec.notAQuantityError(n, err)
 	}
@@ -81,11 +81,11 @@ func (ec *EvalContext) evalIndexExpr(x lowered) (Value, error) {
 		return Value{}, fmt.Errorf("%w: magnitude of a quantity is %s, want a number or a vector", errNotAQuantity, magnitude.Kind)
 	}
 
-	product, err := ec.ctx.model.semantics.UnitProductOfExpr(ec.scope, n.Index)
+	product, err := index.entry.UnitProduct(ec.ctx.model.semantics, ec.scope)
 	if err != nil {
 		return Value{}, fmt.Errorf("%w: %w", errNotAQuantity, err)
 	}
-	unit := Unit{Text: semantics.UnitExprText(n.Index), Product: product, Term: term}
+	unit := Unit{Text: index.entry.UnitText(), Product: product, Term: term}
 	if magnitude.Kind == ValVector {
 		// A vector in a unit is the vector quantity with that unit on every axis.
 		num := magnitude.Vector().Elements

@@ -11,11 +11,11 @@ import (
 
 // frameIndex evaluates the index of `num [ref]` when it names or composes a
 // coordinate frame or measurement scale rather than a unit; false for any other index.
-func (ec *EvalContext) frameIndex(index ast.Node) (*CoordinateFrame, bool, error) {
-	if !ec.ctx.writesFrame(ec.scope, index, true) {
+func (ec *EvalContext) frameIndex(index lowered) (*CoordinateFrame, bool, error) {
+	if !ec.ctx.writesFrame(ec.scope, index.tree(), true) {
 		return nil, false, nil
 	}
-	val, err := ec.Eval(index)
+	val, err := ec.evaluate(index, false)
 	if err != nil {
 		return nil, true, err
 	}
@@ -23,7 +23,7 @@ func (ec *EvalContext) frameIndex(index ast.Node) (*CoordinateFrame, bool, error
 	val = soleElement(val)
 	if val.Kind != ValCoordinateFrame {
 		return nil, true, fmt.Errorf("%w: %s evaluates to %s, want a coordinate frame or a measurement scale",
-			errNotAQuantity, semantics.UnitExprText(index), DescribeValue(val))
+			errNotAQuantity, index.entry.UnitText(), DescribeValue(val))
 	}
 	return val.CoordinateFrame(), true, nil
 }
