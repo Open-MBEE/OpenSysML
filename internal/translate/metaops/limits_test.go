@@ -20,9 +20,9 @@ func (m fakeModel) set(element Element, name string, elements ...Element) {
 	m[propertyKey{element.ID, name}] = valuesOf(elements)
 }
 
-// A type reached along every path of a stack of inheritance diamonds is revisited once per path,
-// reading nothing new: the evaluation stops at its call budget instead of walking all of them.
-func TestInheritedMembershipsOfStackedDiamondsStopAtTheCallBudget(t *testing.T) {
+// A type reached along every path of a stack of inheritance diamonds is evaluated once, so the
+// evaluation answers in a number of calls that grows with the types and not with the paths.
+func TestInheritedMembershipsOfStackedDiamondsEvaluateEachTypeOnce(t *testing.T) {
 	model := fakeModel{}
 	classifier := func(id string) Element { return Element{ID: id, Metaclass: "Classifier"} }
 	specialize := func(specific Element, generals ...Element) {
@@ -45,8 +45,18 @@ func TestInheritedMembershipsOfStackedDiamondsStopAtTheCallBudget(t *testing.T) 
 		specialize(right, join)
 		below = join
 	}
-	_, _, err := Invoke(model, bottom, "inheritedMemberships", args("excludeImplied", false))
-	if !errors.Is(err, ErrUnsupported) || !strings.Contains(err.Error(), "operation calls") {
-		t.Fatalf("got %v, want the call budget refused as unsupported", err)
+	c := &call{model: model, properties: map[propertyKey][]Value{}, answers: map[string]answer{}}
+	c.invoke(bottom, "inheritedMemberships", args("excludeImplied", false))
+	if c.err != nil || c.calls > 100*levels {
+		t.Fatalf("got error %v after %d calls, want an answer within %d", c.err, c.calls, 100*levels)
+	}
+}
+
+// The call budget stays the backstop for an evaluation nothing else bounds.
+func TestAnEvaluationPastItsCallBudgetIsUnsupported(t *testing.T) {
+	c := &call{model: fakeModel{}, properties: map[propertyKey][]Value{}, answers: map[string]answer{}, calls: maxCalls}
+	c.invoke(Element{ID: "t", Metaclass: "Classifier"}, "supertypes", args("excludeImplied", false))
+	if !errors.Is(c.err, ErrUnsupported) || !strings.Contains(c.err.Error(), "operation calls") {
+		t.Fatalf("got %v, want the call budget refused as unsupported", c.err)
 	}
 }

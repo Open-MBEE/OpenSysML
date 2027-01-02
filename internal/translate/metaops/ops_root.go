@@ -95,7 +95,7 @@ func init() {
 		}
 		imported, ok := c.element(self, "importedElement")
 		excluded := a.elements("excluded")
-		if !c.flag(self, "isRecursive") || !ok || !isKind(imported, "Namespace") || includes(excluded, imported) {
+		if !c.flag(self, "isRecursive") || !ok || !isKind(imported, "Namespace") || c.excludes(excluded, imported) {
 			return one(membership)
 		}
 		visible := c.elementsOp(imported, "visibleMemberships",
@@ -105,7 +105,7 @@ func init() {
 	define("NamespaceImport", "importedMemberships", func(c *call, self Element, a Arguments) []Value {
 		namespace, ok := c.element(self, "importedNamespace")
 		excluded := a.elements("excluded")
-		if !ok || includes(excluded, namespace) {
+		if !ok || c.excludes(excluded, namespace) {
 			return nil
 		}
 		return c.invoke(namespace, "visibleMemberships",

@@ -30,7 +30,7 @@ func init() {
 		}
 		excluding := union(a.elements("excluded"), []Element{self})
 		for _, supertype := range c.supertypes(self, false) {
-			if includes(excluding, supertype) {
+			if c.excludes(excluding, supertype) {
 				continue
 			}
 			direction, ok := c.textOp(supertype, "directionOfExcluding", args("feature", feature, "excluded", excluding))
@@ -54,7 +54,7 @@ func init() {
 		of := args("excludedNamespaces", a["excludedNamespaces"], "excludedTypes", excludingSelf, "excludeImplied", a.flag("excludeImplied"))
 		var out []Element
 		for _, supertype := range c.supertypes(self, a.flag("excludeImplied")) {
-			if !includes(excludingSelf, supertype) {
+			if !c.excludes(excludingSelf, supertype) {
 				out = append(out, c.elementsOp(supertype, "nonPrivateMemberships", of)...)
 			}
 		}

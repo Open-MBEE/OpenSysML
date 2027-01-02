@@ -6,7 +6,9 @@ package metaops
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
 )
@@ -83,7 +85,7 @@ func Invoke(model Model, self Element, name string, arguments Arguments) ([]Valu
 	if err := checkArguments(operation, arguments); err != nil {
 		return nil, operation, err
 	}
-	c := &call{model: model, properties: map[propertyKey][]Value{}}
+	c := &call{model: model, properties: map[propertyKey][]Value{}, answers: map[string]answer{}}
 	values := c.invoke(self, name, arguments)
 	if c.err != nil {
 		return nil, operation, fmt.Errorf("%s: %w", operation.QualifiedName(), c.err)
@@ -183,6 +185,95 @@ type call struct {
 	depth      int
 	calls      int
 	err        error
+	answers    map[string]answer
+	frames     []*frame
+}
+
+// answer is the result of an operation that took exclusions, and the elements it tested against them:
+// it holds for any exclusions that name none of those elements.
+type answer struct {
+	values []Value
+	tested map[string]struct{}
+}
+
+// frame collects what one such evaluation tests; excluded says a test found its element excluded.
+type frame struct {
+	tested   map[string]struct{}
+	excluded bool
+}
+
+var exclusionParameters = []string{"excluded", "excludedNamespaces", "excludedTypes"}
+
+// excludes is the membership test of an exclusion argument, recorded for the evaluation's answer.
+func (c *call) excludes(excluded []Element, element Element) bool {
+	found := includes(excluded, element)
+	if len(c.frames) > 0 {
+		top := c.frames[len(c.frames)-1]
+		top.tested[element.ID] = struct{}{}
+		top.excluded = top.excluded || found
+	}
+	return found
+}
+
+// answerKey identifies an evaluation apart from its exclusions; ok is false when it takes none.
+func answerKey(self Element, name string, a Arguments) (key string, ok bool) {
+	names := make([]string, 0, len(a))
+	for parameter := range a {
+		if slices.Contains(exclusionParameters, parameter) {
+			ok = true
+			continue
+		}
+		names = append(names, parameter)
+	}
+	if !ok {
+		return "", false
+	}
+	slices.Sort(names)
+	var b strings.Builder
+	fmt.Fprintf(&b, "%q %s", self.ID, name)
+	for _, parameter := range names {
+		fmt.Fprintf(&b, " %s=", parameter)
+		for _, value := range a[parameter] {
+			fmt.Fprintf(&b, "%d:%q:%q:%t:%d:%g,", value.Kind, value.Element.ID, value.String, value.Boolean, value.Integer, value.Real)
+		}
+	}
+	return b.String(), true
+}
+
+// remembered answers a repeated evaluation whose exclusions name nothing the first one tested.
+func (c *call) remembered(key string, a Arguments) ([]Value, bool) {
+	known, ok := c.answers[key]
+	if !ok {
+		return nil, false
+	}
+	for _, parameter := range exclusionParameters {
+		for _, element := range a.elements(parameter) {
+			if _, tested := known.tested[element.ID]; tested {
+				return nil, false
+			}
+		}
+	}
+	if len(c.frames) > 0 {
+		maps.Copy(c.frames[len(c.frames)-1].tested, known.tested)
+	}
+	return known.values, true
+}
+
+// evaluate runs a body that takes exclusions and remembers its answer when no test excluded anything.
+func (c *call) evaluate(key string, body func() []Value) []Value {
+	current := &frame{tested: map[string]struct{}{}}
+	c.frames = append(c.frames, current)
+	values := body()
+	c.frames = c.frames[:len(c.frames)-1]
+	if len(c.frames) > 0 {
+		outer := c.frames[len(c.frames)-1]
+		maps.Copy(outer.tested, current.tested)
+		outer.excluded = outer.excluded || current.excluded
+	}
+	if c.err == nil && !current.excluded {
+		c.answers[key] = answer{values: values, tested: current.tested}
+	}
+	return values
 }
 
 func (c *call) fail(err error) {
@@ -221,7 +312,14 @@ func (c *call) invoke(self Element, name string, a Arguments) []Value {
 		return c.unsupported("the evaluation of %s recurses deeper than %d calls", name, maxDepth)
 	}
 	defer func() { c.depth-- }()
-	return chosen.body(c, self, a)
+	key, ok := answerKey(self, name, a)
+	if !ok {
+		return chosen.body(c, self, a)
+	}
+	if values, known := c.remembered(key, a); known {
+		return values
+	}
+	return c.evaluate(key, func() []Value { return chosen.body(c, self, a) })
 }
 
 // get reads a property of an element, once per invocation.
