@@ -429,7 +429,6 @@ func (c *call) textOp(self Element, name string, a Arguments) (string, bool) {
 func one(element Element) []Value { return valuesOf([]Element{element}) }
 func flagOf(value bool) []Value   { return boolean(value) }
 func textOf(value string) []Value { return text(value, true) }
-func many(e ...Element) []Value   { return valuesOf(e) }
 func args(pairs ...any) Arguments {
 	a := Arguments{}
 	for i := 0; i+1 < len(pairs); i += 2 {

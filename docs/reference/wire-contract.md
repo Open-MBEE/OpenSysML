@@ -177,6 +177,32 @@ still name an excluded document's element, whose id answers that document's erro
 validation error alone excludes nothing, and `Convert` keeps refusing a model it cannot write
 whole. The `element_properties` capability advertises the RPC.
 
+### `InvokeElementOperation`
+
+`InvokeElementOperation` evaluates one operation the KerML or SysML metamodel declares on an
+element, named as the specification names it (`specializes`, `allSupertypes`,
+`inheritedMemberships`, `resolve`, `directionOf`, `isSubactionUsage`): all 70 operations the
+pinned metamodel declares, with the redefinitions its subclasses give them. The operation is
+evaluated by the body the specification states, over the properties `GetElementProperties` reads,
+and always over the model with its implied relationships included, so `excludeImplied` is what
+leaves them out. The element is named as `GetElementProperties` names one. Arguments are given by
+parameter name, each value an `ElementPropertyValue`: an element by its `ElementRef` id or
+qualified name, or by a string holding either; an enumeration literal as a string; an
+`UnlimitedNatural` `*` as `-1`. An omitted element, string or enumeration parameter is null and an
+omitted collection empty; a Boolean or Integer parameter must be given.
+
+The `result` carries the operation's `definingClass`, whether it returns a collection (`many`) and
+the `values`, spelled as property values are. `unsupported` is set instead, with the reason, when
+the metaclass declares no such operation, the arguments do not fit its parameters, or OpenSysML
+has no faithful evaluation: applying a library function at model level
+(`InvocationExpression::evaluate`, outside the filter conditions `Package::includeAsMember` and
+`ViewUsage::includeAsExposed` check), the reflective `MetadataAccessExpression::metaclassFeature`
+and `MetadataFeature::syntaxElement`, or a walk that needs a property OpenSysML does not derive
+for an element. A missing element, the invoked one or an argument's, is an in-band `error`. A
+usage's `inheritedMemberships()` includes the multiplicity memberships of the library features it
+subsets, as the operation's body states, which the derived `inheritedMembership` leaves out. The
+`element_operations` capability advertises the RPC.
+
 ### `GetSymbol` and the `SymbolInfo` metadata keys
 
 `GetSymbol` answers one `SymbolInfo` for the element `symbolId` names, and `lookup` states what

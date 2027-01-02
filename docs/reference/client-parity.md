@@ -17,12 +17,12 @@ client methods, not in the service. The service has no streaming RPC.
 |---|---|---|
 | Go | None | Not needed |
 | Python | None | Not needed |
-| Node/TypeScript (Connect) | None | `connection.rpc.getInstance` |
-| Java | None | None |
-| Rust | None | `Connection::call` |
-| .NET | None | `Connection.CallAsync` |
-| Julia | None | `OpenSysML.call` |
-| MATLAB/Octave | None | `opensysml.call` or `opensysml.callRaw` |
+| Node/TypeScript (Connect) | `InvokeElementOperation` | `connection.rpc.getInstance` |
+| Java | `InvokeElementOperation` | None |
+| Rust | `InvokeElementOperation` | `Connection::call` |
+| .NET | `InvokeElementOperation` | `Connection.CallAsync` |
+| Julia | `InvokeElementOperation` | `OpenSysML.call` |
+| MATLAB/Octave | `InvokeElementOperation` | `opensysml.call` or `opensysml.callRaw` |
 
 `GetInstance` fetches a held object by ID or path and returns its graph. Go exposes it as
 `Client.GetInstance`, Python as `Model.get_instance()`, Node as `Model.getInstance()`,
@@ -161,6 +161,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `verdict_notes` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties_implied` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `element_operations` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
 | `graph_cutoff_warnings` | bound | not bound | bound | not bound | bound | bound | bound | bound |
 | `unit_system` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_annotating_metadata` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -235,6 +236,7 @@ optional rather than expecting the engine to match the service there.
 | Gap | Where | Estimate |
 | --- | --- | --- |
 | In-process engine without a service | MATLAB | large; needs a wasm host |
+| Typed wrapper for `InvokeElementOperation` (metamodel operations by specification name) | Node, Java, Rust, .NET, Julia, MATLAB | small per client; the generated stubs carry the messages |
 
 The Node client follows capabilities announced by the backend. Its WebAssembly engine
 does not expose held-instance fetch, result-view queries, user-library diagnostics, or

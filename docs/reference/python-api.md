@@ -226,8 +226,9 @@ writes no `null` and no `[]`: an unset owned property, such as an unnamed elemen
 `declaredName`, is absent and raises `NotSupplied` too. sysml-toolkit `full-json` carries derived
 properties as well. A reference to an element the document does not include, such as a
 standard-library element, raises `UnresolvedReference` when read.
-Providing engine-computed derived properties, implementing metamodel operations, and loading JSON
-into the OpenSysML engine are separate follow-up work.
+Providing engine-computed derived properties and loading JSON into the OpenSysML engine are
+separate follow-up work. The metamodel's operations are evaluated by the engine on a parsed model
+instead: see [`opensysml.element_operations`](#opensysmlelement_operations).
 
 ## opensysml.connection
 
@@ -1030,6 +1031,33 @@ An element's metamodel properties by their specification names, as
       heading_level: 3
 
 ::: opensysml.ElementIdentity
+    options:
+      heading_level: 3
+
+## opensysml.element_operations
+
+The operations the KerML and SysML metamodels declare, callable under their specification names
+on an element of a parsed model: `Model.invoke_operation`, `Symbol.invoke` and
+`Symbol.operations`. The service evaluates each by the body the specification gives it, over the
+model with its implied relationships included (`element_operations` capability).
+
+```python
+leaf = model.get("Demo::Leaf")
+leaf.operations.specializes(supertype="Demo::Base").value          # True
+[str(t) for t in leaf.operations.allSupertypes().elements]         # ['Demo::Leaf', 'Demo::Mid', ...]
+inherited = leaf.operations.inheritedMemberships(excludeImplied=True)
+model.invoke_operation("resolve", "Demo::Leaf", qualifiedName="Base::mass").value
+```
+
+Arguments are keyword arguments by parameter name: an element is an `ElementIdentity` an answer
+carried, a `Symbol`, or a string holding its qualified name or id; a collection is a list. A
+result that cannot be answered says why in `OperationResult.unsupported` rather than raising.
+
+::: opensysml.OperationResult
+    options:
+      heading_level: 3
+
+::: opensysml.element_operations.Operations
     options:
       heading_level: 3
 
