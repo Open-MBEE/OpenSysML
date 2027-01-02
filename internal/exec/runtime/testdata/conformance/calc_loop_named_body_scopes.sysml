@@ -8,9 +8,9 @@ package test {
 		attribute v : Integer := 100;
 		loop action outer {
 			action step { out v : Integer = 100; }
-			loop action inner {
+			then loop action inner {
 				assign passes := passes + 1;
-				action step { out v : Integer = passes; }
+				then action step { out v : Integer = passes; }
 			} until outer.step.v >= 100 or passes >= 5;
 		} until true;
 		loop action body {
