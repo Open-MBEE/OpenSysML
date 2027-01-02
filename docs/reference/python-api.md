@@ -1056,7 +1056,19 @@ model.invoke_operation("resolve", "Demo::Leaf", qualifiedName="Base::mass").valu
 ```
 
 Arguments are keyword arguments by parameter name: an element is an `ElementIdentity` an answer
-carried, a `Symbol`, or a string holding its qualified name or id; a collection is a list. A
+carried, a `Symbol`, or a string holding its qualified name or id; a collection is a list. Every
+call also takes them as one mapping after the element, as the connection-level call does, and
+on `Model.invoke_operation` that is how to give a parameter the specification names `name` or
+`element` (`resolveLocal`, `resolveVisible`, `namesOf`, `includeAsMember`, `includeAsExposed`),
+since those keywords name the element there:
+
+```python
+model.invoke_operation("resolveVisible", "Demo", {"name": "Leaf"}).value
+model.invoke_operation("namesOf", "Demo", {"element": "Demo::Leaf"}).values   # ['Leaf']
+model.get("Demo").operations.resolveVisible(name="Leaf").value                # a symbol's keywords are all arguments
+```
+
+A
 result that cannot be answered says why in `OperationResult.unsupported` rather than raising.
 
 `membershipsOfVisibility` (with the name resolution through it), `inheritedMemberships` over

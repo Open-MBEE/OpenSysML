@@ -97,11 +97,67 @@ def test_an_in_band_error_raises():
 
 def test_operations_are_callable_under_their_specification_names():
     calls = []
-    operations = Operations(lambda operation, **arguments: calls.append((operation, arguments)) or "answer")
+    operations = Operations(
+        lambda operation, arguments, /, **keywords: calls.append((operation, arguments, keywords)) or "answer")
     assert operations.inheritedMemberships(excludeImplied=True) == "answer"
-    assert calls == [("inheritedMemberships", {"excludeImplied": True})]
+    assert operations.resolveVisible({"name": "Leaf"}) == "answer"
+    assert operations.namesOf(element="EO::Leaf", arguments=1) == "answer"
+    assert calls == [
+        ("inheritedMemberships", None, {"excludeImplied": True}),
+        ("resolveVisible", {"name": "Leaf"}, {}),
+        ("namesOf", None, {"element": "EO::Leaf", "arguments": 1}),
+    ]
     with pytest.raises(AttributeError):
         operations._private
+
+
+#: The operations with a parameter the specification names as a keyword of
+#: Model.invoke_operation names the element, each with the element it is invoked on.
+COLLIDING_OPERATIONS = [
+    ("resolveLocal", "EO", {"name": "Leaf"}),
+    ("resolveVisible", "EO", {"name": "Leaf"}),
+    ("namesOf", "EO", {"element": "EO::Leaf"}),
+    ("includeAsMember", "EO", {"element": "EO::Leaf"}),
+    ("includeAsExposed", "EO::overview", {"element": "EO::Leaf"}),
+]
+
+
+def _model(conn):
+    from opensysml.model import Model
+
+    return Model(sysml_pb2.ParseFileResponse(model_hash="hash1"), conn)
+
+
+@pytest.mark.parametrize("operation,element,arguments", COLLIDING_OPERATIONS)
+def test_the_model_and_symbol_send_what_the_connection_sends(operation, element, arguments):
+    from opensysml.symbol import Symbol
+
+    def sent(invoke):
+        stub = Mock()
+        stub.InvokeElementOperation.return_value = _response(name=operation)
+        invoke(_connection(stub))
+        return stub.InvokeElementOperation.call_args[0][0]
+
+    def symbol(conn):
+        return Symbol(sysml_pb2.SymbolInfo(id="EO__Leaf"), conn, "hash1")
+
+    direct = sent(lambda conn: conn.invoke_element_operation("hash1", operation, element, arguments))
+    assert [a.name for a in direct.arguments] == list(arguments)
+    assert sent(lambda conn: _model(conn).invoke_operation(operation, element, arguments)) == direct
+    by_name = sent(lambda conn: _model(conn).invoke_operation(operation, arguments=arguments, name=element))
+    assert (by_name.element_id, list(by_name.arguments)) == (element, list(direct.arguments))
+    for invoke in (
+        lambda conn: symbol(conn).invoke(operation, arguments),
+        lambda conn: symbol(conn).invoke(operation, **arguments),
+        lambda conn: getattr(symbol(conn).operations, operation)(**arguments),
+    ):
+        request = sent(invoke)
+        assert (request.element_id, list(request.arguments)) == ("EO__Leaf", list(direct.arguments))
+
+
+def test_an_argument_given_twice_is_refused():
+    with pytest.raises(TypeError, match="both in arguments and as a keyword: supertype"):
+        _model(Mock()).invoke_operation("specializes", "EO::Leaf", {"supertype": "EO::Base"}, supertype="EO::Mid")
 
 
 OPERATIONS_MODEL = """
@@ -110,6 +166,7 @@ package EO {
     part def Mid :> Base { attribute redefines mass; in attribute cmd : ScalarValues::Integer; }
     part def Leaf :> Mid;
     action def Drive { action step1; }
+    view overview;
 }
 """
 
@@ -166,6 +223,29 @@ class TestElementOperationsAgainstTheService:
         ]
         assert sorted(members) == ["EO::Mid::cmd", "EO::Mid::mass"]
         assert self.model.get("EO::Drive::step1").operations.isSubactionUsage().value is True
+
+    @pytest.mark.parametrize("operation,element,arguments", COLLIDING_OPERATIONS)
+    def test_the_model_answers_what_the_connection_answers(self, operation, element, arguments):
+        direct = self.conn.invoke_element_operation(self.model.hash, operation, element, arguments)
+        assert direct.supported and direct.values
+        assert self.model.invoke_operation(operation, element, arguments) == direct
+        assert self.model.invoke_operation(operation, arguments=arguments, name=element) == direct
+        symbol = self.model.get(element)
+        assert symbol.invoke(operation, arguments) == direct
+        assert getattr(symbol.operations, operation)(**arguments) == direct
+
+    def test_the_colliding_operations_answer_by_specification_name(self):
+        assert str(self.model.invoke_operation("resolveVisible", "EO", {"name": "Leaf"}).value) != ""
+        assert self.model.invoke_operation("namesOf", "EO", {"element": "EO::Leaf"}).values == ["Leaf"]
+        assert self.model.invoke_operation("includeAsMember", "EO", {"element": "EO::Leaf"}).value is True
+
+    def test_a_missing_element_raises_as_the_connection_does(self):
+        for invoke in (
+            lambda: self.conn.invoke_element_operation(self.model.hash, "namesOf", "EO::Nope", {"element": "EO::Leaf"}),
+            lambda: self.model.invoke_operation("namesOf", "EO::Nope", {"element": "EO::Leaf"}),
+        ):
+            with pytest.raises(SymbolNotFoundError):
+                invoke()
 
     def test_what_has_no_answer_says_why(self):
         undeclared = self.model.invoke_operation("isSubactionUsage", "EO::Leaf")

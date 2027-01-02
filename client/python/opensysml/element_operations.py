@@ -95,6 +95,17 @@ def operation_arguments(arguments) -> List[sysml_pb2.ElementOperationArgument]:
     return encoded
 
 
+def merged_arguments(arguments, keywords) -> dict:
+    """One mapping of the arguments given as a mapping and as keywords; a parameter given
+    both ways is a ``TypeError``."""
+    merged = dict(arguments or {})
+    twice = sorted(merged.keys() & keywords.keys())
+    if twice:
+        raise TypeError(f"given both in arguments and as a keyword: {', '.join(twice)}")
+    merged.update(keywords)
+    return merged
+
+
 def operation_result_of(response: sysml_pb2.InvokeElementOperationResponse) -> OperationResult:
     """Decode an ``InvokeElementOperationResponse`` the service answered without error."""
     result = response.result
@@ -121,7 +132,8 @@ class Operations:
         ['Demo::Pair', 'Demo::Unit', ...]
 
     Each attribute is a callable taking the operation's parameters as keyword
-    arguments and answering an :class:`OperationResult`.
+    arguments, or as one mapping given first, and answering an
+    :class:`OperationResult`.
     """
 
     def __init__(self, invoke):
@@ -131,8 +143,8 @@ class Operations:
         if operation.startswith("_"):
             raise AttributeError(operation)
 
-        def call(**arguments):
-            return self._invoke(operation, **arguments)
+        def call(arguments=None, /, **keywords):
+            return self._invoke(operation, arguments, **keywords)
 
         call.__name__ = operation
         return call
