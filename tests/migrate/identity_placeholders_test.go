@@ -79,7 +79,7 @@ func TestPlaceholderIdFollowsItsNodeNotItsName(t *testing.T) {
 }
 
 // A placeholder takes no id without a project id, nor one its xmi:id cannot be, with a note;
-// in an unnamed transition's effect its xmi:id gives way to one that is an id derived of it.
+// in an unnamed transition's effect too its xmi:id gives way to one that is an id derived of it.
 func TestPlaceholderTakesNoIdItMayNotHold(t *testing.T) {
 	r, err := migrate.Migrate("no_v2_actions.xmi", fixtureWith(t, "no_v2_actions"))
 	if err != nil {
@@ -111,6 +111,28 @@ func TestPlaceholderTakesNoIdItMayNotHold(t *testing.T) {
 		}
 		if want := "its xmi:id is not written as its identity: the xmi:id " + derived + " of another element is an id derived of it"; !strings.Contains(got, want) {
 			t.Errorf("_effGoCoolNew notes = %q, want %q", got, want)
+		}
+	}
+}
+
+// A placeholder takes no id where another element's xmi:id is an id derived of its node's:
+// that element keeps its id, whatever it is, and the node's entry says why it has none.
+func TestPlaceholderGivesWayToAnXMIIDDerivedOfItsOwn(t *testing.T) {
+	for _, holder := range []string{"_payload", "_notice", "_replyValue", "_acceptCall"} {
+		for _, suffix := range []string{"_om", "_p0", "_p0_p1"} {
+			derived := "_reply" + suffix
+			data := bytes.ReplaceAll(fixtureWith(t, "no_v2_actions"), []byte(`"`+holder+`"`), []byte(`"`+derived+`"`))
+			r := migrateProject(t, data, "p")
+			wantClean(t, "no_v2_actions.sysml", r)
+			wantConvertsWithDistinctIds(t, r)
+			if n := bytes.Count(r.Notation, []byte(`id = "`+derived+`"`)); n != 1 {
+				t.Errorf("%s in place of %s is written %d times, want once", derived, holder, n)
+			}
+			wantNoMadeIdentity(t, r.Notation, "_reply")
+			wantNote(t, r, "_reply", migrate.Unmapped, "its xmi:id is not written as its identity: the xmi:id "+derived+" of another element is an id derived of it")
+			table, idx := identityTable(t, r.Notation)
+			wantIdentity(t, table, idx, "Model::Controller::Process::broadcast", "_broadcast", "p")
+			wantIdentity(t, table, idx, "Model::Controller::Process::reply::returnInformation", "_replyReturn", "p")
 		}
 	}
 }

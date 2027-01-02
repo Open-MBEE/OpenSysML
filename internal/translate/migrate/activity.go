@@ -1769,7 +1769,8 @@ func (a *activity) placeholder(n *sysmlv1.Element, name, note string, v Verdict)
 // placeholderBody preserves an action's position while recording why it is not written.
 func (a *activity) placeholderBody(n *sysmlv1.Element, name, note string, v Verdict) {
 	a.inert[n] = true
-	a.m.placeholders[n] = true
+	// A node that is not migrated takes no id from a declaration: its xmi:id gives way to one derived of it.
+	a.m.placeholders[n], a.m.givesWay[n] = true, true
 	a.m.w.lines(commentLines("not migrated: " + kindOf(n) + " " + describe(n) + " — " + note))
 	a.m.add(n, v, name, note)
 }
