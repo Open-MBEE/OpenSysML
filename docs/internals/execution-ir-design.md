@@ -830,8 +830,8 @@ where a record gives an id and the id is turned back into the declaration (`Decl
 the list does not cover (`Transfer`, `FeatureFlow`, `BehaviorOrder`), so
 a handle leaving the list does not mean a decoded document could serve its reader. What the
 runtime reads is measured over its type-checked production files and may only fall
-(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 974 references to the tree in 90
-production files, 90 reads of a tree node from lowering and 3,211 expressions holding one. `develop` before the
+(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 972 references to the tree in 89
+production files, 90 reads of a tree node from lowering and 3,200 expressions holding one. `develop` before the
 state executor named its states by id stood at 2,233 references in 126 files and 623 reads.
 Progress is stated in those four figures, with the handle count beside them.
 
@@ -883,8 +883,16 @@ still read from a stamped build.
 | A run-to-completion literal, two footprints and a subsetted event with what holds it, read by expression id | 16,248,135 | 790 |
 | A body binding and a guard's statement orders taken by expression id, and the unit, frame and library-conformance questions of a lowered expression | 16,248,330 | 195 |
 | A quantity bracket's unit asked of its record for its term, product and text | 16,246,856 | -1,474 |
+| A state's body bindings, its guards' statement orders and a time trigger's argument taken by expression id | 16,247,916 | 1,060 |
 
-The last row falls though it adds code; two machines measure the same figure and the fall is not explained.
+The bracket row falls though it adds code; two machines measure the same figure and the fall is not explained.
+The stamped build the budget test measures is over its budget on the last two rows alike, so
+`make wasm-check` fails on that one test with and without the last slice.
+
+The runs that compared the bracket slice's outputs with the tip under it (5,903 of them) evaluated
+no frame or scale bracket, so they say nothing about it. What covers it is the trace of the 494
+conformance cases that name an instance to build (`-trace -instantiate`), byte-identical in output
+and exit status, six of which evaluate such a bracket 90 times. No example model was traced.
 
 Most slices leave every closed form of the conformance cases byte-identical. The ones that do not
 are listed here with the forms they move:
