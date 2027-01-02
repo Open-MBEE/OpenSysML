@@ -85,6 +85,9 @@ func init() {
 	})
 
 	// KerML 8.3.2.4.1 Import and its kinds.
+	define("Import", "importedMemberships", func(c *call, self Element, _ Arguments) []Value {
+		return c.unsupported("%s is neither a MembershipImport nor a NamespaceImport", self.Metaclass)
+	})
 	define("MembershipImport", "importedMemberships", func(c *call, self Element, a Arguments) []Value {
 		membership, ok := c.element(self, "importedMembership")
 		if !ok {
