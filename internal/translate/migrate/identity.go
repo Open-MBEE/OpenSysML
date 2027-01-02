@@ -303,7 +303,8 @@ func (m *migration) identified(e *sysmlv1.Element) (string, bool) {
 	if e.ID == "" || m.surviving(e) != e || !(m.written(e) || m.privateLocals[e] || m.inlineWritten(e)) {
 		return "", false
 	}
-	if v, ok := m.verdicts[e]; !ok || (v != Mapped && v != Approximated) {
+	// A placeholder is declared for its node whatever its verdict: it keeps the node's place and pins.
+	if v, ok := m.verdicts[e]; !ok || (v != Mapped && v != Approximated && !m.placeholders[e]) {
 		return "", false
 	}
 	if !elementIDShape.MatchString(e.ID) {
