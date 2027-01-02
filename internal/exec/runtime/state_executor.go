@@ -1176,7 +1176,7 @@ func (e *StateExecutor) checkTimeTriggerType(trans *lower.Transition) error {
 	if err, ok := e.timeTriggerVerdict[e.transID(trans)]; ok {
 		return err
 	}
-	err := e.ctx.judgeTimeTriggerType(trans.Scope, treeOf(e.graph.Exprs, trans.TriggerExprID), trans.Awaits.Kind == lower.TriggerAt)
+	err := e.ctx.judgeTimeTriggerType(trans.Scope, e.graph.Exprs, trans.TriggerExprID, trans.Awaits.Kind == lower.TriggerAt)
 	e.timeTriggerVerdict[e.transID(trans)] = err
 	return err
 }

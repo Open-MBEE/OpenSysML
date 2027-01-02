@@ -9,9 +9,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // secondFQN names the unit the clock counts in, so a duration carrying a unit
@@ -328,14 +329,18 @@ func (ctx *Context) timeMagnitude(val Value, what string) (float64, error) {
 	}
 }
 
-// judgeTimeTriggerType refuses, before evaluating it, the trigger argument
-// validation refuses; one the declarations leave open is left to its value. The
-// argument is the time as written, an instant for an absolute trigger.
-func (ctx *Context) judgeTimeTriggerType(scope *symbols.Scope, time ast.Node, absolute bool) error {
-	if time == nil {
+// judgeTimeTriggerType refuses, before evaluating it, the trigger argument behind time in
+// table that validation refuses; one the declarations leave open is left to its value.
+func (ctx *Context) judgeTimeTriggerType(
+	scope *symbols.Scope,
+	table *lower.ExprTable,
+	time program.ExprID,
+	absolute bool,
+) error {
+	if time == 0 {
 		return nil
 	}
-	c := ctx.model.semantics.ExprConformsToLibrary(scope, time, semantics.TimeEventType(absolute))
+	c := table.Entry(time).ConformsToLibrary(ctx.model.semantics, scope, semantics.TimeEventType(absolute))
 	if !c.Known || c.Holds {
 		return nil
 	}
@@ -344,7 +349,7 @@ func (ctx *Context) judgeTimeTriggerType(scope *symbols.Scope, time ast.Node, ab
 		keyword = "at"
 	}
 	return fmt.Errorf("%w: `%s %s` must be a %s, found %s",
-		errTimeTriggerType, keyword, ctx.bindingExprText(time, scope), semantics.TimeEventType(absolute), c.Found)
+		errTimeTriggerType, keyword, ctx.exprTextID(table, time, scope), semantics.TimeEventType(absolute), c.Found)
 }
 
 // durationInClockUnits expresses a quantity in the clock's unit, reporting a
