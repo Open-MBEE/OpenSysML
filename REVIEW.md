@@ -64,6 +64,10 @@ not to affect, the others. Name the ones the diff touches and check each:
   attribute shadowing a model feature.
 - The REPL, LSP, MCP catalogue, man pages and `docs/reference/` for a flag, command or diagnostic;
   the agent skills repository for anything an agent reads (`AGENTS.md` §6.3).
+- The architecture self-model (`examples/self-model/`) for a Go package, a validation pass, an RPC,
+  an MCP tool, a flag or an environment variable. Read the model diff first: CI's "Self-model
+  follows the change" proves only that the model changed with such a fact, so check that what the
+  diff states of the design is true of the code in the diff.
 
 ## Conventions enforced
 
