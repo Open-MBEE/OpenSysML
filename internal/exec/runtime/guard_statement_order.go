@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast/astcodec"
@@ -103,6 +104,17 @@ func (ctx *Context) guardUnderStatementOrders(guard ast.Node, step int, scope *s
 	}
 	ctx.noteChoice(choice)
 	return ctx.evalGuardAtOrder(guard, ordered[choice.Taken].choices, eval)
+}
+
+// guardUnderStatementOrdersID is guardUnderStatementOrders for the guard behind id in table.
+func (ctx *Context) guardUnderStatementOrdersID(
+	table *lower.ExprTable,
+	id program.ExprID,
+	step int,
+	scope *symbols.Scope,
+	eval func() (bool, error),
+) (bool, error) {
+	return ctx.guardUnderStatementOrders(treeOf(table, id), step, scope, eval)
 }
 
 func (ctx *Context) evalGuardAtOrder(guard ast.Node, choices []ChoiceTaken, eval func() (bool, error)) (bool, error) {

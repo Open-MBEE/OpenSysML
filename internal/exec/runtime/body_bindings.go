@@ -5,6 +5,7 @@ import (
 	"maps"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -186,6 +187,18 @@ func (ctx *Context) registerBodyBinding(
 	check, onDerived func(*Value) error,
 ) *bodyCell {
 	return ctx.registerBodyBindingInContext(cells, name, value, scope, check, nil, onDerived)
+}
+
+// registerBodyBindingID is registerBodyBinding for the expression behind id in table.
+func (ctx *Context) registerBodyBindingID(
+	cells *bodyCells,
+	name string,
+	table *lower.ExprTable,
+	id program.ExprID,
+	scope *symbols.Scope,
+	check, onDerived func(*Value) error,
+) *bodyCell {
+	return ctx.registerBodyBinding(cells, name, treeOf(table, id), scope, check, onDerived)
 }
 
 // registerBodyBindingInContext adds an expression-backed cell with a custom context.

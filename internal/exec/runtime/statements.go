@@ -1043,7 +1043,7 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 					}
 				}
 			}
-			cell = e.ctx.registerBodyBinding(cells, name, treeOf(e.exprs, s.ValueID), s.Scope, check, onDerived)
+			cell = e.ctx.registerBodyBindingID(cells, name, e.exprs, s.ValueID, s.Scope, check, onDerived)
 			if s.Restated {
 				cell.binding.context = func(*symbols.Scope) *EvalContext { return e.declaredIn(s) }
 			}

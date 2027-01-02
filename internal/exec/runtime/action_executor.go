@@ -3259,7 +3259,7 @@ func (e *ActionExecutor) triggerHolds(token *Token, accept lower.Accept) (bool, 
 	case lower.TriggerChange:
 		ec := e.evalContextFor(frame, frame.graph.Scope).reading(frame.graph.Exprs)
 		defer ec.beginStep()()
-		return e.ctx.guardUnderStatementOrders(treeOf(frame.graph.Exprs, accept.TriggerExprID), e.stepCount+1, frame.graph.Scope, func() (bool, error) {
+		return e.ctx.guardUnderStatementOrdersID(frame.graph.Exprs, accept.TriggerExprID, e.stepCount+1, frame.graph.Scope, func() (bool, error) {
 			result, err := ec.evalPayload(accept.TriggerExprID)
 			if err != nil {
 				return false, fmt.Errorf("eval accept condition: %w", err)
