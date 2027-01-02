@@ -870,7 +870,6 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 	}
 	if r.elsewhere > 0 {
 		rd := r.ReadQualified(scope, qn)
-		journalNew(r, r.readElsewhere, qn, qn)
 		r.readElsewhere[qn] = rd
 		return r.found(rd.resolution())
 	}
@@ -1218,14 +1217,12 @@ func (r *Resolver) memoizeFeatureChain(scope *symbols.Scope, fc *ast.FeatureChai
 // reads neither take nor leave the one answer a written name keeps (KerML §8.2.3.5.4).
 func (r *Resolver) Elsewhere(f func()) {
 	if r.elsewhere == 0 {
+		// One reached through whereWritten inside another gives the outer's reads back.
+		defer func(outer map[*ast.QualifiedName]Reading) { r.readElsewhere = outer }(r.readElsewhere)
 		r.readElsewhere = map[*ast.QualifiedName]Reading{}
 	}
 	r.elsewhere++
-	defer func() {
-		if r.elsewhere--; r.elsewhere == 0 {
-			r.readElsewhere = nil
-		}
-	}()
+	defer func() { r.elsewhere-- }()
 	f()
 }
 

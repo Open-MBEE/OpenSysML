@@ -130,3 +130,57 @@ func TestSegmentsOfANameReadElsewhereAreThoseOfThatRead(t *testing.T) {
 		}
 	}
 }
+
+// What a name read elsewhere last read lasts only until Elsewhere returns, so reading it
+// again journals nothing more for a tracking resolver to hold until the document changes.
+func TestReadingANameElsewhereAgainJournalsNothingMore(t *testing.T) {
+	idx := indexOf(t, map[string]string{
+		"a.sysml": `package P { attribute x; part a { attribute x; } }`,
+	})
+	r := New(idx)
+	r.Track()
+	declaring := scopeOf(t, idx.DocumentRoot("a.sysml"), "P")
+	name := qn(false, "x")
+	read := func() int {
+		r.Elsewhere(func() { r.ResolveQualified(declaring, name) })
+		n := 0
+		for _, f := range r.owners {
+			n += len(f.journal)
+		}
+		return n
+	}
+	if first, again := read(), read(); again != first {
+		t.Fatalf("the journal holds %d droppers after one read elsewhere and %d after a second", first, again)
+	}
+}
+
+// An Elsewhere reached through a declaration's own names inside another keeps its reads to
+// itself and gives the outer one's back: the outer goes on reading once it returns.
+func TestAnElsewhereInsideADeclarationsOwnReadGivesTheOutersReadsBack(t *testing.T) {
+	idx := indexOf(t, map[string]string{
+		"a.sysml": `package P { attribute x; part a { attribute x; } }`,
+	})
+	r := New(idx)
+	declaring := scopeOf(t, idx.DocumentRoot("a.sysml"), "P")
+	written := scopeOf(t, declaring, "a")
+	outer, inner := qn(false, "x"), qn(false, "x")
+	r.Elsewhere(func() {
+		before, _ := r.ResolveQualified(declaring, outer)
+		r.whereWritten(func() {
+			r.Elsewhere(func() {
+				if sym, ok := r.ResolveQualified(written, inner); !ok || sym.OwnerScope != written {
+					t.Fatalf("the inner read did not reach a's x")
+				}
+			})
+		})
+		if parts, _ := r.segments(outer); len(parts) != 1 || parts[0] != before {
+			t.Fatalf("the outer name's segments are %v after the inner Elsewhere, want its own read", parts)
+		}
+		if parts, _ := r.segments(inner); len(parts) != 0 {
+			t.Fatalf("the outer Elsewhere answers the inner one's read: %v", parts)
+		}
+		if after, ok := r.ResolveQualified(declaring, outer); !ok || after != before {
+			t.Fatalf("the outer read moved after the inner Elsewhere")
+		}
+	})
+}
