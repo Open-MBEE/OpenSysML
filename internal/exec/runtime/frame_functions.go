@@ -58,8 +58,8 @@ func (ctx *Context) writesFrame(scope *symbols.Scope, index ast.Node, noted bool
 // framedQuantity is `elements [frame]` (VectorCalculations::'['): a vector quantity
 // over the frame, one component per axis; over a scale, `num [scale]` is the scalar
 // quantity whose magnitude is a point on the scale.
-func (ec *EvalContext) framedQuantity(n *ast.IndexExpr, frame *CoordinateFrame) (Value, error) {
-	magnitude, err := ec.valueOperand(n.Operand)
+func (ec *EvalContext) framedQuantity(x lowered, frame *CoordinateFrame) (Value, error) {
+	magnitude, err := ec.valueOperandExpr(x.arg(0))
 	if err != nil {
 		return Value{}, err
 	}

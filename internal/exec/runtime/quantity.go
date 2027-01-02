@@ -59,7 +59,7 @@ func (ec *EvalContext) evalIndexExpr(x lowered) (Value, error) {
 	if frame, ok, err := ec.frameIndex(n.Index); err != nil {
 		return Value{}, err
 	} else if ok {
-		return ec.framedQuantity(n, frame)
+		return ec.framedQuantity(x, frame)
 	}
 	term, err := ec.ctx.model.semantics.UnitTermOfExpr(ec.scope, n.Index)
 	if err != nil {
