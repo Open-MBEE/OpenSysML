@@ -375,20 +375,25 @@ func (c *call) resolveVisible(self Element, name string) (Element, bool) {
 }
 
 func (c *call) resolve(self Element, segments []string) (Element, bool) {
-	name := segments[len(segments)-1]
-	if len(segments) == 1 {
-		return c.resolveLocal(self, name)
+	var membership Element
+	var ok bool
+	rest := segments[1:]
+	if len(segments) > 1 && segments[0] == "$" {
+		membership, ok = c.resolveGlobal(identity.EscapeName(segments[1]))
+		rest = segments[2:]
+	} else {
+		membership, ok = c.resolveLocal(self, segments[0])
 	}
-	if len(segments) == 2 && segments[0] == "$" {
-		return c.resolveGlobal(identity.EscapeName(name))
+	// One step per segment rather than one frame: a name is as long as its caller makes it.
+	for _, name := range rest {
+		if !ok {
+			return Element{}, false
+		}
+		namespace, found := c.element(membership, "memberElement")
+		if !found || !isKind(namespace, "Namespace") {
+			return Element{}, false
+		}
+		membership, ok = c.resolveVisible(namespace, name)
 	}
-	membership, ok := c.resolve(self, segments[:len(segments)-1])
-	if !ok {
-		return Element{}, false
-	}
-	namespace, ok := c.element(membership, "memberElement")
-	if !ok || !isKind(namespace, "Namespace") {
-		return Element{}, false
-	}
-	return c.resolveVisible(namespace, name)
+	return membership, ok
 }
