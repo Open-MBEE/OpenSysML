@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -85,7 +86,7 @@ func (ctx *Context) collectReachingSubsetters(scope *symbols.Scope, down []*symb
 		if _, ok := sym.Decl.(*ast.Usage); !ok || sym.OwnerScope != scope {
 			return true
 		}
-		for _, rel := range ctx.relationshipsOfKind(sym, ast.RelSubsets) {
+		for _, rel := range ctx.relationshipsOfKind(sym, program.RelSubsets) {
 			path := ctx.model.semantics.ChainTargetPath(sym, ast.RelSubsets, rel.Target)
 			if path == nil {
 				if target := ctx.model.semantics.RelationshipTarget(sym, rel); target != nil && !ast.IsFeatureChain(rel.Target) {
@@ -266,7 +267,7 @@ func (ctx *Context) objectsHeldAs(holder *Instance, sym *symbols.Symbol, open bo
 // (`part extra :> rig.members;` beside `part rig`): a namespace usage has no featuring
 // type, so every feature can access it.
 func (ctx *Context) indexNamespaceReaching(index *namespaceModelIndex, sym *symbols.Symbol, down []*symbols.Symbol) {
-	for _, rel := range ctx.relationshipsOfKind(sym, ast.RelSubsets) {
+	for _, rel := range ctx.relationshipsOfKind(sym, program.RelSubsets) {
 		path := ctx.model.semantics.ChainTargetPath(sym, ast.RelSubsets, rel.Target)
 		if len(path) < 2 || path[len(path)-1] == sym {
 			continue

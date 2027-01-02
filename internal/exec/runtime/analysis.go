@@ -318,7 +318,7 @@ func (ctx *Context) restatedObjectives(objSym, owner *symbols.Symbol) []*symbols
 			}
 		}
 	}
-	add(ctx.relatedFeatures(objSym, owner, ast.RelRedefines))
+	add(ctx.relatedFeatures(objSym, owner, program.RelRedefines))
 	for i := 0; i < len(out); i++ {
 		add(ctx.model.semantics.AllRedefinedFeatures(out[i]))
 	}

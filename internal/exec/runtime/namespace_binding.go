@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -153,7 +154,7 @@ func (ctx *Context) namespaceSubsetters() map[*symbols.Symbol][]*symbols.Symbol 
 	}
 	out := make(map[*symbols.Symbol][]*symbols.Symbol)
 	ctx.eachNamespaceUsage(func(member *symbols.Symbol) {
-		for _, rel := range ctx.relationshipsOfKind(member, ast.RelSubsets) {
+		for _, rel := range ctx.relationshipsOfKind(member, program.RelSubsets) {
 			if target := ctx.model.semantics.RelationshipTarget(member, rel); target != nil {
 				out[target] = append(out[target], member)
 			}

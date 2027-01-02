@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -30,7 +31,7 @@ import (
 // the resolved target, or owner's own same-named declaration masking it; an unresolved name is looked up on owner.
 // A declaration that itself restates sym (`:>> elements` on an object, walked past
 // its library chain) masks nothing on that walk: the target stays the resolved one.
-func (ctx *Context) relatedFeatures(sym, owner *symbols.Symbol, kind ast.RelationshipKind) []*symbols.Symbol {
+func (ctx *Context) relatedFeatures(sym, owner *symbols.Symbol, kind program.RelationshipKind) []*symbols.Symbol {
 	if len(ctx.relationshipsOfKind(sym, kind)) == 0 {
 		return nil
 	}
@@ -46,10 +47,10 @@ func (ctx *Context) relatedFeatures(sym, owner *symbols.Symbol, kind ast.Relatio
 // relatedKey identifies the features of one owner a feature's relationships of a kind name.
 type relatedKey struct {
 	sym, owner *symbols.Symbol
-	kind       ast.RelationshipKind
+	kind       program.RelationshipKind
 }
 
-func (ctx *Context) collectRelatedFeatures(sym, owner *symbols.Symbol, kind ast.RelationshipKind) []*symbols.Symbol {
+func (ctx *Context) collectRelatedFeatures(sym, owner *symbols.Symbol, kind program.RelationshipKind) []*symbols.Symbol {
 	var features []*symbols.Symbol
 	for _, rel := range ctx.relationshipsOfKind(sym, kind) {
 		qn := ast.AsQualifiedName(rel.Target)
@@ -125,12 +126,12 @@ func (ctx *Context) ownDeclarationNamed(owner, sym *symbols.Symbol, names ...str
 // relationshipsKey identifies the relationships of one kind a symbol declares.
 type relationshipsKey struct {
 	sym  *symbols.Symbol
-	kind ast.RelationshipKind
+	kind program.RelationshipKind
 }
 
 // relationshipsOfKind returns sym's relationships of the given kind that name a target,
 // memoized per symbol and kind; callers read the shared slice and never append to it.
-func (ctx *Context) relationshipsOfKind(sym *symbols.Symbol, kind ast.RelationshipKind) []*ast.Relationship {
+func (ctx *Context) relationshipsOfKind(sym *symbols.Symbol, kind program.RelationshipKind) []*ast.Relationship {
 	if !declaresRelationshipOfKind(sym, kind) {
 		return nil
 	}
@@ -145,9 +146,9 @@ func (ctx *Context) relationshipsOfKind(sym *symbols.Symbol, kind ast.Relationsh
 
 // declaresRelationshipOfKind reports whether sym declares a relationship of the given kind
 // at all; most symbols declare none, and those take no memo entry.
-func declaresRelationshipOfKind(sym *symbols.Symbol, kind ast.RelationshipKind) bool {
+func declaresRelationshipOfKind(sym *symbols.Symbol, kind program.RelationshipKind) bool {
 	for _, rel := range semantics.RelationshipsOf(sym) {
-		if rel != nil && rel.Kind == kind {
+		if rel != nil && lower.RelationshipKindOf(rel.Kind) == kind {
 			return true
 		}
 	}
@@ -155,10 +156,10 @@ func declaresRelationshipOfKind(sym *symbols.Symbol, kind ast.RelationshipKind) 
 }
 
 // declaredRelationshipsOfKind collects sym's relationships of the given kind that name a target.
-func declaredRelationshipsOfKind(sym *symbols.Symbol, kind ast.RelationshipKind) []*ast.Relationship {
+func declaredRelationshipsOfKind(sym *symbols.Symbol, kind program.RelationshipKind) []*ast.Relationship {
 	var rels []*ast.Relationship
 	for _, rel := range semantics.RelationshipsOf(sym) {
-		if rel == nil || rel.Kind != kind || rel.Target == nil {
+		if rel == nil || lower.RelationshipKindOf(rel.Kind) != kind || rel.Target == nil {
 			continue
 		}
 		if qn := ast.AsQualifiedName(rel.Target); qn != nil && len(qn.Parts) > 0 {
@@ -212,7 +213,7 @@ func (ctx *Context) isFeatureOf(owner, feature, masking *symbols.Symbol) bool {
 }
 
 // relatedFeatureNames is relatedFeatures by name.
-func (ctx *Context) relatedFeatureNames(sym, owner *symbols.Symbol, kind ast.RelationshipKind) []string {
+func (ctx *Context) relatedFeatureNames(sym, owner *symbols.Symbol, kind program.RelationshipKind) []string {
 	features := ctx.relatedFeatures(sym, owner, kind)
 	names := make([]string, 0, len(features))
 	for _, feat := range features {
@@ -562,7 +563,7 @@ func (ctx *Context) collectRedefinedFeatures(sym, owner *symbols.Symbol) []*symb
 		queue = queue[1:]
 		// A connector end, a behavior or step parameter, and a subject or objective redefine by
 		// position or role without naming it (KerML 1.1 §7.3.4.5): the two names read one feature value.
-		redefines := append(ctx.relatedFeatures(cur, owner, ast.RelRedefines),
+		redefines := append(ctx.relatedFeatures(cur, owner, program.RelRedefines),
 			ctx.model.semantics.ImplicitEndRedefinitions(cur)...)
 		redefines = append(redefines, ctx.model.semantics.ImplicitParameterRedefinitions(cur)...)
 		redefines = append(redefines, ctx.model.semantics.ImplicitRoleRedefinitions(cur)...)
@@ -585,14 +586,14 @@ func (ctx *Context) subsettedNames(sym, owner *symbols.Symbol) []string {
 	if names, ok := ctx.model.subsetted[key]; ok {
 		return names
 	}
-	names := ctx.relatedFeatureNames(sym, owner, ast.RelSubsets)
+	names := ctx.relatedFeatureNames(sym, owner, program.RelSubsets)
 	for _, redefined := range ctx.redefinedFeatures(sym, owner) {
-		names = append(names, ctx.relatedFeatureNames(redefined, owner, ast.RelSubsets)...)
+		names = append(names, ctx.relatedFeatureNames(redefined, owner, program.RelSubsets)...)
 		names = append(names, ctx.metadataSubsettingNames(redefined, owner)...)
 	}
 	// What an unnamed restatement of sym subsets holds the value they share.
 	for _, restated := range ctx.unnamedRestatements(owner, sym) {
-		names = append(names, ctx.relatedFeatureNames(restated, owner, ast.RelSubsets)...)
+		names = append(names, ctx.relatedFeatureNames(restated, owner, program.RelSubsets)...)
 		names = append(names, ctx.implicitSubsettingNames(restated, owner)...)
 	}
 	// A nested usage also subsets the feature of its owner its kind nests under

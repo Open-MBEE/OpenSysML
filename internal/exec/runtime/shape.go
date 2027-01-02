@@ -206,7 +206,7 @@ func (ctx *Context) subsetsUsage(sym, target *symbols.Symbol) bool {
 		cur := queue[0]
 		queue = queue[1:]
 		var next []*symbols.Symbol
-		for _, kind := range []ast.RelationshipKind{ast.RelSubsets, ast.RelReferences} {
+		for _, kind := range []program.RelationshipKind{program.RelSubsets, program.RelReferences} {
 			for _, rel := range ctx.relationshipsOfKind(cur, kind) {
 				next = append(next, ctx.model.semantics.RelationshipTarget(cur, rel))
 			}
@@ -555,11 +555,11 @@ func (ctx *Context) statedMultiplicity(sym *symbols.Symbol) (semantics.Range, bo
 // inheritedMultiplicity intersects what a feature declaring none redefines and, when subsetting is
 // followed, subsets (KerML 1.0 §8.4.4.12.1); path ends cycles, stated reports a general stating one.
 func (ctx *Context) inheritedMultiplicity(sym, owner *symbols.Symbol, path map[*symbols.Symbol]bool, subsetting bool) (mult semantics.Range, found, stated bool) {
-	generals := append(ctx.relatedFeatures(sym, owner, ast.RelRedefines),
+	generals := append(ctx.relatedFeatures(sym, owner, program.RelRedefines),
 		ctx.model.semantics.ImplicitParameterRedefinitions(sym)...)
 	generals = append(generals, ctx.model.semantics.ImplicitRoleRedefinitions(sym)...)
 	if subsetting {
-		for _, kind := range [...]ast.RelationshipKind{ast.RelSubsets, ast.RelReferences, ast.RelCrosses} {
+		for _, kind := range [...]program.RelationshipKind{program.RelSubsets, program.RelReferences, program.RelCrosses} {
 			generals = append(generals, ctx.relatedFeatures(sym, owner, kind)...)
 		}
 	}
@@ -612,7 +612,7 @@ func (ctx *Context) redefinedDefault(sym, owner *symbols.Symbol) (ast.Node, *sym
 	for queue := []*symbols.Symbol{sym}; len(queue) > 0; {
 		cur := queue[0]
 		queue = queue[1:]
-		targets := ctx.relatedFeatures(cur, owner, ast.RelRedefines)
+		targets := ctx.relatedFeatures(cur, owner, program.RelRedefines)
 		targets = append(targets, ctx.model.semantics.ImplicitParameterRedefinitions(cur)...)
 		targets = append(targets, ctx.redefinedNamespaceUsages(cur)...)
 		for _, redefined := range targets {
@@ -666,7 +666,7 @@ func (ctx *Context) roleRedefiningDefault(sym, typeSym *symbols.Symbol) (ast.Nod
 // inherits any redefined feature's (KerML 1.0 §7.3.4.5), though no object carries them.
 func (ctx *Context) redefinedNamespaceUsages(sym *symbols.Symbol) []*symbols.Symbol {
 	var usages []*symbols.Symbol
-	for _, rel := range ctx.relationshipsOfKind(sym, ast.RelRedefines) {
+	for _, rel := range ctx.relationshipsOfKind(sym, program.RelRedefines) {
 		resolved := ctx.model.semantics.RelationshipTarget(sym, rel)
 		if resolved == nil || resolved == sym {
 			continue
