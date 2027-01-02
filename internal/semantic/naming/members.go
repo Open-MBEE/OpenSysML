@@ -174,6 +174,8 @@ func BehaviorNameAndMembers(node ast.Node) (Name, []ast.Node, bool) {
 		return Name{}, n.Members, true
 	case *ast.AssignmentActionNode:
 		return Name{}, n.Members, true
+	case *ast.TerminateStatement:
+		return Name{}, n.Members, true
 	case *ast.IfActionNode:
 		branches := make([]ast.Node, 0, 2)
 		for _, branch := range n.Branches() {

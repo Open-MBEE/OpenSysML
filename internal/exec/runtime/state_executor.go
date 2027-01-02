@@ -2549,7 +2549,7 @@ func (e *StateExecutor) bindTriggerArguments(trans *lower.Transition, event *Eve
 	}
 	unbind := e.restoreData(trans.Accepted)
 	if trans.Awaits.Kind == lower.TriggerAccept {
-		return unbind, e.bindAcceptPayload(trans.Accepted[0], trans.SignalType, trans.Scope, event)
+		return unbind, e.bindAcceptPayload(trans.Accepted, trans.SignalType, trans.Scope, event)
 	}
 	if trans.Awaits.Kind != lower.TriggerCall {
 		return unbind, fmt.Errorf("trigger binding %s: a %s trigger binds nothing", trans.Accepted[0], trans.Awaits.Name)
@@ -2573,7 +2573,8 @@ func (e *StateExecutor) bindTriggerArguments(trans *lower.Transition, event *Eve
 // bindAcceptPayload binds the name an accept gave its payload
 // (`accept msg : Warning`) to the value the accepted occurrence carries, for the
 // transition's guard, effect and the behaviors its firing performs to read.
-func (e *StateExecutor) bindAcceptPayload(name string, signal lower.TypeName, scope *symbols.Scope, event *Event) error {
+func (e *StateExecutor) bindAcceptPayload(names []string, signal lower.TypeName, scope *symbols.Scope, event *Event) error {
+	name := names[0]
 	msg, ok := event.Payload.(Message)
 	if !ok {
 		return fmt.Errorf("accept %s: event carries %T, not a message", name, event.Payload)
@@ -2582,14 +2583,20 @@ func (e *StateExecutor) bindAcceptPayload(name string, signal lower.TypeName, sc
 	if err != nil {
 		return fmt.Errorf("accept %s: %w", name, err)
 	}
-	if e.declaresAttribute(name) {
-		if err := e.ctx.checkMutable(e.graph.Scope, func() string { return "accept " + name }, name); err != nil {
-			return err
+	places := make([]lower.Place, len(names))
+	for i, n := range names {
+		if e.declaresAttribute(n) {
+			if err := e.ctx.checkMutable(e.graph.Scope, func() string { return "accept " + n }, n); err != nil {
+				return err
+			}
 		}
+		places[i] = lower.Place{Name: n}
 	}
 	event.Payload = msg
-	e.bindData(name, value)
-	e.ctx.acceptMarks([]lower.Place{{Name: name}}, msg.dependence)
+	for _, n := range names {
+		e.bindData(n, value)
+	}
+	e.ctx.acceptMarks(places, msg.dependence)
 	return nil
 }
 

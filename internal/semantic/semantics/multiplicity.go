@@ -232,6 +232,8 @@ func UsageMultiplicityOf(sym *symbols.Symbol) *ast.Multiplicity {
 		return decl.Multiplicity
 	case *ast.ConnectorEnd:
 		return decl.Multiplicity
+	case *ast.TransitionMember:
+		return decl.Multiplicity
 	}
 	return successionEndMultiplicity(sym)
 }
