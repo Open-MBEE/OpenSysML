@@ -536,7 +536,7 @@ func (e *StateExecutor) bindContextDefault(attr lower.Attribute) bool {
 		return false
 	}
 	usage, ok := attr.Node.(*ast.Usage)
-	if !ok || !usage.IsReference || (attr.Direction != ast.DirIn && attr.Direction != ast.DirInOut) {
+	if !ok || !usage.IsReference || (attr.Direction != program.DirIn && attr.Direction != program.DirInOut) {
 		return false
 	}
 	scope := attr.Scope

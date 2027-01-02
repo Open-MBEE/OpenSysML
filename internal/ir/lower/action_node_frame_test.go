@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -42,7 +43,7 @@ func TestActionNodeDeclaresItsOwnFeatures(t *testing.T) {
 	}
 	for i, w := range want {
 		got := features[i]
-		if got.Name != w.name || got.Direction != w.direction || (got.value != nil) != w.valued {
+		if got.Name != w.name || got.Direction != DirectionOf(w.direction) || (got.value != nil) != w.valued {
 			t.Errorf("feature %d = %s/%v valued=%v, want %s/%v valued=%v",
 				i, got.Name, got.Direction, got.value != nil, w.name, w.direction, w.valued)
 		}
@@ -73,7 +74,7 @@ func TestAcceptNodePayloadIsItsOutputPin(t *testing.T) {
 	`)
 
 	hear := graph.at(nodeNamed(t, graph, "hear")).features
-	if len(hear) != 1 || hear[0].Name != "msg" || hear[0].Direction != ast.DirOut {
+	if len(hear) != 1 || hear[0].Name != "msg" || hear[0].Direction != program.DirOut {
 		t.Errorf("hear declares features %+v, want its payload pin msg", hear)
 	}
 	for _, name := range []string{"wait", "pause"} {

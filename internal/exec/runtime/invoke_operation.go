@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -65,7 +66,7 @@ func (ctx *Context) InvokeOperationWith(inst *Instance, name string, args Operat
 	var seeded []string
 	if isActionSymbol(sym) {
 		for _, param := range ctx.actionParametersOf(sym) {
-			if !param.IsReference || param.Direction != ast.DirIn && param.Direction != ast.DirInOut {
+			if !param.IsReference || param.Direction != program.DirIn && param.Direction != program.DirInOut {
 				continue
 			}
 			if _, bound := named[param.Name]; bound {

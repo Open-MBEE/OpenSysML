@@ -980,7 +980,7 @@ func TestToActionGraphBodyStatingTypedNodeIncludesTypedPins(t *testing.T) {
 		"y":      ast.DirOut,
 	} {
 		feature, ok := features[name]
-		if !ok || feature.Direction != direction {
+		if !ok || feature.Direction != DirectionOf(direction) {
 			t.Errorf("typed feature %q = %#v, present %v; want direction %v", name, feature, ok, direction)
 		}
 	}

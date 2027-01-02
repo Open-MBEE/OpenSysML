@@ -1,6 +1,7 @@
 package lower
 
 import (
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -128,7 +129,7 @@ func nestedFlows(graph *ActionGraph, node ast.Node) []*ActionGraph {
 func ownFeatures(graph *ActionGraph) map[*symbols.Symbol]bool {
 	own := make(map[*symbols.Symbol]bool)
 	for _, attr := range graph.Attributes {
-		if attr.IsResult || attr.Direction == ast.DirOut || attr.Direction == ast.DirInOut {
+		if attr.IsResult || attr.Direction == program.DirOut || attr.Direction == program.DirInOut {
 			continue
 		}
 		if sym := featureSymbol(graph.Scope, Feature{Name: attr.Name, Node: attr.Node}); sym != nil {
@@ -179,7 +180,7 @@ func bodyMoves(graph *ActionGraph, node ast.Node) []bodyMove {
 		b := builder()
 		for _, f := range graph.featuresAt(node) {
 			b.reads(f.Scope, f.value)
-			if f.Direction == ast.DirOut || f.Direction == ast.DirInOut || f.IsResult {
+			if f.Direction == program.DirOut || f.Direction == program.DirInOut || f.IsResult {
 				b.write(Place{Sym: featureSymbol(b.scope, f), Name: f.Name, Local: true, Node: graph.flowNode(node)})
 			}
 		}

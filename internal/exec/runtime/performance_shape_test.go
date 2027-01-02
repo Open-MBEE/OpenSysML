@@ -4,10 +4,10 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
@@ -98,7 +98,7 @@ func TestPerformanceShapeIsCopiedBeforeAWrite(t *testing.T) {
 	held := len(shape.features)
 	root := exec.root
 	root.ownShape()
-	root.features["payload"] = ast.DirNone
+	root.features["payload"] = program.DirNone
 	if root.sharedShape {
 		t.Error("the root frame still marks its maps shared after taking copies")
 	}

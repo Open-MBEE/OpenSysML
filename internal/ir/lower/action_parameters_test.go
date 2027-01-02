@@ -30,7 +30,7 @@ func TestActionGraphParameters(t *testing.T) {
 	}
 	for i, w := range want {
 		got := graph.Parameters[i]
-		if got.Name != w.name || got.Direction != w.direction || got.IsResult != w.result || got.Node == nil {
+		if got.Name != w.name || got.Direction != DirectionOf(w.direction) || got.IsResult != w.result || got.Node == nil {
 			t.Errorf("parameter %d = %+v, want %s/%v result=%v", i, got, w.name, w.direction, w.result)
 		}
 	}

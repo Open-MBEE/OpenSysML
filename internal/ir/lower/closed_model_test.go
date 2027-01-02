@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/bir"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -275,7 +276,7 @@ func (s relatedShapes) TraitsOf(element *symbols.Symbol) ElementTraits {
 	if element.Kind != symbols.SymbolActionDef && element.Kind != symbols.SymbolActionUsage {
 		return ElementTraits{}
 	}
-	return ElementTraits{Direction: ast.DirIn, Held: true, Types: []*symbols.Symbol{s.general}, VariantOf: s.general}
+	return ElementTraits{Direction: program.DirIn, Held: true, Types: []*symbols.Symbol{s.general}, VariantOf: s.general}
 }
 
 // MetadataOf answers one annotation, of the general, of each element but the general.

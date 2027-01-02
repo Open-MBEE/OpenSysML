@@ -404,7 +404,7 @@ func (h *stateStmtHost) rootFrame(attrs []frame) *actionFrame {
 		scope:       h.behavior.Scope,
 		connections: h.exec.graph.Connections,
 		data:        make(map[string]Value),
-		features:    make(map[string]ast.FeatureDirection),
+		features:    make(map[string]program.Direction),
 		subactions:  make(map[NodeRef]*actionFrame),
 		nodes:       blockNodeRefs(h.behavior.Body),
 		label:       h.describe(),

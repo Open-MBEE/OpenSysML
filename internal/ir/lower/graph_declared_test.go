@@ -207,7 +207,7 @@ func TestFeatureAnswersForItsValue(t *testing.T) {
 	if plain := (Feature{}); plain.Pin() || plain.InOut() || plain.DirectionWord() != "" {
 		t.Errorf("a feature of no direction: Pin %v, InOut %v, DirectionWord %q", plain.Pin(), plain.InOut(), plain.DirectionWord())
 	}
-	if both := (Feature{Direction: ast.DirInOut}); !both.Pin() || !both.InOut() || both.DirectionWord() != "inout" {
+	if both := (Feature{Direction: program.DirInOut}); !both.Pin() || !both.InOut() || both.DirectionWord() != "inout" {
 		t.Errorf("an inout feature: Pin %v, InOut %v, DirectionWord %q", both.Pin(), both.InOut(), both.DirectionWord())
 	}
 	if result := (Feature{IsResult: true}); !result.Pin() || !result.Output() || result.DirectionWord() != "" {

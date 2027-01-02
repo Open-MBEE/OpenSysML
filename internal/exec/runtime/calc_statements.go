@@ -6,7 +6,6 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // calcStmtHost runs a calculation body's statements, owning its locals, outputs and returned
@@ -75,7 +74,7 @@ func (h *calcStmtHost) attachPerformances(engine *stmtEngine) {
 	root := &actionFrame{
 		scope:      h.shape.BodyScope(),
 		data:       make(map[string]Value),
-		features:   make(map[string]ast.FeatureDirection),
+		features:   make(map[string]program.Direction),
 		subactions: make(map[NodeRef]*actionFrame),
 		nodes:      blockNodeRefs(h.shape.Steps),
 		label:      h.shape.Label,

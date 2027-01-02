@@ -106,7 +106,7 @@ func (ctx *Context) TraitsOf(element *symbols.Symbol) lower.ElementTraits {
 	if !element.IsFeature() {
 		return out
 	}
-	out.Direction = sem.EffectiveDirection(element.Owner(), element)
+	out.Direction = lower.DirectionOf(sem.EffectiveDirection(element.Owner(), element))
 	out.Reference = semantics.IsReferenceUsage(element)
 	out.End = semantics.IsEndFeature(element)
 	out.Parameter = semantics.IsParameter(element)

@@ -940,7 +940,7 @@ type Accept struct {
 type Attribute struct {
 	Name string
 	// Direction is the parameter direction written, DirNone for a plain attribute.
-	Direction ast.FeatureDirection
+	Direction program.Direction
 	IsResult  bool // a `return` parameter, what the behavior yields
 	// Type is the declared type as written (`Natural`, `Vehicle::Mode`), "" without one.
 	Type  string
@@ -1006,14 +1006,14 @@ func TypeText(u *ast.Usage) string {
 // Output reports whether the feature is written back rather than read: an `out`
 // or `return` parameter, which no caller and no witness may fix.
 func (a Attribute) Output() bool {
-	return a.Direction == ast.DirOut || a.IsResult
+	return a.Direction == program.DirOut || a.IsResult
 }
 
 // Feature is one parameter or attribute an action node declares itself. Value
 // is its declared value (nil when none), resolving in Scope, the node's scope.
 type Feature struct {
 	Name      string
-	Direction ast.FeatureDirection
+	Direction program.Direction
 	IsResult  bool // a `return` parameter, what the node stands for read as a value
 	// ValueID is Value in the table of the flow or machine the feature was lowered for.
 	ValueID program.ExprID
@@ -1035,7 +1035,7 @@ func valueIsBinding(value ast.Node, isInitial, isDefault bool) bool {
 // Output reports whether the feature is written back rather than read: an `out`
 // or `return` parameter.
 func (f Feature) Output() bool {
-	return f.Direction == ast.DirOut || f.IsResult
+	return f.Direction == program.DirOut || f.IsResult
 }
 
 // PinBinding is a binding connector with an end at a pin of a node, or of the node its path
@@ -2273,7 +2273,7 @@ func lowerStatedActionNodeFeatures(graph *flowDraft, node *ast.Usage, scope *sym
 		if m.IsAccept {
 			// A message payload is the accept's output pin; `accept when/at/after` binds none.
 			if m.Value == nil && m.Ident.HasName() {
-				features = append(features, Feature{Name: m.Ident.Name, Direction: ast.DirOut, Node: m, Scope: featureScope})
+				features = append(features, Feature{Name: m.Ident.Name, Direction: program.DirOut, Node: m, Scope: featureScope})
 			}
 			continue
 		}
@@ -2363,7 +2363,7 @@ func declaredFeature(m *ast.Usage, scope *symbols.Scope) (Feature, bool) {
 	}
 	return Feature{
 		Name:      name,
-		Direction: m.Direction,
+		Direction: DirectionOf(m.Direction),
 		IsResult:  m.IsResult,
 		value:     m.Value,
 		Binding:   valueIsBinding(m.Value, m.ValueIsInitial, m.ValueIsDefault),
@@ -3023,7 +3023,7 @@ func lowerAttributes(members []ast.Node, scope *symbols.Scope) []Attribute {
 		if name == "" {
 			continue
 		}
-		attrs = append(attrs, Attribute{Name: name, Direction: usage.Direction, IsResult: usage.IsResult, Type: TypeText(usage), value: usage.Value, Binding: valueIsBinding(usage.Value, usage.ValueIsInitial, usage.ValueIsDefault), Node: usage, Symbol: scope.MemberDeclaring(usage)})
+		attrs = append(attrs, Attribute{Name: name, Direction: DirectionOf(usage.Direction), IsResult: usage.IsResult, Type: TypeText(usage), value: usage.Value, Binding: valueIsBinding(usage.Value, usage.ValueIsInitial, usage.ValueIsDefault), Node: usage, Symbol: scope.MemberDeclaring(usage)})
 	}
 	return attrs
 }

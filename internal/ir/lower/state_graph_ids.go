@@ -32,9 +32,9 @@ func (g *StateGraph) PseudoName(id program.PseudoID) string {
 }
 
 // PseudoKind is the kind of the pseudostate under id.
-func (g *StateGraph) PseudoKind(id program.PseudoID) ast.PseudostateKind {
+func (g *StateGraph) PseudoKind(id program.PseudoID) program.PseudostateKind {
 	if ps := g.Provenance.Pseudostate(id); ps != nil {
-		return ps.Kind
+		return PseudostateKindOf(ps.Kind)
 	}
 	return 0
 }

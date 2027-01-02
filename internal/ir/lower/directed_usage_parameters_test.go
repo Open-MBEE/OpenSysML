@@ -36,7 +36,7 @@ func TestActionGraphDirectedUsageKindsAreParameters(t *testing.T) {
 	for i, w := range want {
 		got := graph.Parameters[i]
 		u, _ := got.Node.(*ast.Usage)
-		if got.Name != w.name || got.Direction != w.direction || u == nil || u.Kind != w.kind {
+		if got.Name != w.name || got.Direction != DirectionOf(w.direction) || u == nil || u.Kind != w.kind {
 			t.Errorf("parameter %d = %+v, want %s %v/%v", i, got, w.name, w.kind, w.direction)
 		}
 	}

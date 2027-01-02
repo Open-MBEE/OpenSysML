@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -238,9 +239,9 @@ func (e *StateExecutor) newPendingCall(payload Call) (*pendingCall, error) {
 	case isActionSymbol(member):
 		for _, param := range e.ctx.actionParametersOf(member) {
 			switch param.Direction {
-			case ast.DirOut:
+			case program.DirOut:
 				call.returns[param.Name] = true
-			case ast.DirInOut:
+			case program.DirInOut:
 				call.returns[param.Name] = true
 				if value, ok := inputs[param.Name]; ok {
 					if call.inouts == nil {

@@ -258,7 +258,7 @@ func (ctx *Context) positionalInputs(named, performed, held *symbols.Symbol) []s
 	}
 	ordered := make([]string, 0, len(in))
 	for _, written := range ctx.actionParametersOf(named) {
-		if written.Direction != ast.DirIn && written.Direction != ast.DirInOut {
+		if written.Direction != program.DirIn && written.Direction != program.DirInOut {
 			continue
 		}
 		for _, param := range params {
@@ -748,7 +748,7 @@ type actionParameter struct {
 	Name string
 	// Direction is the parameter's declared direction, which decides whether the
 	// caller writes it, reads it back, or both.
-	Direction ast.FeatureDirection
+	Direction program.Direction
 	// IsReference marks a `ref` parameter, which binds an object reference; a
 	// `::>` performance's performer supplies it, never a like-named feature of
 	// the caller's frame.
@@ -773,7 +773,7 @@ func (ctx *Context) actionParametersOf(sym *symbols.Symbol) []actionParameter {
 		}
 		params = append(params, actionParameter{
 			Name:        param.Symbol.Name,
-			Direction:   param.Direction,
+			Direction:   lower.DirectionOf(param.Direction),
 			IsReference: isReferenceUsage(param.Symbol),
 			Optional:    ctx.model.semantics.OptionalParameter(param.Symbol),
 			IsResult:    param.IsResult,
@@ -874,11 +874,11 @@ func (ctx *Context) ActionInputs(scope *symbols.Scope, sym *symbols.Symbol, posi
 func parameterNames(params []actionParameter) (in, out []string) {
 	for _, param := range params {
 		switch param.Direction {
-		case ast.DirIn:
+		case program.DirIn:
 			in = append(in, param.Name)
-		case ast.DirOut:
+		case program.DirOut:
 			out = append(out, param.Name)
-		case ast.DirInOut:
+		case program.DirInOut:
 			in = append(in, param.Name)
 			out = append(out, param.Name)
 		}

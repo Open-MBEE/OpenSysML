@@ -122,7 +122,7 @@ type actionFrame struct {
 	data  map[string]Value
 	cells *bodyCells
 	// features are the parameters and attributes the performance holds, by name.
-	features map[string]ast.FeatureDirection
+	features map[string]program.Direction
 	// aliases map each name a held feature redefines to the feature's own name.
 	aliases map[string]string
 	// declared indexes the features by the declaration each is, and those it redefines.
@@ -432,7 +432,7 @@ func (e *ActionExecutor) declareAcceptPayloads(root *actionFrame) {
 			continue
 		}
 		root.ownShape()
-		root.features[accept.ParamName] = ast.DirNone
+		root.features[accept.ParamName] = program.DirNone
 		e.ctx.holdFeature(&root.declared, accept.Payload, accept.ParamName)
 	}
 }
@@ -453,7 +453,7 @@ func (f *actionFrame) bindsPayload(accept lower.Accept) bool {
 // inherited ones included, to features by name, aliasing what each redefines and
 // marking in optional, when it is not nil, each new one admitting no value.
 func (e *performances) addFeatureDirections(
-	features map[string]ast.FeatureDirection, aliases *map[string]string, held *map[*symbols.Symbol]string,
+	features map[string]program.Direction, aliases *map[string]string, held *map[*symbols.Symbol]string,
 	optional map[string]bool, action *symbols.Symbol,
 ) {
 	if action == nil {
@@ -472,7 +472,7 @@ func (e *performances) addFeatureDirections(
 			continue
 		}
 		if _, held := features[name]; !held {
-			features[name] = usage.Direction
+			features[name] = lower.DirectionOf(usage.Direction)
 			if optional != nil && e.ctx.admitsNoValue(member) {
 				optional[name] = true
 			}
@@ -487,7 +487,7 @@ func (e *performances) addFeatureDirections(
 			if _, taken := features[key]; taken {
 				return
 			}
-			features[key] = usage.Direction
+			features[key] = lower.DirectionOf(usage.Direction)
 			if optional != nil && e.ctx.admitsNoValue(member) {
 				optional[key] = true
 			}
@@ -528,8 +528,8 @@ func (ctx *Context) aliasRedefinitions(aliases *map[string]string, sym *symbols.
 // declareUnvalued records an attribute the performance declares with no value: a
 // read of it answers missing until a write binds it, whatever an enclosing frame
 // binds the name to.
-func (f *actionFrame) declareUnvalued(name string, dir ast.FeatureDirection, isResult, optional, valued bool) {
-	if dir != ast.DirNone || isResult || optional || valued || name == "" {
+func (f *actionFrame) declareUnvalued(name string, dir program.Direction, isResult, optional, valued bool) {
+	if dir != program.DirNone || isResult || optional || valued || name == "" {
 		return
 	}
 	if f.unvalued == nil {
@@ -560,7 +560,7 @@ func (e *performances) beginPerformance(
 		localHeld:   localHeld,
 		connections: parent.connections,
 		data:        make(map[string]Value),
-		features:    make(map[string]ast.FeatureDirection),
+		features:    make(map[string]program.Direction),
 		perfs:       e,
 		run:         e.ctx.newRun(),
 	}
@@ -598,7 +598,7 @@ func (e *performances) beginPerformance(
 	if flow.FormOf(at.ID) == lower.FormUsage {
 		if _, merged := mergedTypedInvocationAt(flow, at.ID); merged {
 			for name, direction := range pins.directions {
-				if direction == ast.DirOut || direction == ast.DirInOut {
+				if direction == program.DirOut || direction == program.DirInOut {
 					perf.outputs = append(perf.outputs, name)
 				}
 			}
@@ -697,7 +697,7 @@ func (e *performances) checkMergedTypedInputs(perf *actionFrame) error {
 	params := e.ctx.actionParametersOf(perf.callee)
 	inputs := make(map[string]Value)
 	for _, param := range params {
-		if param.Direction != ast.DirIn && param.Direction != ast.DirInOut {
+		if param.Direction != program.DirIn && param.Direction != program.DirInOut {
 			continue
 		}
 		if value, held := perf.data[perf.key(param.Name)]; held {
@@ -846,7 +846,7 @@ func checkStreamsReceived(frame *actionFrame) error {
 // nodePins are the pins a performance of node holds (its own and its action's),
 // and the pin read when the node is read as a value: `return`, else `out result`.
 type nodePins struct {
-	directions map[string]ast.FeatureDirection
+	directions map[string]program.Direction
 	aliases    map[string]string
 	declared   map[*symbols.Symbol]string
 	shadowed   bool
@@ -877,7 +877,7 @@ func (e *performances) nodePinsAt(at NodeRef) (nodePins, error) {
 func (e *performances) nodePins(graph *lower.ActionGraph, node ast.Node) (nodePins, error) {
 	usage, ok := node.(*ast.Usage)
 	if !ok {
-		return nodePins{directions: make(map[string]ast.FeatureDirection)}, nil
+		return nodePins{directions: make(map[string]program.Direction)}, nil
 	}
 	inv, performs := nestedInvocationInGraph(graph, usage)
 	if !performs {
@@ -907,7 +907,7 @@ func (e *performances) pinsOf(
 	settled *symbols.Symbol,
 	callees []*symbols.Symbol,
 ) (nodePins, error) {
-	pins := nodePins{directions: make(map[string]ast.FeatureDirection), optional: make(map[string]bool)}
+	pins := nodePins{directions: make(map[string]program.Direction), optional: make(map[string]bool)}
 	for _, feature := range graph.FeaturesOf(nodeID(graph, node)) {
 		pins.directions[feature.Name] = feature.Direction
 		pins.shadowed = pins.shadowed || feature.Shadowed
@@ -942,7 +942,7 @@ func (e *performances) pinsOf(
 		}
 	}
 	if pins.result == "" {
-		if dir, ok := pins.directions["result"]; ok && (dir == ast.DirOut || dir == ast.DirInOut) {
+		if dir, ok := pins.directions["result"]; ok && (dir == program.DirOut || dir == program.DirInOut) {
 			pins.result = "result"
 		}
 	}
@@ -1757,7 +1757,7 @@ func (e *performances) bindInputPins(perf *actionFrame, activation int64) error 
 		if err != nil {
 			return err
 		}
-		if dir == ast.DirOut {
+		if dir == program.DirOut {
 			if err := e.seedOutputPin(perf, end); err != nil {
 				return err
 			}
@@ -1772,7 +1772,7 @@ func (e *performances) bindInputPins(perf *actionFrame, activation int64) error 
 		}
 		value, err := e.bindingOtherValue(perf, end, activation)
 		if err != nil {
-			if dir == ast.DirNone && e.unheldEnd(end, err) {
+			if dir == program.DirNone && e.unheldEnd(end, err) {
 				continue
 			}
 			return err
@@ -1880,13 +1880,13 @@ func boundEndError(end boundEnd, err error) error {
 
 // outputPinValue is the value a pin of direction dir carries to the other end of
 // its binding, carried false when the pin holds nothing the binding moves.
-func (e *performances) outputPinValue(perf *actionFrame, end boundEnd, dir ast.FeatureDirection) (Value, bool, error) {
+func (e *performances) outputPinValue(perf *actionFrame, end boundEnd, dir program.Direction) (Value, bool, error) {
 	value, ok, err := e.ctx.readBodyValue(perf.cells, perf.data, perf.key(end.Pin))
 	if err != nil {
 		return Value{}, false, err
 	}
 	switch dir {
-	case ast.DirOut, ast.DirInOut:
+	case program.DirOut, program.DirInOut:
 		if !ok {
 			if !perf.admitsNoValueAt(end.Pin) {
 				return Value{}, false, fmt.Errorf("%w: %s produced no value at %s to bind %s to",
@@ -1895,7 +1895,7 @@ func (e *performances) outputPinValue(perf *actionFrame, end boundEnd, dir ast.F
 			value = sequenceOf(nil) // the binding holds the other end to the same absence
 		}
 		return value, true, nil
-	case ast.DirNone:
+	case program.DirNone:
 		if !ok {
 			return Value{}, false, nil
 		}
@@ -2069,10 +2069,10 @@ func (e *performances) bindingsAt(perf *actionFrame) []boundEnd {
 
 // boundPin returns the direction of the pin a binding ends at, which must be a
 // feature the performance holds.
-func (e *performances) boundPin(perf *actionFrame, end boundEnd) (ast.FeatureDirection, error) {
+func (e *performances) boundPin(perf *actionFrame, end boundEnd) (program.Direction, error) {
 	dir, declared := perf.features[perf.key(end.Pin)]
 	if !declared {
-		return ast.DirNone, fmt.Errorf("%w: %s names no parameter or attribute of %s",
+		return program.DirNone, fmt.Errorf("%w: %s names no parameter or attribute of %s",
 			errBindingEnd, end.pinText(), perf.describe())
 	}
 	return dir, nil
@@ -2471,7 +2471,7 @@ func (e *performances) adopt(f *actionFrame, callee *ActionExecutor) error {
 // default binds, before the callee runs rather than when its body reads it.
 func checkInputsBound(inv actionInvocation, params []actionParameter, inputs map[string]Value) error {
 	for _, param := range params {
-		if param.Direction != ast.DirIn && param.Direction != ast.DirInOut {
+		if param.Direction != program.DirIn && param.Direction != program.DirInOut {
 			continue
 		}
 		if _, bound := inputs[param.Name]; bound || param.Optional {

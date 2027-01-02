@@ -2230,7 +2230,7 @@ func (b *footprintBuilder) statement(stmt Statement) {
 		wrote := false
 		if b.graph != nil {
 			for _, f := range b.graph.featuresAt(b.node) {
-				if f.IsResult || f.Direction == ast.DirOut {
+				if f.IsResult || f.Direction == program.DirOut {
 					b.write(Place{Sym: featureSymbol(b.scope, f), Name: f.Name, Local: true, Node: b.graph.flowNode(b.node)})
 					wrote = true
 				}
@@ -2424,7 +2424,7 @@ func (b *footprintBuilder) performedParameters(node ast.Node) ([]Feature, *symbo
 func (b *footprintBuilder) outputs(node ast.Node) []Place {
 	var out []Place
 	each := func(f Feature, scope *symbols.Scope) {
-		if f.Direction == ast.DirOut || f.Direction == ast.DirInOut || f.IsResult {
+		if f.Direction == program.DirOut || f.Direction == program.DirInOut || f.IsResult {
 			out = append(out, Place{Sym: featureSymbol(scope, f), Name: f.Name, Local: true, Node: b.graph.flowNode(node)})
 		}
 	}
@@ -2458,7 +2458,7 @@ func (b *footprintBuilder) arguments(params []Feature) map[string]ast.Node {
 		if i >= len(inv.Args) {
 			break
 		}
-		if f.Direction == ast.DirIn || f.Direction == ast.DirInOut {
+		if f.Direction == program.DirIn || f.Direction == program.DirInOut {
 			supplied[f.Name] = inv.Args[i]
 			i++
 		}
@@ -2472,8 +2472,8 @@ func (b *footprintBuilder) arguments(params []Feature) map[string]ast.Node {
 // is written to.
 func (b *footprintBuilder) pin(place Place, f Feature, performs bool, argument ast.Node) {
 	b.write(place)
-	in := f.Direction == ast.DirIn || f.Direction == ast.DirInOut
-	out := f.Direction == ast.DirOut || f.Direction == ast.DirInOut || f.IsResult
+	in := f.Direction == program.DirIn || f.Direction == program.DirInOut
+	out := f.Direction == program.DirOut || f.Direction == program.DirInOut || f.IsResult
 	switch {
 	case !in:
 	case argument != nil:

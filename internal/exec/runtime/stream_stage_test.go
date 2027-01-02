@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 func intConst(i int64) Value {
@@ -222,7 +222,7 @@ func TestCalleeOutputsLandByRedefinedName(t *testing.T) {
 	e := &performances{ctx: ctx}
 	perf := &actionFrame{
 		data:     make(map[string]Value),
-		features: map[string]ast.FeatureDirection{"value": ast.DirOut},
+		features: map[string]program.Direction{"value": program.DirOut},
 		aliases:  map[string]string{"result": "value"},
 	}
 	take := e.streamCalleeOutput(perf, []string{"value"})

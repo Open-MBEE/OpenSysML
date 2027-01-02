@@ -2,15 +2,15 @@ package runtime
 
 import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // performanceShape is what every performance of an action holds alike: its attributes
 // and its root frame's directions, aliases, held declarations and unvalued names.
 type performanceShape struct {
 	attributes []lower.Attribute
-	features   map[string]ast.FeatureDirection
+	features   map[string]program.Direction
 	aliases    map[string]string
 	declared   map[*symbols.Symbol]string
 	unvalued   map[string]bool
@@ -51,7 +51,7 @@ func (e *ActionExecutor) declaredShape() *performanceShape {
 // buildPerformanceShape computes the shape from the graph and the semantic model into shape.
 func (e *ActionExecutor) buildPerformanceShape(shape *performanceShape) *performanceShape {
 	attributes := e.performanceFeatures()
-	root := &actionFrame{graph: e.graph, features: make(map[string]ast.FeatureDirection)}
+	root := &actionFrame{graph: e.graph, features: make(map[string]program.Direction)}
 	e.declareRootFeatures(root, attributes)
 	for _, attr := range attributes {
 		root.declareUnvalued(attr.Name, attr.Direction, attr.IsResult, attr.Optional, attr.Valued())

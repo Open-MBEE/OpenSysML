@@ -384,7 +384,7 @@ func (e *ActionExecutor) refineDeclared(feature *lower.Attribute, member *symbol
 func (e *ActionExecutor) inheritedAttribute(member *symbols.Symbol, usage *ast.Usage, name string, shadowed bool) lower.Attribute {
 	value, scope, binding := e.inheritedValue(member)
 	return lower.Attribute{
-		Name: name, Direction: usage.Direction, IsResult: usage.IsResult, Type: lower.TypeText(usage),
+		Name: name, Direction: lower.DirectionOf(usage.Direction), IsResult: usage.IsResult, Type: lower.TypeText(usage),
 		Node: usage, Optional: e.ctx.admitsNoValue(member), Symbol: member, Shadowed: shadowed,
 	}.WithValue(value, scope, binding)
 }
@@ -1618,7 +1618,7 @@ func (e *ActionExecutor) bindContextDefault(attr lower.Attribute) bool {
 		return false
 	}
 	usage, ok := attr.Node.(*ast.Usage)
-	if !ok || !usage.IsReference || (attr.Direction != ast.DirIn && attr.Direction != ast.DirInOut) {
+	if !ok || !usage.IsReference || (attr.Direction != program.DirIn && attr.Direction != program.DirInOut) {
 		return false
 	}
 	scope := attr.Scope
@@ -1656,7 +1656,7 @@ func (e *ActionExecutor) performerBound(attr lower.Attribute) bool {
 // as a write to it would; other features are the performance's own.
 func (e *ActionExecutor) streamInitialOutput(name string, value Value) error {
 	switch e.root.features[e.root.key(name)] {
-	case ast.DirOut, ast.DirInOut:
+	case program.DirOut, program.DirInOut:
 		return e.streamOutput(name, value)
 	}
 	return nil
@@ -2007,7 +2007,7 @@ func (e *ActionExecutor) fixWitnessInputs() error {
 	for _, in := range witness {
 		dir, declared := e.parameterDirection(in.Feature)
 		switch {
-		case dir == ast.DirOut:
+		case dir == program.DirOut:
 			return &WitnessInputError{Feature: in.Feature,
 				Reason: fmt.Sprintf("action %s writes it back rather than reading it", SymbolText(e.action))}
 		case !declared && !e.declaresAttribute(in.Feature):
@@ -2038,16 +2038,16 @@ func (e *ActionExecutor) fixWitnessInputs() error {
 
 // parameterDirection reports the direction of the parameter of this name, and
 // whether the action declares one.
-func (e *ActionExecutor) parameterDirection(name string) (ast.FeatureDirection, bool) {
+func (e *ActionExecutor) parameterDirection(name string) (program.Direction, bool) {
 	if e.action == nil {
-		return ast.DirNone, false
+		return program.DirNone, false
 	}
 	for _, param := range e.ctx.actionParametersOf(e.action) {
 		if param.Name == name {
 			return param.Direction, true
 		}
 	}
-	return ast.DirNone, false
+	return program.DirNone, false
 }
 
 // checkInputNames reports a supplied input the caller cannot write: one naming
@@ -2057,8 +2057,8 @@ func (e *ActionExecutor) checkInputNames() error {
 	for name := range e.inputs {
 		dir, declared := e.parameterDirection(name)
 		switch {
-		case declared && (dir == ast.DirIn || dir == ast.DirInOut):
-		case dir == ast.DirOut:
+		case declared && (dir == program.DirIn || dir == program.DirInOut):
+		case dir == program.DirOut:
 			outputs = append(outputs, name)
 		case !e.declaresAttribute(name):
 			unknown = append(unknown, name)
@@ -2260,7 +2260,7 @@ func (e *ActionExecutor) starvedPin(frame *actionFrame, node program.NodeID) boo
 	var live map[program.NodeID]bool
 	for _, feature := range graph.FeaturesOf(node) {
 		edges := feeds[feature.Name]
-		if feature.Direction != ast.DirIn || len(edges) == 0 || len(frame.pending[NodeRef{Graph: graph, ID: node}][feature.Name]) > 0 {
+		if feature.Direction != program.DirIn || len(edges) == 0 || len(frame.pending[NodeRef{Graph: graph, ID: node}][feature.Name]) > 0 {
 			continue
 		}
 		if sym := memberSymbol(feature.Scope, feature.Node); sym != nil && e.ctx.admitsNoValue(sym) {
@@ -3552,7 +3552,7 @@ func (e *ActionExecutor) beginStatementStep(frame *actionFrame, node program.Nod
 		parent:      frame,
 		connections: frame.connections,
 		data:        make(map[string]Value),
-		features:    make(map[string]ast.FeatureDirection),
+		features:    make(map[string]program.Direction),
 		subactions:  make(map[NodeRef]*actionFrame),
 		perfs:       &e.performances,
 		run:         frame.run,

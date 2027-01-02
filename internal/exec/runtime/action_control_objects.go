@@ -7,7 +7,6 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // nodeObject is a value a control node holds at an input: flow is the flow
@@ -29,7 +28,7 @@ func (e *performances) carryObjects(frame *actionFrame, node program.NodeID, via
 	}
 	inputs := make(map[string]Value)
 	for _, f := range features {
-		if f.Direction == ast.DirIn {
+		if f.Direction == program.DirIn {
 			inputs[f.Name] = sequenceOf(nil)
 		}
 	}
@@ -43,14 +42,14 @@ func (e *performances) carryObjects(frame *actionFrame, node program.NodeID, via
 		}
 	} else {
 		for _, f := range features {
-			if f.Direction == ast.DirIn && len(frame.held[here][f.Name]) > 0 {
+			if f.Direction == program.DirIn && len(frame.held[here][f.Name]) > 0 {
 				inputs[f.Name] = frame.takeHeld(here, f.Name, 0)
 			}
 		}
 	}
 	produced := make(map[string]Value)
 	for _, f := range features {
-		if f.Direction != ast.DirOut || !f.Bound() {
+		if f.Direction != program.DirOut || !f.Bound() {
 			continue
 		}
 		ec := e.evalContextFor(frame, f.Scope)
@@ -119,7 +118,7 @@ func arrivingObject(frame *actionFrame, graph *lower.ActionGraph, node program.N
 		return "", -1, nil
 	}
 	for _, f := range graph.FeaturesOf(node) {
-		if f.Direction == ast.DirIn && slices.ContainsFunc(frame.held[here][f.Name], func(h nodeObject) bool { return !h.carried }) {
+		if f.Direction == program.DirIn && slices.ContainsFunc(frame.held[here][f.Name], func(h nodeObject) bool { return !h.carried }) {
 			held = append(held, f.Name)
 		}
 	}
@@ -137,7 +136,7 @@ func arrivingObject(frame *actionFrame, graph *lower.ActionGraph, node program.N
 func (e *performances) queueControlObject(frame *actionFrame, graph *lower.ActionGraph, flow lower.ObjectFlow, value Value) error {
 	target := NodeRef{Graph: graph, ID: flow.TargetID}
 	for _, f := range graph.FeaturesOf(flow.TargetID) {
-		if f.Name == flow.TargetPin && f.Direction == ast.DirIn {
+		if f.Name == flow.TargetPin && f.Direction == program.DirIn {
 			if err := e.ctx.checkNamedWriteAs(graph.ScopeOf(flow.TargetID), target.describe, f.Name, &value); err != nil {
 				return fmt.Errorf("%s: %w", flowDescription(flow), err)
 			}

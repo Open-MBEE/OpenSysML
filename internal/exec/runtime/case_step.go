@@ -93,7 +93,7 @@ func (e *performances) performCase(perf *actionFrame) error {
 		return fmt.Errorf("%s: %w", perf.at.describe(), err)
 	}
 	for _, out := range outputs {
-		perf.features[out.Name] = ast.DirOut
+		perf.features[out.Name] = program.DirOut
 		if err := e.writeFrameValue(perf, perf.key(out.Name), out.Value); err != nil {
 			return err
 		}
@@ -106,7 +106,7 @@ func (e *performances) performCase(perf *actionFrame) error {
 	} else if run.returned {
 		// A result a `return` on a path of the body yields, with no result parameter declared.
 		perf.result = program.ResultOutputName
-		perf.features[perf.result] = ast.DirOut
+		perf.features[perf.result] = program.DirOut
 		e.ctx.writeBodyValue(perf.cells, perf.data, perf.key(perf.result), run.result)
 	}
 	return nil

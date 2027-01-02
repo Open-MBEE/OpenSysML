@@ -322,14 +322,14 @@ func (a Assert) Declared() *ast.Usage { return a.Node }
 func (b StateBehavior) StatesMultiplicity() bool { return b.multiplicity != nil }
 
 // Pin reports whether the feature is a parameter: it states a direction or is the result.
-func (f Feature) Pin() bool { return f.Direction != ast.DirNone || f.IsResult }
+func (f Feature) Pin() bool { return f.Direction != program.DirNone || f.IsResult }
 
 // InOut reports whether the feature is an `inout` parameter.
-func (f Feature) InOut() bool { return f.Direction == ast.DirInOut }
+func (f Feature) InOut() bool { return f.Direction == program.DirInOut }
 
 // DirectionWord is the direction as the notation writes it, empty for none.
 func (f Feature) DirectionWord() string {
-	if f.Direction == ast.DirNone {
+	if f.Direction == program.DirNone {
 		return ""
 	}
 	return f.Direction.String()

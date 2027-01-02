@@ -376,8 +376,8 @@ func (c *closer) multiplicity(m *ast.Multiplicity, scope *symbols.Scope) *bir.Mu
 	return &bir.Multiplicity{Lower: c.tree(m.Lower, scope), Upper: c.tree(m.Upper, scope), Range: m.IsRange}
 }
 
-func direction(d ast.FeatureDirection) string {
-	if d == ast.DirNone {
+func direction(d program.Direction) string {
+	if d == program.DirNone {
 		return ""
 	}
 	return d.String()

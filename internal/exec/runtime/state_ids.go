@@ -100,7 +100,7 @@ func (e *StateExecutor) pseudoName(id program.PseudoID) string {
 
 // pseudoKind is the kind of the pseudostate under id.
 func (e *StateExecutor) pseudoKind(id program.PseudoID) ast.PseudostateKind {
-	return e.graph.PseudoKind(id)
+	return ast.PseudostateKind(e.graph.PseudoKind(id))
 }
 
 // bodyRef names the body a machine's entry transitions are written in: that of a state,

@@ -2,6 +2,7 @@ package lower
 
 import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/bir"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -72,7 +73,7 @@ type ElementTraits struct {
 	// LiteralValue is the value a literal declares and LiteralScope where it is read.
 	LiteralValue                       ast.Node
 	LiteralScope                       *symbols.Scope
-	Direction                          ast.FeatureDirection
+	Direction                          program.Direction
 	Abstract, Reference, End           bool
 	Parameter, OwnedParameter, Result  bool
 	Held, Frame, Self, ConnectorObject bool
