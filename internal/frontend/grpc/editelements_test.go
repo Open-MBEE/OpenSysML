@@ -315,3 +315,53 @@ func TestEditElementsAcrossDocuments(t *testing.T) {
 		t.Errorf("a root element without a document: %v; want InvalidArgument", err)
 	}
 }
+
+func TestEditElementsReplacesDocumentationAndRepeatedValues(t *testing.T) {
+	t.Parallel()
+	srv := mustNewService(t, 10)
+	hash := mustParse(t, srv, "package P {\n\tprivate import ScalarValues::*;\n\tpart def A {\n\t\tdoc /* old */\n\t\tattribute mass : Real = 1.0;\n\t}\n}")
+	resp := editElements(t, srv, &pb.EditElementsRequest{ModelHash: hash, Changes: []*pb.ElementChange{
+		setChange(elementNamed("P::A"), "documentation", "new"),
+		setChange(elementNamed("P::A::mass"), "value", "2.5"),
+		setChange(elementNamed("P::A::mass"), "value", "3.5"),
+		setChange(elementNamed("P::A::mass"), "declaredName", "m"),
+		setChange(elementNamed("P::A::mass"), "value", "4.5"),
+		setChange(elementNamed("P::A::mass"), "value", "5.5"),
+	}})
+	if resp.Error != "" {
+		t.Fatalf("refused: %s (change %d)", resp.Error, resp.ChangeIndex)
+	}
+	if !strings.Contains(resp.Content, "new") || strings.Contains(resp.Content, "old") || !strings.Contains(resp.Content, "attribute m : Real = 5.5;") {
+		t.Errorf("content:\n%s", resp.Content)
+	}
+	twice := editElements(t, srv, &pb.EditElementsRequest{ModelHash: hash, Check: true, Changes: []*pb.ElementChange{
+		setChange(elementNamed("P::A::mass"), "value", "2.5"),
+		setChange(elementNamed("P::A::mass"), "value", "3.5"),
+	}})
+	if twice.Error != "" {
+		t.Fatalf("a value set twice is refused: %s (change %d)", twice.Error, twice.ChangeIndex)
+	}
+}
+
+func TestEditElementsReportsOnlyTheElementsItLeft(t *testing.T) {
+	t.Parallel()
+	srv := mustNewService(t, 10)
+	hash := mustParse(t, srv, elementEditSource)
+	resp := editElements(t, srv, &pb.EditElementsRequest{ModelHash: hash, Changes: []*pb.ElementChange{
+		createChange("", elementNamed("Demo::car"), &pb.AddMemberEdit{Kind: "attribute", Redefines: []string{"Vehicle::mass"}}),
+		removeChange(elementNamed("Demo::car")),
+	}})
+	if resp.Error != "" || len(resp.Created) != 0 {
+		t.Fatalf("error %q, created %v; want no created element: its owner was removed", resp.Error, resp.Created)
+	}
+	hash = mustParse(t, srv, "package P {\n\taction def Run;\n\taction run : Run;\n\tpart def A;\n}")
+	resp = editElements(t, srv, &pb.EditElementsRequest{ModelHash: hash, Changes: []*pb.ElementChange{
+		createChange("p", elementNamed("P::A"), &pb.AddMemberEdit{Kind: "perform", Name: "P::run"}),
+	}})
+	if resp.Error != "" || !strings.Contains(resp.Content, "perform P::run;") {
+		t.Fatalf("error %q, content:\n%s", resp.Error, resp.Content)
+	}
+	if len(resp.Created) != 1 || resp.Created[0].Handle != "p" || resp.Created[0].QualifiedName != "" || resp.Created[0].ElementId != "" {
+		t.Errorf("created = %v; want the handle alone: a performed reference declares no name", resp.Created)
+	}
+}

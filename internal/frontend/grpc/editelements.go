@@ -50,6 +50,9 @@ func (s *Service) EditElements(ctx context.Context, req *pb.EditElementsRequest)
 
 	tx := newElementTransaction(cached)
 	for i, change := range req.Changes {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if err := tx.lower(i, change); err != nil {
 			var refusal *edit.Error
 			if errors.As(err, &refusal) {
@@ -192,9 +195,11 @@ type elementMove struct {
 
 type createdElement struct {
 	handle string
-	chain  []string
-	doc    string
-	gone   bool
+	// chain is nil for an element declaring no name; owner is its owner's chain.
+	chain []string
+	owner []string
+	doc   string
+	gone  bool
 }
 
 // elementOp is the source edit of one change and the document it is made in.
@@ -229,7 +234,9 @@ func (tx *elementTransaction) lower(i int, change *pb.ElementChange) error {
 		case elementPropertyValue:
 			tx.add(i, doc, edit.SetValue(target, c.Set.GetValue()))
 		case elementPropertyDocumentation:
-			tx.add(i, doc, edit.AddDocumentation(target, c.Set.GetValue()))
+			documentation := edit.AddDocumentation(target, c.Set.GetValue())
+			documentation.ReplaceDoc = true
+			tx.add(i, doc, documentation)
 		}
 	case *pb.ElementChange_Create:
 		return tx.create(i, c.Create)
@@ -269,7 +276,7 @@ func (tx *elementTransaction) create(i int, create *pb.CreateElement) error {
 	}
 	member := create.GetMember()
 	tx.add(i, doc, addMemberOperation(source.QualifiedNameOf(owner), member))
-	element := &createdElement{handle: create.GetHandle(), doc: doc}
+	element := &createdElement{handle: create.GetHandle(), doc: doc, owner: slices.Clone(owner)}
 	if member.GetName() != "" {
 		element.chain = append(slices.Clone(owner), declaredName(member.GetName()))
 	}
@@ -288,10 +295,16 @@ func (tx *elementTransaction) add(change int, doc string, op edit.Operation) {
 func (tx *elementTransaction) move(m elementMove) {
 	tx.moves = append(tx.moves, m)
 	for _, element := range tx.order {
-		if element.gone || element.chain == nil {
+		if element.gone {
 			continue
 		}
-		if element.chain, element.gone = m.apply(element.chain); element.gone {
+		if len(element.owner) > 0 {
+			element.owner, element.gone = m.apply(element.owner)
+		}
+		if !element.gone && element.chain != nil {
+			element.chain, element.gone = m.apply(element.chain)
+		}
+		if element.gone {
 			delete(tx.created, element.handle)
 		}
 	}
@@ -383,8 +396,10 @@ func (tx *elementTransaction) createdElements(edited *CachedModel) []*pb.Created
 		}
 		created := &pb.CreatedElement{Handle: element.handle}
 		if element.chain != nil {
-			created.QualifiedName = source.QualifiedNameOf(element.chain)
-			if syms := edited.ResolveQualifiedName(created.QualifiedName); len(syms) == 1 {
+			// A member written as a reference (`perform P::run`) declares no element of that name.
+			name := source.QualifiedNameOf(element.chain)
+			if syms := edited.ResolveQualifiedName(name); len(syms) == 1 {
+				created.QualifiedName = name
 				sc := edited.SymbolContext()
 				unlock := sc.Lock()
 				created.ElementId = sc.Identity(syms[0])
@@ -408,8 +423,19 @@ func (s *Service) applyElementChanges(ctx context.Context, cached *CachedModel, 
 	resp := &pb.EditElementsResponse{}
 	current := parsedEdit{model: cached}
 	for start := 0; start < len(tx.ops); {
+		// A value set twice is two runs: one run reads every value from the text it started with.
 		end := start + 1
+		valued := map[string]bool{}
+		if tx.ops[start].op.Kind == edit.OpSetValue {
+			valued[tx.ops[start].op.Target] = true
+		}
 		for end < len(tx.ops) && tx.ops[end].doc == tx.ops[start].doc {
+			if op := tx.ops[end].op; op.Kind == edit.OpSetValue {
+				if valued[op.Target] {
+					break
+				}
+				valued[op.Target] = true
+			}
 			end++
 		}
 		run := tx.ops[start:end]
