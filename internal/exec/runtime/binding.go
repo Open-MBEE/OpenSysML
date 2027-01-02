@@ -1774,7 +1774,7 @@ func (ctx *Context) bindingEndpointText(binding lower.Binding, end int) string {
 
 // exprTextID is ExprText of the expression behind id in table, "<empty>" for none.
 func (ctx *Context) exprTextID(table *lower.ExprTable, id program.ExprID, scope *symbols.Scope) string {
-	return ctx.bindingExprText(table.Tree(id), scope)
+	return ctx.bindingExprText(treeOf(table, id), scope)
 }
 
 // ExprText renders an expression as the model wrote it, from the document's
