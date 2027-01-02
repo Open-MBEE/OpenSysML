@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 )
@@ -1065,6 +1066,17 @@ func (d *decoder) flowEndText(end rdf.Term, in *element) (string, error) {
 func (d *decoder) endElementText(end rdf.Term, in *element) (string, error) {
 	node, ok := d.graph.Object(end, rdf.OpenSysML+xEndElement)
 	if !ok {
+		// The spelling can contradict a whole-feature end, but cannot supply
+		// an index the graph does not state. Quoted names may contain '#'.
+		if text, ok := d.graph.Lexical(end, rdf.OpenSysML+xSourceText); ok && strings.Contains(text, "#") {
+			expr := parser.New(source.New("<end>", []byte(text))).ParseExpression()
+			if index, indexed := expr.(*ast.IndexExpr); indexed && !index.Bracket {
+				return "", &UnsupportedError{
+					What: fmt.Sprintf("the connector end <%s>", end.Value),
+					Note: "its spelling selects an index but the graph states no sysx:endElement to write it from",
+				}
+			}
+		}
 		return "", nil
 	}
 	index, err := d.expressionNodeText(node, in)
