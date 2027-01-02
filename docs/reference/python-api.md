@@ -36,6 +36,10 @@ connecting to models.
     options:
       heading_level: 3
 
+::: opensysml.CAPABILITY_ELEMENT_OPERATIONS
+    options:
+      heading_level: 3
+
 ::: opensysml.CAPABILITY_ELEMENT_PROPERTIES
     options:
       heading_level: 3
@@ -1040,6 +1044,8 @@ The operations the KerML and SysML metamodels declare, callable under their spec
 on an element of a parsed model: `Model.invoke_operation`, `Symbol.invoke` and
 `Symbol.operations`. The service evaluates each by the body the specification gives it, over the
 model with its implied relationships included (`element_operations` capability).
+`Model.invoke_operation` is the model-level form of `Connection.invoke_element_operation`: it
+carries the loaded model's hash, so a script never passes one.
 
 ```python
 leaf = model.get("Demo::Leaf")
