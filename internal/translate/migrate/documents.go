@@ -39,6 +39,8 @@ type docPlan struct {
 type anchor struct {
 	def  *sysmlv1.Element
 	name string
+	// made is the role of the identity made for the usage, "" when none is.
+	made string
 }
 
 // anchor returns the Document's anchor of def, adding it on first use.
@@ -2877,6 +2879,7 @@ func (m *migration) writeDocument(dp *docPlan) {
 		m.w.block("part def "+writeName(dp.root.name)+" :> "+m.queryPrefix(dp.host)+"Document", func() {
 			m.w.line(titleRedefines + source.StandardStringText(dp.root.title) + ";")
 			for _, a := range dp.anchors {
+				m.blockIdentity(dp, target+"::"+writeName(a.name), a.made, documentRole)
 				m.w.line("ref " + writeName(a.name) + " : " + m.memberRef(a.def, dp.host) + ";")
 			}
 			notes = m.writeSectionBody(dp, dp.root, target)
